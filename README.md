@@ -1,3 +1,12 @@
+---
+title: ACRA Backend
+emoji: 🎨
+colorFrom: blue
+colorTo: purple
+sdk: docker
+pinned: false
+---
+
 # ACRA — Adaptive Color Re-Encoding System
 
 Color accessibility tool that re-encodes images so color-blind (CVD) users can distinguish colors that would otherwise look identical to them.
