@@ -78,9 +78,10 @@ from pipeline.segmentation import resolve_seg_model, _load_model as _load_seg_mo
 SEG_MODEL_PATH: Optional[str] = resolve_seg_model()
 
 # ── Config from environment ────────────────────────────────────────────────────
-SKIP_AUTH          = os.getenv("SKIP_AUTH", "true").lower() == "true"
+SKIP_AUTH           = os.getenv("SKIP_AUTH", "true").lower() == "true"
 SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET", "")
-BASE_URL           = os.getenv("BASE_URL", "http://localhost:8000")
+SUPABASE_URL        = os.getenv("SUPABASE_URL", "")
+BASE_URL            = os.getenv("BASE_URL", "http://localhost:8000")
 JOB_EXPIRY_HOURS   = int(os.getenv("JOB_EXPIRY_HOURS", "24"))
 PURGE_INTERVAL_S   = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
 CORS_ORIGINS       = [
@@ -267,13 +268,36 @@ def _extract_user_id(request: Request) -> str:
 
     try:
         import jwt as pyjwt
-        payload = pyjwt.decode(
-            token,
-            SUPABASE_JWT_SECRET,
-            algorithms=["HS256"],
-            options={"verify_aud": False},
-        )
-        return payload.get("sub", "unknown")
+        from jwt import PyJWKClient
+
+        # Try JWKS first — supports current ECC P-256 keys and any future rotation
+        if SUPABASE_URL:
+            try:
+                jwks_client = PyJWKClient(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
+                signing_key = jwks_client.get_signing_key_from_jwt(token)
+                payload = pyjwt.decode(
+                    token,
+                    signing_key.key,
+                    algorithms=["ES256", "RS256", "HS256"],
+                    options={"verify_aud": False},
+                )
+                return payload.get("sub", "unknown")
+            except Exception:
+                pass  # fall through to legacy secret
+
+        # Legacy HS256 fallback (old shared secret)
+        if SUPABASE_JWT_SECRET:
+            payload = pyjwt.decode(
+                token,
+                SUPABASE_JWT_SECRET,
+                algorithms=["HS256"],
+                options={"verify_aud": False},
+            )
+            return payload.get("sub", "unknown")
+
+        raise HTTPException(status_code=401, detail="No JWT verification method configured")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 

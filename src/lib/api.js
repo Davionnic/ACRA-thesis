@@ -128,7 +128,7 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !window.location.search.includes('expired')) {
       localStorage.removeItem('acra_mock_session')
       window.location.href = '/?expired=1'
     }
