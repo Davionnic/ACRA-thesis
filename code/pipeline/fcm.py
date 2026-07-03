@@ -92,19 +92,29 @@ def _compute_memberships(
 
     Returns membership matrix W, shape (N, n_clusters), rows sum to 1.
     """
-    exp = 2.0 / (m - 1.0)
-
-    # Pairwise distances: (N, K)
-    diffs = data[:, np.newaxis, :] - centers[np.newaxis, :, :]   # (N, K, 3)
-    dists = np.sqrt((diffs ** 2).sum(axis=-1))                    # (N, K)
+    # Squared pairwise distances via the expansion ||x-c||² = ||x||² - 2x·c + ||c||²
+    # — a single BLAS matmul instead of an (N, K, 3) broadcast, and no sqrt,
+    # since w_ij ∝ d^(-2/(m-1)) can be computed from d² directly.
+    d32 = data.astype(np.float32, copy=False)
+    c32 = centers.astype(np.float32, copy=False)
+    sq_dists = (
+        (d32 ** 2).sum(axis=1)[:, np.newaxis]
+        - 2.0 * (d32 @ c32.T)
+        + (c32 ** 2).sum(axis=1)[np.newaxis, :]
+    )                                            # (N, K)
+    np.maximum(sq_dists, 0.0, out=sq_dists)
 
     # Pixels that exactly hit a center
-    zero_mask = dists < 1e-10                   # (N, K) bool
+    zero_mask = sq_dists < 1e-10                # (N, K) bool
     any_zero  = zero_mask.any(axis=1)           # (N,)   bool
 
-    safe_dists = np.maximum(dists, 1e-10)
-    inv_dists = safe_dists ** (-exp)
+    safe_sq = np.maximum(sq_dists, 1e-10)
+    if m == 2.0:
+        inv_dists = 1.0 / safe_sq               # d^-2 — fast path, no pow
+    else:
+        inv_dists = safe_sq ** (-1.0 / (m - 1.0))
     W = inv_dists / inv_dists.sum(axis=1, keepdims=True)
+    W = W.astype(np.float64, copy=False)
 
     # For pixels that land exactly on a center, assign uniform membership
     # across all coincident centers (usually just 1) and 0 elsewhere.

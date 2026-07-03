@@ -325,7 +325,8 @@ def run_full_pipeline(
             nl = name.lower()
             if i == 0 or 'person' in nl or 'exclude' in nl:
                 shifts[i] = 0.0
-    W_sharp    = W.astype(np.float32) ** 3
+    W_sharp    = W.astype(np.float32)
+    W_sharp    = W_sharp * W_sharp * W_sharp   # cube via multiply — faster than pow
     W_sharp   /= W_sharp.sum(axis=1, keepdims=True).clip(1e-6, None)
     
     # Calculate pixel shifts at the processing resolution
