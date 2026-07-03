@@ -12,7 +12,7 @@ Pipeline:
 Color ROI fallback (HSV red/green thresholding) activates automatically
 when YOLO finds nothing, ensuring check/X marks are always captured.
 
-Requires: pip install ultralytics
+Uses onnxruntime directly — no ultralytics / PyTorch dependency.
 """
 
 import numpy as np
@@ -64,28 +64,118 @@ _NEUTRAL_CHROMA = 12.0
 # ── Model loading ─────────────────────────────────────────────────────────────
 
 def _load_model(model_path: str):
-    """Load and cache a YOLOv8 model by path."""
+    """Load and cache an ONNX inference session."""
     if model_path not in _MODEL_CACHE:
-        try:
-            from ultralytics import YOLO
-        except ImportError as exc:
-            raise ImportError(
-                "YOLOv8 requires the 'ultralytics' package. "
-                "Run: pip install ultralytics"
-            ) from exc
-        # ONNX exports need an explicit task; ACRA weights are detection + box ROIs.
-        if model_path.lower().endswith(".onnx"):
-            _MODEL_CACHE[model_path] = YOLO(model_path, task="detect")
-        else:
-            _MODEL_CACHE[model_path] = YOLO(model_path)
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3  # suppress onnxruntime warnings
+        _MODEL_CACHE[model_path] = ort.InferenceSession(
+            model_path,
+            sess_options=opts,
+            providers=["CPUExecutionProvider"],
+        )
     return _MODEL_CACHE[model_path]
+
+
+def _get_class_names(session) -> dict:
+    """Extract class id→name map from ONNX model metadata (ultralytics export format)."""
+    try:
+        import json
+        meta = session.get_modelmeta().custom_metadata_map
+        raw = meta.get("names", "{}")
+        parsed = json.loads(raw)
+        return {int(k): v for k, v in parsed.items()}
+    except Exception:
+        # Fallback: ACRA model class order
+        return {0: "roi-color", 1: "roi-object", 2: "roi-text", 3: "roi-symbol", 4: "exclude-person"}
+
+
+def _preprocess(img_uint8: np.ndarray, input_size: int = 640):
+    """Letterbox-resize + normalize to [1,3,H,W] float32 for YOLOv8."""
+    h, w = img_uint8.shape[:2]
+    scale = input_size / max(h, w)
+    new_h, new_w = int(round(h * scale)), int(round(w * scale))
+    resized = np.array(Image.fromarray(img_uint8).resize((new_w, new_h)))
+    canvas = np.full((input_size, input_size, 3), 114, dtype=np.uint8)
+    pad_y = (input_size - new_h) // 2
+    pad_x = (input_size - new_w) // 2
+    canvas[pad_y:pad_y + new_h, pad_x:pad_x + new_w] = resized
+    blob = canvas.astype(np.float32) / 255.0
+    blob = blob.transpose(2, 0, 1)[np.newaxis]  # BCHW
+    return blob, scale, pad_x, pad_y
+
+
+def _nms(boxes_xyxy: np.ndarray, scores: np.ndarray, iou_threshold: float = 0.45):
+    """Greedy NMS — returns indices of kept boxes."""
+    if len(boxes_xyxy) == 0:
+        return []
+    x1, y1, x2, y2 = boxes_xyxy[:, 0], boxes_xyxy[:, 1], boxes_xyxy[:, 2], boxes_xyxy[:, 3]
+    areas = np.maximum(0, x2 - x1) * np.maximum(0, y2 - y1)
+    order = scores.argsort()[::-1]
+    keep = []
+    while order.size:
+        i = order[0]
+        keep.append(i)
+        xx1 = np.maximum(x1[i], x1[order[1:]])
+        yy1 = np.maximum(y1[i], y1[order[1:]])
+        xx2 = np.minimum(x2[i], x2[order[1:]])
+        yy2 = np.minimum(y2[i], y2[order[1:]])
+        inter = np.maximum(0, xx2 - xx1) * np.maximum(0, yy2 - yy1)
+        iou = inter / np.maximum(areas[i] + areas[order[1:]] - inter, 1e-6)
+        order = order[1:][iou <= iou_threshold]
+    return keep
+
+
+def _postprocess(raw_output: np.ndarray, conf_threshold: float, iou_threshold: float,
+                 scale: float, pad_x: int, pad_y: int, orig_h: int, orig_w: int,
+                 id_to_name: dict):
+    """
+    Parse YOLOv8 detection ONNX output [1, 4+nc, 8400].
+    Returns (boxes_xyxy_int, confidences, class_name_list) in original image coords.
+    """
+    pred = raw_output[0].T  # [8400, 4+nc]
+    boxes_cxcywh = pred[:, :4]
+    scores_all = pred[:, 4:]
+
+    class_ids = scores_all.argmax(axis=1)
+    confidences = scores_all[np.arange(len(scores_all)), class_ids]
+
+    mask = confidences >= conf_threshold
+    if not mask.any():
+        return np.empty((0, 4), dtype=np.float32), np.array([]), []
+
+    boxes_cxcywh = boxes_cxcywh[mask]
+    confidences = confidences[mask]
+    class_ids = class_ids[mask]
+
+    # cx,cy,w,h → x1,y1,x2,y2
+    x1 = boxes_cxcywh[:, 0] - boxes_cxcywh[:, 2] / 2
+    y1 = boxes_cxcywh[:, 1] - boxes_cxcywh[:, 3] / 2
+    x2 = boxes_cxcywh[:, 0] + boxes_cxcywh[:, 2] / 2
+    y2 = boxes_cxcywh[:, 1] + boxes_cxcywh[:, 3] / 2
+    boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1)
+
+    keep = _nms(boxes_xyxy, confidences, iou_threshold)
+    boxes_xyxy = boxes_xyxy[keep]
+    confidences = confidences[keep]
+    class_ids = class_ids[keep]
+
+    # Remove letterbox padding and undo scale → original image coords
+    boxes_xyxy[:, [0, 2]] -= pad_x
+    boxes_xyxy[:, [1, 3]] -= pad_y
+    boxes_xyxy /= scale
+    boxes_xyxy[:, [0, 2]] = np.clip(boxes_xyxy[:, [0, 2]], 0, orig_w)
+    boxes_xyxy[:, [1, 3]] = np.clip(boxes_xyxy[:, [1, 3]], 0, orig_h)
+
+    names = [id_to_name.get(int(cid), f"class_{cid}") for cid in class_ids]
+    return boxes_xyxy.astype(int), confidences, names
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _bbox_to_mask(box, h: int, w: int) -> np.ndarray:
-    """Convert a bounding box to a binary mask (detection-only model fallback)."""
-    x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().astype(int)
+def _bbox_to_mask(xyxy: np.ndarray, h: int, w: int) -> np.ndarray:
+    """Convert a [x1,y1,x2,y2] box to a binary mask."""
+    x1, y1, x2, y2 = xyxy.astype(int)
     x1, y1 = max(0, x1), max(0, y1)
     x2, y2 = min(w, x2), min(h, y2)
     mask = np.zeros((h, w), dtype=np.float32)
@@ -93,16 +183,16 @@ def _bbox_to_mask(box, h: int, w: int) -> np.ndarray:
     return mask
 
 
-def _bbox_to_color_mask(box, img_uint8: np.ndarray) -> np.ndarray:
+def _bbox_to_color_mask(xyxy: np.ndarray, img_uint8: np.ndarray) -> np.ndarray:
     """
-    Convert a detection-only box into a color-constrained ROI mask.
+    Convert a [x1,y1,x2,y2] box into a color-constrained ROI mask.
 
     Plain rectangular boxes are too broad for re-encoding: background pixels
     inside the box get cluster memberships and can be visibly recolored. This
     keeps only red/green foreground pixels inside the detected box.
     """
     h, w = img_uint8.shape[:2]
-    bbox_mask = _bbox_to_mask(box, h, w)
+    bbox_mask = _bbox_to_mask(xyxy, h, w)
     red_f, green_f = _detect_color_rois(
         img_uint8,
         min_region_frac=0.0,
@@ -246,12 +336,16 @@ def _get_yolo_masks(
             f"No YOLO model found. Place acra_medium_v7_best.onnx in {_CODE_DIR} "
             "or set SEG_MODEL_PATH."
         )
-    model   = _load_model(resolved)
-    infer_kwargs = {"conf": conf_threshold, "iou": 0.45, "imgsz": imgsz or 640, "verbose": False}
-    results = model(img_uint8, **infer_kwargs)[0]
-
-    has_seg = results.masks is not None and len(results.masks) > 0
-    has_box = results.boxes is not None and len(results.boxes) > 0
+    session    = _load_model(resolved)
+    input_size = imgsz or 640
+    blob, scale, pad_x, pad_y = _preprocess(img_uint8, input_size)
+    input_name = session.get_inputs()[0].name
+    raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, 8400]
+    id_to_name = _get_class_names(session)
+    det_boxes, _det_confs, det_names = _postprocess(
+        raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
+    )
+    has_box = len(det_boxes) > 0
 
     def _apply_mask(mask_f: np.ndarray, name: str) -> None:
         nonlocal background
@@ -259,25 +353,9 @@ def _get_yolo_masks(
         masks_list.append(mask_f)
         class_names.append(name)
 
-    if has_seg:
-        raw_masks  = results.masks.data.cpu().numpy()
-        class_ids  = results.boxes.cls.cpu().numpy().astype(int)
-        id_to_name = results.names
-        for mask_arr, cls_id in zip(raw_masks, class_ids):
-            class_name = id_to_name.get(int(cls_id), f"class_{cls_id}")
-            mask_pil = Image.fromarray(
-                (mask_arr * 255).astype(np.uint8)
-            ).resize((w, h), _RESAMPLE_NEAREST)
-            mask_f = np.array(mask_pil, dtype=np.float32) / 255.0
-            mask_f = _soften_mask(mask_f, soft_edge_radius)
-            _apply_mask(mask_f, class_name)
-
-    elif has_box:
-        class_ids  = results.boxes.cls.cpu().numpy().astype(int)
-        id_to_name = results.names
-        for box, cls_id in zip(results.boxes, class_ids):
-            class_name = id_to_name.get(int(cls_id), f"class_{cls_id}")
-            mask_f = _bbox_to_color_mask(box, img_uint8)
+    if has_box:
+        for box_xyxy, class_name in zip(det_boxes, det_names):
+            mask_f = _bbox_to_color_mask(box_xyxy, img_uint8)
             if mask_f.sum() <= 0:
                 continue
             mask_f = _soften_mask(mask_f, soft_edge_radius)
