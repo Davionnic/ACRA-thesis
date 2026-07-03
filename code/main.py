@@ -24,13 +24,10 @@ Run locally:
 from __future__ import annotations
 
 import io
-import json
 import os
-import sqlite3
 import sys
 import time
 import uuid
-import shutil
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -41,50 +38,28 @@ import numpy as np
 from PIL import Image
 from dotenv import load_dotenv
 
-# Load .env from this directory or parent
 load_dotenv(Path(__file__).parent / ".env")
 load_dotenv(Path(__file__).parent.parent / ".env")
 
-from fastapi import (
-    Depends,
-    FastAPI,
-    File,
-    Form,
-    HTTPException,
-    Request,
-    UploadFile,
-)
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
-# ── Paths ──────────────────────────────────────────────────────────────────────
-BASE_DIR  = Path(__file__).parent           # code/
-# DATA_DIR can be overridden to a persistent mount (e.g. /data on Render Disk)
-DATA_DIR      = Path(os.getenv("DATA_DIR", str(BASE_DIR)))
-STATIC_DIR    = DATA_DIR / "static"
-JOBS_DIR      = STATIC_DIR / "jobs"
-TEST_RUNS_DIR = STATIC_DIR / "test-runs"
-DB_PATH       = DATA_DIR / "jobs.db"
-
-JOBS_DIR.mkdir(parents=True, exist_ok=True)
-TEST_RUNS_DIR.mkdir(parents=True, exist_ok=True)
-
-# Add pipeline package to path
+BASE_DIR = Path(__file__).parent
 sys.path.insert(0, str(BASE_DIR))
 
 from pipeline.segmentation import resolve_seg_model, _load_model as _load_seg_model
 
 SEG_MODEL_PATH: Optional[str] = resolve_seg_model()
 
-# ── Config from environment ────────────────────────────────────────────────────
-SKIP_AUTH           = os.getenv("SKIP_AUTH", "true").lower() == "true"
-SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET", "")
-SUPABASE_URL        = os.getenv("SUPABASE_URL", "")
-BASE_URL            = os.getenv("BASE_URL", "http://localhost:8000")
-JOB_EXPIRY_HOURS   = int(os.getenv("JOB_EXPIRY_HOURS", "24"))
-PURGE_INTERVAL_S   = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
-CORS_ORIGINS       = [
+# ── Config ─────────────────────────────────────────────────────────────────────
+SKIP_AUTH            = os.getenv("SKIP_AUTH", "true").lower() == "true"
+SUPABASE_URL         = os.getenv("SUPABASE_URL", "")
+SUPABASE_JWT_SECRET  = os.getenv("SUPABASE_JWT_SECRET", "")
+SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+STORAGE_BUCKET       = os.getenv("STORAGE_BUCKET", "acra-images")
+JOB_EXPIRY_HOURS     = int(os.getenv("JOB_EXPIRY_HOURS", "24"))
+PURGE_INTERVAL_S     = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
+CORS_ORIGINS         = [
     o.strip()
     for o in os.getenv(
         "CORS_ORIGINS",
@@ -92,19 +67,19 @@ CORS_ORIGINS       = [
     ).split(",")
     if o.strip()
 ]
-MAX_IMAGE_BYTES    = 10 * 1024 * 1024   # 10 MB
-ALLOWED_MIMES      = {
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+ALLOWED_MIMES = {
     "image/jpeg", "image/png", "image/webp", "image/gif",
     "image/bmp", "image/tiff", "image/avif", "image/heic", "image/heif",
 }
 
-# ── Thread pool for blocking pipeline work ─────────────────────────────────────
+# ── Thread pool ────────────────────────────────────────────────────────────────
 _executor = ThreadPoolExecutor(max_workers=2)
 
 # ── YOLO model cache ───────────────────────────────────────────────────────────
-_yolo_model     = None
-_model_loaded   = False
-_startup_time   = time.time()
+_yolo_model   = None
+_model_loaded = False
+_startup_time = time.time()
 
 
 def _load_yolo() -> None:
@@ -112,7 +87,6 @@ def _load_yolo() -> None:
 
 
 def _ensure_yolo_loaded() -> bool:
-    """Load ONNX YOLO weights on first use (startup or first /process request)."""
     global _yolo_model, _model_loaded, SEG_MODEL_PATH
     if _model_loaded and _yolo_model is not None and SEG_MODEL_PATH:
         return True
@@ -132,86 +106,48 @@ def _ensure_yolo_loaded() -> bool:
         return False
 
 
-# ── Database ───────────────────────────────────────────────────────────────────
-def _get_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+# ── Supabase client ────────────────────────────────────────────────────────────
+_sb_client = None
 
 
-def _init_db() -> None:
-    with _get_db() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS jobs (
-                job_id              TEXT PRIMARY KEY,
-                user_id             TEXT NOT NULL,
-                cvd_type            TEXT NOT NULL,
-                severity            REAL NOT NULL,
-                conf_threshold      REAL NOT NULL,
-                use_segmentation    INTEGER NOT NULL DEFAULT 1,
-                seg_soft            REAL NOT NULL DEFAULT 3.0,
-                n_clusters          INTEGER,
-                seg_clusters_per_roi INTEGER NOT NULL DEFAULT 3,
-                created_at          TEXT NOT NULL,
-                expires_at          TEXT NOT NULL,
-                original_url        TEXT NOT NULL,
-                corrected_url       TEXT NOT NULL,
-                metrics             TEXT NOT NULL,
-                boxes               TEXT NOT NULL
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS test_runs (
-                run_id               TEXT PRIMARY KEY,
-                user_id              TEXT NOT NULL,
-                filename             TEXT NOT NULL,
-                cvd_type             TEXT NOT NULL,
-                severity             REAL NOT NULL,
-                conf_threshold       REAL NOT NULL,
-                use_segmentation     INTEGER NOT NULL DEFAULT 1,
-                seg_soft             REAL NOT NULL DEFAULT 3.0,
-                n_clusters           INTEGER,
-                seg_clusters_per_roi INTEGER NOT NULL DEFAULT 3,
-                created_at           TEXT NOT NULL,
-                original_url         TEXT NOT NULL,
-                corrected_url        TEXT NOT NULL,
-                metrics              TEXT NOT NULL,
-                boxes                TEXT NOT NULL,
-                de_improvement      REAL,
-                conflict_resolution REAL,
-                naturalness         REAL,
-                conflicts_found     INTEGER,
-                boxes_detected      INTEGER,
-                inference_ms        REAL,
-                pass_de             INTEGER,
-                pass_resolution     INTEGER,
-                pass_naturalness    INTEGER
-            )
-        """)
-        conn.commit()
+def _get_sb():
+    global _sb_client
+    if _sb_client is not None:
+        return _sb_client
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+        raise RuntimeError(
+            "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured as environment variables"
+        )
+    from supabase import create_client
+    _sb_client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+    return _sb_client
 
 
-def _migrate_db() -> None:
-    """Add columns introduced after initial schema creation (idempotent)."""
-    new_cols = [
-        ("jobs",      "use_segmentation",     "INTEGER NOT NULL DEFAULT 1"),
-        ("jobs",      "seg_soft",             "REAL NOT NULL DEFAULT 3.0"),
-        ("jobs",      "n_clusters",           "INTEGER"),
-        ("jobs",      "seg_clusters_per_roi", "INTEGER NOT NULL DEFAULT 3"),
-        ("test_runs", "use_segmentation",     "INTEGER NOT NULL DEFAULT 1"),
-        ("test_runs", "seg_soft",             "REAL NOT NULL DEFAULT 3.0"),
-        ("test_runs", "n_clusters",           "INTEGER"),
-        ("test_runs", "seg_clusters_per_roi", "INTEGER NOT NULL DEFAULT 3"),
-    ]
-    with _get_db() as conn:
-        for table, col, definition in new_cols:
-            try:
-                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
-            except Exception:
-                pass  # column already exists
-        conn.commit()
+# ── Image helpers ──────────────────────────────────────────────────────────────
+def _img_to_jpeg_bytes(img_np: np.ndarray) -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(img_np).save(buf, format="JPEG", quality=92)
+    return buf.getvalue()
+
+
+def _upload_image(img_np: np.ndarray, storage_path: str) -> str:
+    data = _img_to_jpeg_bytes(img_np)
+    sb = _get_sb()
+    sb.storage.from_(STORAGE_BUCKET).upload(
+        path=storage_path,
+        file=data,
+        file_options={"content-type": "image/jpeg", "upsert": "true"},
+    )
+    return sb.storage.from_(STORAGE_BUCKET).get_public_url(storage_path)
+
+
+def _delete_images(prefix: str) -> None:
+    try:
+        _get_sb().storage.from_(STORAGE_BUCKET).remove(
+            [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg"]
+        )
+    except Exception:
+        pass
 
 
 # ── Lifespan ───────────────────────────────────────────────────────────────────
@@ -227,8 +163,6 @@ async def _purge_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _init_db()
-    _migrate_db()
     import asyncio
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(_executor, _load_yolo)
@@ -248,19 +182,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
 def _extract_user_id(request: Request) -> str:
-    auth = request.headers.get("Authorization", "")
+    auth  = request.headers.get("Authorization", "")
     token = auth.removeprefix("Bearer ").strip()
 
-    if SKIP_AUTH or not SUPABASE_JWT_SECRET:
+    if SKIP_AUTH:
         if token.startswith("mock-token-"):
             return "local-dev-user"
         if token:
-            return f"local-{token[:12]}"
+            # Derive a stable user id from the JWT sub claim without full verification
+            try:
+                import base64, json as _json
+                payload_b64 = token.split(".")[1]
+                payload_b64 += "=" * (-len(payload_b64) % 4)
+                sub = _json.loads(base64.urlsafe_b64decode(payload_b64)).get("sub", "")
+                if sub:
+                    return sub
+            except Exception:
+                pass
         return "local-dev-user"
 
     if not token:
@@ -270,26 +211,22 @@ def _extract_user_id(request: Request) -> str:
         import jwt as pyjwt
         from jwt import PyJWKClient
 
-        # Try JWKS first — supports current ECC P-256 keys and any future rotation
         if SUPABASE_URL:
             try:
                 jwks_client = PyJWKClient(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
                 signing_key = jwks_client.get_signing_key_from_jwt(token)
                 payload = pyjwt.decode(
-                    token,
-                    signing_key.key,
+                    token, signing_key.key,
                     algorithms=["ES256", "RS256", "HS256"],
                     options={"verify_aud": False},
                 )
                 return payload.get("sub", "unknown")
             except Exception:
-                pass  # fall through to legacy secret
+                pass
 
-        # Legacy HS256 fallback (old shared secret)
         if SUPABASE_JWT_SECRET:
             payload = pyjwt.decode(
-                token,
-                SUPABASE_JWT_SECRET,
+                token, SUPABASE_JWT_SECRET,
                 algorithms=["HS256"],
                 options={"verify_aud": False},
             )
@@ -302,7 +239,7 @@ def _extract_user_id(request: Request) -> str:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
 
-# ── Class name → frontend ROI class mapping ────────────────────────────────────
+# ── Class mapping ──────────────────────────────────────────────────────────────
 def _map_class(class_name: str) -> str:
     KNOWN = {"roi-color", "roi-object", "roi-text", "roi-symbol", "exclude-person"}
     canonical = class_name.lower().strip().replace("_", "-").replace(" ", "-")
@@ -349,28 +286,27 @@ def _run_yolo_boxes(img_np: np.ndarray, conf_threshold: float) -> List[Dict]:
         return []
 
 
-# ── Pipeline runner (blocking — called from thread pool) ───────────────────────
+# ── Pipeline runner (blocking — runs in thread pool) ──────────────────────────
 def _run_pipeline_sync(
-    img_np:              np.ndarray,
-    cvd_type:            str,
-    severity:            float,
-    conf_threshold:      float,
-    use_segmentation:    bool  = True,
-    seg_soft:            float = 3.5,
-    n_clusters:          Optional[int] = None,
+    img_np: np.ndarray,
+    cvd_type: str,
+    severity: float,
+    conf_threshold: float,
+    use_segmentation: bool = True,
+    seg_soft: float = 3.5,
+    n_clusters: Optional[int] = None,
     seg_clusters_per_roi: Optional[int] = None,
-) -> tuple[np.ndarray, dict, list]:
+) -> tuple:
     import math
     from pipeline import run_full_pipeline
 
     seg_ready = use_segmentation and _ensure_yolo_loaded()
 
-    # YOLO and FCM must run on the same pixel grid; scale box coords back for the UI.
     orig_h, orig_w = img_np.shape[:2]
     max_proc = 1_500_000
-    n_orig = orig_h * orig_w
+    n_orig   = orig_h * orig_w
     if n_orig > max_proc:
-        scale = math.sqrt(max_proc / n_orig)
+        scale  = math.sqrt(max_proc / n_orig)
         proc_w = max(1, int(orig_w * scale))
         proc_h = max(1, int(orig_h * scale))
         seg_img = np.array(
@@ -383,9 +319,7 @@ def _run_pipeline_sync(
         sx = sy = 1.0
 
     corrected_uint8, raw_metrics = run_full_pipeline(
-        img_np,
-        severity,
-        cvd_type,
+        img_np, severity, cvd_type,
         n_clusters=n_clusters,
         use_segmentation=seg_ready,
         seg_model=SEG_MODEL_PATH,
@@ -427,46 +361,18 @@ def _run_pipeline_sync(
     return corrected_uint8, metrics, boxes
 
 
-# ── Image save helpers ─────────────────────────────────────────────────────────
-def _save_image(img_np: np.ndarray, path: Path) -> None:
-    Image.fromarray(img_np).save(str(path), format="JPEG", quality=92)
-
-
-def _url(rel_path: str) -> str:
-    return f"{BASE_URL}/static/{rel_path}"
-
-
-def _job_to_response(row: sqlite3.Row) -> Dict[str, Any]:
-    return {
-        "job_id":              row["job_id"],
-        "cvd_type":            row["cvd_type"],
-        "severity":            row["severity"],
-        "conf_threshold":      row["conf_threshold"],
-        "use_segmentation":    bool(row["use_segmentation"]) if row["use_segmentation"] is not None else True,
-        "seg_soft":            row["seg_soft"] if row["seg_soft"] is not None else 3.5,
-        "n_clusters":          row["n_clusters"],
-        "seg_clusters_per_roi": row["seg_clusters_per_roi"] if row["seg_clusters_per_roi"] is not None else 3,
-        "created_at":          row["created_at"],
-        "expires_at":          row["expires_at"],
-        "original_url":        row["original_url"],
-        "corrected_url":       row["corrected_url"],
-        "metrics":             json.loads(row["metrics"]),
-        "boxes":               json.loads(row["boxes"]),
-    }
-
-
-# ── Upload validation (shared by /process and /test-runs) ─────────────────────
+# ── Upload validation ──────────────────────────────────────────────────────────
 async def _validate_upload(
-    image:               UploadFile,
-    cvd_type:            str,
-    severity:            float,
-    conf_threshold:      float,
-    seg_soft:            float,
-    use_segmentation:    int,
-    n_clusters:          Optional[int],
+    image: UploadFile,
+    cvd_type: str,
+    severity: float,
+    conf_threshold: float,
+    seg_soft: float,
+    use_segmentation: int,
+    n_clusters: Optional[int],
     seg_clusters_per_roi: Optional[int],
-    max_dim:             Optional[int] = None,
-) -> tuple[np.ndarray, dict]:
+    max_dim: Optional[int] = None,
+) -> tuple:
     if image.content_type not in ALLOWED_MIMES:
         raise HTTPException(400, detail="Unsupported image format. Accepted: JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, HEIC.")
 
@@ -478,13 +384,12 @@ async def _validate_upload(
         raise HTTPException(400, detail="cvd_type must be 'protan' or 'deutan'.")
 
     params = {
-        "severity":       max(0.0, min(1.0, float(severity))),
-        "conf_threshold": max(0.1, min(0.9, float(conf_threshold))),
-        "seg_soft":       max(0.0, min(8.0, float(seg_soft))),
-        "use_seg_bool":   bool(use_segmentation),
-        "n_clusters":     max(2, min(100, int(n_clusters))) if n_clusters is not None else None,
-        "seg_clusters_per_roi":
-            max(2, min(8, int(seg_clusters_per_roi))) if seg_clusters_per_roi is not None else None,
+        "severity":              max(0.0, min(1.0, float(severity))),
+        "conf_threshold":        max(0.1, min(0.9, float(conf_threshold))),
+        "seg_soft":              max(0.0, min(8.0, float(seg_soft))),
+        "use_seg_bool":          bool(use_segmentation),
+        "n_clusters":            max(2, min(100, int(n_clusters))) if n_clusters is not None else None,
+        "seg_clusters_per_roi":  max(2, min(8, int(seg_clusters_per_roi))) if seg_clusters_per_roi is not None else None,
     }
 
     try:
@@ -498,37 +403,75 @@ async def _validate_upload(
     return img_np, params
 
 
+# ── Response serializers ───────────────────────────────────────────────────────
+def _job_to_response(row: dict) -> Dict[str, Any]:
+    return {
+        "job_id":               row["job_id"],
+        "cvd_type":             row["cvd_type"],
+        "severity":             row["severity"],
+        "conf_threshold":       row["conf_threshold"],
+        "use_segmentation":     bool(row.get("use_segmentation", True)),
+        "seg_soft":             row.get("seg_soft", 3.5),
+        "n_clusters":           row.get("n_clusters"),
+        "seg_clusters_per_roi": row.get("seg_clusters_per_roi", 3),
+        "created_at":           row["created_at"],
+        "expires_at":           row["expires_at"],
+        "original_url":         row["original_url"],
+        "corrected_url":        row["corrected_url"],
+        "metrics":              row["metrics"],
+        "boxes":                row["boxes"],
+    }
+
+
+def _run_to_response(row: dict) -> Dict[str, Any]:
+    return {
+        "run_id":               row["run_id"],
+        "filename":             row["filename"],
+        "cvd_type":             row["cvd_type"],
+        "severity":             row["severity"],
+        "conf_threshold":       row["conf_threshold"],
+        "use_segmentation":     bool(row.get("use_segmentation", True)),
+        "seg_soft":             row.get("seg_soft", 3.5),
+        "n_clusters":           row.get("n_clusters"),
+        "seg_clusters_per_roi": row.get("seg_clusters_per_roi", 3),
+        "created_at":           row["created_at"],
+        "original_url":         row["original_url"],
+        "corrected_url":        row["corrected_url"],
+        "metrics":              row["metrics"],
+        "boxes":                row["boxes"],
+    }
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────────
 
 @app.get("/health")
 def health():
     return {
-        "status":              "ok",
-        "model_loaded":        _model_loaded,
-        "model_path":          SEG_MODEL_PATH,
-        "segmentation_ready":  bool(SEG_MODEL_PATH and Path(SEG_MODEL_PATH).is_file()),
-        "uptime_seconds":      round(time.time() - _startup_time, 1),
+        "status":             "ok",
+        "model_loaded":       _model_loaded,
+        "model_path":         SEG_MODEL_PATH,
+        "segmentation_ready": bool(SEG_MODEL_PATH and Path(SEG_MODEL_PATH).is_file()),
+        "uptime_seconds":     round(time.time() - _startup_time, 1),
     }
 
 
 @app.post("/process")
 async def process_image(
-    request:             Request,
-    image:               UploadFile    = File(...),
-    cvd_type:            str           = Form(...),
-    severity:            float         = Form(...),
-    conf_threshold:      float         = Form(...),
-    use_segmentation:    int           = Form(1),
-    seg_soft:            float         = Form(3.5),
-    n_clusters:          Optional[int] = Form(None),
+    request:              Request,
+    image:                UploadFile    = File(...),
+    cvd_type:             str           = Form(...),
+    severity:             float         = Form(...),
+    conf_threshold:       float         = Form(...),
+    use_segmentation:     int           = Form(1),
+    seg_soft:             float         = Form(3.5),
+    n_clusters:           Optional[int] = Form(None),
     seg_clusters_per_roi: Optional[int] = Form(None),
 ):
     user_id = _extract_user_id(request)
 
     img_np, params = await _validate_upload(
         image, cvd_type, severity, conf_threshold, seg_soft,
-        use_segmentation, n_clusters, seg_clusters_per_roi,
-        max_dim=1920,
+        use_segmentation, n_clusters, seg_clusters_per_roi, max_dim=1920,
     )
     severity             = params["severity"]
     conf_threshold       = params["conf_threshold"]
@@ -539,8 +482,9 @@ async def process_image(
 
     import asyncio
     from functools import partial
-    t0 = time.time()
+    t0   = time.time()
     loop = asyncio.get_event_loop()
+
     try:
         corrected_uint8, metrics, boxes = await loop.run_in_executor(
             _executor,
@@ -553,146 +497,98 @@ async def process_image(
     except Exception as exc:
         raise HTTPException(500, detail=f"Pipeline error: {exc}")
 
-    inference_ms = (time.time() - t0) * 1000
-    metrics["inference_ms"] = round(inference_ms, 1)
+    metrics["inference_ms"] = round((time.time() - t0) * 1000, 1)
 
-    job_id   = str(uuid.uuid4())
-    job_dir  = JOBS_DIR / job_id
-    job_dir.mkdir(parents=True)
-
-    orig_path      = job_dir / "original.jpg"
-    corrected_path = job_dir / "corrected.jpg"
-
-    await loop.run_in_executor(_executor, _save_image, img_np,          orig_path)
-    await loop.run_in_executor(_executor, _save_image, corrected_uint8, corrected_path)
-
-    orig_url      = _url(f"jobs/{job_id}/original.jpg")
-    corrected_url = _url(f"jobs/{job_id}/corrected.jpg")
-
+    job_id     = str(uuid.uuid4())
     now        = datetime.now(timezone.utc)
     expires_at = now + timedelta(hours=JOB_EXPIRY_HOURS)
 
-    with _get_db() as conn:
-        conn.execute(
-            """
-            INSERT INTO jobs
-              (job_id, user_id, cvd_type, severity, conf_threshold,
-               use_segmentation, seg_soft, n_clusters, seg_clusters_per_roi,
-               created_at, expires_at, original_url, corrected_url, metrics, boxes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                job_id, user_id, cvd_type, severity, conf_threshold,
-                int(use_seg_bool), seg_soft, n_clusters, seg_clusters_per_roi if seg_clusters_per_roi is not None else 0,
-                now.isoformat(), expires_at.isoformat(),
-                orig_url, corrected_url,
-                json.dumps(metrics), json.dumps(boxes),
-            ),
-        )
-        conn.commit()
+    orig_url      = await loop.run_in_executor(_executor, _upload_image, img_np,          f"jobs/{job_id}/original.jpg")
+    corrected_url = await loop.run_in_executor(_executor, _upload_image, corrected_uint8, f"jobs/{job_id}/corrected.jpg")
 
-    return {
-        "job_id":              job_id,
-        "cvd_type":            cvd_type,
-        "severity":            severity,
-        "conf_threshold":      conf_threshold,
-        "use_segmentation":    use_seg_bool,
-        "seg_soft":            seg_soft,
-        "n_clusters":          n_clusters,
-        "seg_clusters_per_roi": seg_clusters_per_roi,
-        "created_at":          now.isoformat(),
-        "expires_at":          expires_at.isoformat(),
-        "original_url":        orig_url,
-        "corrected_url":       corrected_url,
-        "metrics":             metrics,
-        "boxes":               boxes,
+    row = {
+        "job_id":               job_id,
+        "user_id":              user_id,
+        "cvd_type":             cvd_type,
+        "severity":             severity,
+        "conf_threshold":       conf_threshold,
+        "use_segmentation":     use_seg_bool,
+        "seg_soft":             seg_soft,
+        "n_clusters":           n_clusters,
+        "seg_clusters_per_roi": seg_clusters_per_roi if seg_clusters_per_roi is not None else 3,
+        "created_at":           now.isoformat(),
+        "expires_at":           expires_at.isoformat(),
+        "original_url":         orig_url,
+        "corrected_url":        corrected_url,
+        "metrics":              metrics,
+        "boxes":                boxes,
     }
+    _get_sb().table("jobs").insert(row).execute()
+
+    return _job_to_response(row)
 
 
 @app.get("/jobs")
 def list_jobs(request: Request):
     user_id = _extract_user_id(request)
     _purge_expired()
-    with _get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC",
-            (user_id,),
-        ).fetchall()
-    return [_job_to_response(r) for r in rows]
+    result = (
+        _get_sb().table("jobs")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return [_job_to_response(r) for r in result.data]
 
 
 @app.get("/jobs/{job_id}")
 def get_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM jobs WHERE job_id = ? AND user_id = ?",
-            (job_id, user_id),
-        ).fetchone()
-    if not row:
+    result  = (
+        _get_sb().table("jobs")
+        .select("*")
+        .eq("job_id", job_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not result.data:
         raise HTTPException(404, detail="Job not found or has expired.")
-    return _job_to_response(row)
+    return _job_to_response(result.data[0])
 
 
 @app.delete("/jobs/{job_id}")
 def delete_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        row = conn.execute(
-            "SELECT job_id FROM jobs WHERE job_id = ? AND user_id = ?",
-            (job_id, user_id),
-        ).fetchone()
-        if not row:
-            raise HTTPException(404, detail="Job not found.")
-        conn.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
-        conn.commit()
-
-    job_dir = JOBS_DIR / job_id
-    if job_dir.exists():
-        shutil.rmtree(job_dir, ignore_errors=True)
-
+    result  = (
+        _get_sb().table("jobs")
+        .select("job_id")
+        .eq("job_id", job_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(404, detail="Job not found.")
+    _get_sb().table("jobs").delete().eq("job_id", job_id).execute()
+    _delete_images(f"jobs/{job_id}")
     return {"deleted": job_id}
 
 
-# ── Test-runs helpers ──────────────────────────────────────────────────────────
-def _run_to_response(row: sqlite3.Row) -> Dict[str, Any]:
-    return {
-        "run_id":              row["run_id"],
-        "filename":            row["filename"],
-        "cvd_type":            row["cvd_type"],
-        "severity":            row["severity"],
-        "conf_threshold":      row["conf_threshold"],
-        "use_segmentation":    bool(row["use_segmentation"]) if row["use_segmentation"] is not None else True,
-        "seg_soft":            row["seg_soft"] if row["seg_soft"] is not None else 3.5,
-        "n_clusters":          row["n_clusters"],
-        "seg_clusters_per_roi": row["seg_clusters_per_roi"] if row["seg_clusters_per_roi"] is not None else 3,
-        "created_at":          row["created_at"],
-        "original_url":        row["original_url"],
-        "corrected_url":       row["corrected_url"],
-        "metrics":             json.loads(row["metrics"]),
-        "boxes":               json.loads(row["boxes"]),
-    }
-
-
-def _safe(val, default=0.0):
-    return val if val is not None else default
-
-
-# ── Test-runs routes ───────────────────────────────────────────────────────────
+# ── Test-runs ──────────────────────────────────────────────────────────────────
 
 @app.post("/test-runs")
 async def create_test_run(
-    request:             Request,
-    image:               UploadFile    = File(...),
-    cvd_type:            str           = Form(...),
-    severity:            float         = Form(...),
-    conf_threshold:      float         = Form(...),
-    use_segmentation:    int           = Form(1),
-    seg_soft:            float         = Form(3.5),
-    n_clusters:          Optional[int] = Form(None),
+    request:              Request,
+    image:                UploadFile    = File(...),
+    cvd_type:             str           = Form(...),
+    severity:             float         = Form(...),
+    conf_threshold:       float         = Form(...),
+    use_segmentation:     int           = Form(1),
+    seg_soft:             float         = Form(3.5),
+    n_clusters:           Optional[int] = Form(None),
     seg_clusters_per_roi: Optional[int] = Form(None),
 ):
-    user_id = _extract_user_id(request)
+    user_id  = _extract_user_id(request)
     filename = image.filename or "image.jpg"
 
     img_np, params = await _validate_upload(
@@ -710,6 +606,7 @@ async def create_test_run(
     from functools import partial
     t0   = time.time()
     loop = asyncio.get_event_loop()
+
     try:
         corrected_uint8, metrics, boxes = await loop.run_in_executor(
             _executor,
@@ -724,75 +621,54 @@ async def create_test_run(
 
     metrics["inference_ms"] = round((time.time() - t0) * 1000, 1)
 
-    run_id  = str(uuid.uuid4())
-    run_dir = TEST_RUNS_DIR / run_id
-    run_dir.mkdir(parents=True)
+    run_id = str(uuid.uuid4())
+    now    = datetime.now(timezone.utc)
 
-    await loop.run_in_executor(_executor, _save_image, img_np,          run_dir / "original.jpg")
-    await loop.run_in_executor(_executor, _save_image, corrected_uint8, run_dir / "corrected.jpg")
+    orig_url      = await loop.run_in_executor(_executor, _upload_image, img_np,          f"test-runs/{run_id}/original.jpg")
+    corrected_url = await loop.run_in_executor(_executor, _upload_image, corrected_uint8, f"test-runs/{run_id}/corrected.jpg")
 
-    orig_url      = _url(f"test-runs/{run_id}/original.jpg")
-    corrected_url = _url(f"test-runs/{run_id}/corrected.jpg")
-    now           = datetime.now(timezone.utc)
-
-    de   = _safe(metrics.get("delta_e_improvement"))
-    res  = _safe(metrics.get("conflict_resolution_rate"))
-    nat  = _safe(metrics.get("naturalness_preservation"))
-
-    with _get_db() as conn:
-        conn.execute(
-            """
-            INSERT INTO test_runs (
-                run_id, user_id, filename, cvd_type, severity, conf_threshold,
-                use_segmentation, seg_soft, n_clusters, seg_clusters_per_roi,
-                created_at, original_url, corrected_url, metrics, boxes,
-                de_improvement, conflict_resolution, naturalness,
-                conflicts_found, boxes_detected, inference_ms,
-                pass_de, pass_resolution, pass_naturalness
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """,
-            (
-                run_id, user_id, filename, cvd_type, severity, conf_threshold,
-                int(use_seg_bool), seg_soft, n_clusters, seg_clusters_per_roi if seg_clusters_per_roi is not None else 0,
-                now.isoformat(), orig_url, corrected_url,
-                json.dumps(metrics), json.dumps(boxes),
-                de, res, nat,
-                int(metrics.get("conflicts_found", 0)),
-                int(metrics.get("boxes_detected",  0)),
-                float(metrics.get("inference_ms",  0)),
-                1 if metrics.get("pass_de_improvement") else 0,
-                1 if metrics.get("pass_resolution_rate") else 0,
-                1 if metrics.get("pass_naturalness") else 0,
-            ),
-        )
-        conn.commit()
-
-    return {
-        "run_id":              run_id,
-        "filename":            filename,
-        "cvd_type":            cvd_type,
-        "severity":            severity,
-        "conf_threshold":      conf_threshold,
-        "use_segmentation":    use_seg_bool,
-        "seg_soft":            seg_soft,
-        "n_clusters":          n_clusters,
-        "seg_clusters_per_roi": seg_clusters_per_roi,
-        "created_at":          now.isoformat(),
-        "original_url":        orig_url,
-        "corrected_url":       corrected_url,
-        "metrics":             metrics,
-        "boxes":               boxes,
+    row = {
+        "run_id":               run_id,
+        "user_id":              user_id,
+        "filename":             filename,
+        "cvd_type":             cvd_type,
+        "severity":             severity,
+        "conf_threshold":       conf_threshold,
+        "use_segmentation":     use_seg_bool,
+        "seg_soft":             seg_soft,
+        "n_clusters":           n_clusters,
+        "seg_clusters_per_roi": seg_clusters_per_roi if seg_clusters_per_roi is not None else 3,
+        "created_at":           now.isoformat(),
+        "original_url":         orig_url,
+        "corrected_url":        corrected_url,
+        "metrics":              metrics,
+        "boxes":                boxes,
+        "de_improvement":       float(metrics.get("delta_e_improvement", 0.0)),
+        "conflict_resolution":  float(metrics.get("conflict_resolution_rate", 0.0)),
+        "naturalness":          float(metrics.get("naturalness_preservation", 0.0)),
+        "conflicts_found":      int(metrics.get("conflicts_found", 0)),
+        "boxes_detected":       int(metrics.get("boxes_detected", 0)),
+        "inference_ms":         float(metrics.get("inference_ms", 0)),
+        "pass_de":              bool(metrics.get("pass_de_improvement", False)),
+        "pass_resolution":      bool(metrics.get("pass_resolution_rate", False)),
+        "pass_naturalness":     bool(metrics.get("pass_naturalness", False)),
     }
+    _get_sb().table("test_runs").insert(row).execute()
+
+    return _run_to_response(row)
 
 
 @app.get("/test-runs/analytics")
 def test_analytics(request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM test_runs WHERE user_id = ? ORDER BY created_at DESC",
-            (user_id,),
-        ).fetchall()
+    result  = (
+        _get_sb().table("test_runs")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    rows = result.data
 
     if not rows:
         return {"total": 0, "runs": []}
@@ -800,12 +676,11 @@ def test_analytics(request: Request):
     total = len(rows)
 
     def col(name):
-        return [row[name] for row in rows if row[name] is not None]
+        return [r[name] for r in rows if r.get(name) is not None]
 
-    def avg(vals):  return sum(vals) / len(vals) if vals else 0.0
-    def mn(vals):   return min(vals) if vals else 0.0
-    def mx(vals):   return max(vals) if vals else 0.0
-    def prate(name): return sum(1 for r in rows if r[name] == 1) / total
+    def avg(vals): return sum(vals) / len(vals) if vals else 0.0
+    def mn(vals):  return min(vals) if vals else 0.0
+    def mx(vals):  return max(vals) if vals else 0.0
 
     de_vals  = col("de_improvement")
     res_vals = col("conflict_resolution")
@@ -829,9 +704,9 @@ def test_analytics(request: Request):
             "naturalness":         round(mx(nat_vals), 2),
         },
         "pass_rates": {
-            "de_improvement":      round(prate("pass_de"),         4),
-            "conflict_resolution": round(prate("pass_resolution"), 4),
-            "naturalness":         round(prate("pass_naturalness"), 4),
+            "de_improvement":      round(sum(1 for r in rows if r.get("pass_de")) / total, 4),
+            "conflict_resolution": round(sum(1 for r in rows if r.get("pass_resolution")) / total, 4),
+            "naturalness":         round(sum(1 for r in rows if r.get("pass_naturalness")) / total, 4),
         },
         "targets": {
             "de_improvement":      15.0,
@@ -845,58 +720,56 @@ def test_analytics(request: Request):
 @app.get("/test-runs")
 def list_test_runs(request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM test_runs WHERE user_id = ? ORDER BY created_at DESC",
-            (user_id,),
-        ).fetchall()
-    return [_run_to_response(r) for r in rows]
+    result  = (
+        _get_sb().table("test_runs")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return [_run_to_response(r) for r in result.data]
 
 
 @app.delete("/test-runs/{run_id}")
 def delete_test_run(run_id: str, request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        row = conn.execute(
-            "SELECT run_id FROM test_runs WHERE run_id = ? AND user_id = ?",
-            (run_id, user_id),
-        ).fetchone()
-        if not row:
-            raise HTTPException(404, detail="Test run not found.")
-        conn.execute("DELETE FROM test_runs WHERE run_id = ?", (run_id,))
-        conn.commit()
-    run_dir = TEST_RUNS_DIR / run_id
-    if run_dir.exists():
-        shutil.rmtree(run_dir, ignore_errors=True)
+    result  = (
+        _get_sb().table("test_runs")
+        .select("run_id")
+        .eq("run_id", run_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(404, detail="Test run not found.")
+    _get_sb().table("test_runs").delete().eq("run_id", run_id).execute()
+    _delete_images(f"test-runs/{run_id}")
     return {"deleted": run_id}
 
 
 @app.delete("/test-runs")
 def clear_test_runs(request: Request):
     user_id = _extract_user_id(request)
-    with _get_db() as conn:
-        runs = conn.execute(
-            "SELECT run_id FROM test_runs WHERE user_id = ?", (user_id,)
-        ).fetchall()
-        for r in runs:
-            d = TEST_RUNS_DIR / r["run_id"]
-            if d.exists():
-                shutil.rmtree(d, ignore_errors=True)
-        conn.execute("DELETE FROM test_runs WHERE user_id = ?", (user_id,))
-        conn.commit()
-    return {"cleared": len(runs)}
+    result  = (
+        _get_sb().table("test_runs")
+        .select("run_id")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    for r in result.data:
+        _delete_images(f"test-runs/{r['run_id']}")
+    _get_sb().table("test_runs").delete().eq("user_id", user_id).execute()
+    return {"cleared": len(result.data)}
 
 
 # ── Expiry cleanup ─────────────────────────────────────────────────────────────
 def _purge_expired() -> None:
     now = datetime.now(timezone.utc).isoformat()
-    with _get_db() as conn:
-        expired = conn.execute(
-            "SELECT job_id FROM jobs WHERE expires_at < ?", (now,)
-        ).fetchall()
-        for row in expired:
-            job_dir = JOBS_DIR / row["job_id"]
-            if job_dir.exists():
-                shutil.rmtree(job_dir, ignore_errors=True)
-        conn.execute("DELETE FROM jobs WHERE expires_at < ?", (now,))
-        conn.commit()
+    try:
+        sb      = _get_sb()
+        expired = sb.table("jobs").select("job_id").lt("expires_at", now).execute()
+        for r in expired.data:
+            _delete_images(f"jobs/{r['job_id']}")
+        sb.table("jobs").delete().lt("expires_at", now).execute()
+    except Exception as exc:
+        print(f"[ACRA] Purge error: {exc}")
