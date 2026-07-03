@@ -18,7 +18,7 @@ Uses onnxruntime directly — no ultralytics / PyTorch dependency.
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional
 from PIL import Image, ImageFilter
 
 try:
@@ -363,6 +363,11 @@ def _get_yolo_masks(
         # One full-image HSV pass shared by every box (was recomputed per box)
         red_all, green_all = _detect_color_rois(img_uint8, min_region_frac=0.0)
         color_mask_all = np.clip(red_all + green_all, 0.0, 1.0)
+        # Merge boxes of the same class into one mask. Detection-dense images
+        # (infographics) can yield 50+ boxes; per-box ROIs each pay their own
+        # FCM run and weight column. Same-class regions share one FCM — the
+        # dominant colors are the same and identical icons recolor uniformly.
+        class_masks: Dict[str, np.ndarray] = {}
         for box_xyxy, class_name in zip(det_boxes, det_names):
             mask_f = _bbox_to_color_mask(box_xyxy, img_uint8, color_mask_all)
             if mask_f.sum() <= 0:
@@ -376,7 +381,12 @@ def _get_yolo_masks(
             cy2 = min(h, int(box_xyxy[3]) + pad)
             soft = np.zeros_like(mask_f)
             soft[cy1:cy2, cx1:cx2] = _soften_mask(mask_f[cy1:cy2, cx1:cx2], soft_edge_radius)
-            _apply_mask(soft, class_name)
+            if class_name in class_masks:
+                np.maximum(class_masks[class_name], soft, out=class_masks[class_name])
+            else:
+                class_masks[class_name] = soft
+        for class_name, merged in class_masks.items():
+            _apply_mask(merged, class_name)
 
     # Color ROI detection — always add red/green areas YOLO did not already
     # cover, so colored cells become their own clusters even when YOLO fires.
