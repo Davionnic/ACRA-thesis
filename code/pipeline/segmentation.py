@@ -184,21 +184,26 @@ def _bbox_to_mask(xyxy: np.ndarray, h: int, w: int) -> np.ndarray:
     return mask
 
 
-def _bbox_to_color_mask(xyxy: np.ndarray, img_uint8: np.ndarray) -> np.ndarray:
+def _bbox_to_color_mask(
+    xyxy: np.ndarray,
+    img_uint8: np.ndarray,
+    color_mask: Optional[np.ndarray] = None,
+) -> np.ndarray:
     """
     Convert a [x1,y1,x2,y2] box into a color-constrained ROI mask.
 
     Plain rectangular boxes are too broad for re-encoding: background pixels
     inside the box get cluster memberships and can be visibly recolored. This
     keeps only red/green foreground pixels inside the detected box.
+
+    Pass a precomputed `color_mask` when masking many boxes — the full-image
+    HSV analysis is by far the dominant cost and is identical for every box.
     """
     h, w = img_uint8.shape[:2]
     bbox_mask = _bbox_to_mask(xyxy, h, w)
-    red_f, green_f = _detect_color_rois(
-        img_uint8,
-        min_region_frac=0.0,
-    )
-    color_mask = np.clip(red_f + green_f, 0.0, 1.0)
+    if color_mask is None:
+        red_f, green_f = _detect_color_rois(img_uint8, min_region_frac=0.0)
+        color_mask = np.clip(red_f + green_f, 0.0, 1.0)
     return bbox_mask * color_mask
 
 
@@ -355,12 +360,23 @@ def _get_yolo_masks(
         class_names.append(name)
 
     if has_box:
+        # One full-image HSV pass shared by every box (was recomputed per box)
+        red_all, green_all = _detect_color_rois(img_uint8, min_region_frac=0.0)
+        color_mask_all = np.clip(red_all + green_all, 0.0, 1.0)
         for box_xyxy, class_name in zip(det_boxes, det_names):
-            mask_f = _bbox_to_color_mask(box_xyxy, img_uint8)
+            mask_f = _bbox_to_color_mask(box_xyxy, img_uint8, color_mask_all)
             if mask_f.sum() <= 0:
                 continue
-            mask_f = _soften_mask(mask_f, soft_edge_radius)
-            _apply_mask(mask_f, class_name)
+            # Feather only the box's local crop — the mask is zero elsewhere,
+            # so blurring the full image per box is wasted work.
+            pad = int(round(soft_edge_radius * 4 + 2))
+            cx1 = max(0, int(box_xyxy[0]) - pad)
+            cy1 = max(0, int(box_xyxy[1]) - pad)
+            cx2 = min(w, int(box_xyxy[2]) + pad)
+            cy2 = min(h, int(box_xyxy[3]) + pad)
+            soft = np.zeros_like(mask_f)
+            soft[cy1:cy2, cx1:cx2] = _soften_mask(mask_f[cy1:cy2, cx1:cx2], soft_edge_radius)
+            _apply_mask(soft, class_name)
 
     # Color ROI detection — always add red/green areas YOLO did not already
     # cover, so colored cells become their own clusters even when YOLO fires.
@@ -435,9 +451,12 @@ def run_yolo_segmentation(
     n_pixels = h * w
     lab_flat = img_lab.reshape(n_pixels, 3).astype(np.float64)
 
+    import time as _time
+    _t_masks = _time.perf_counter()
     masks_list, raw_names = _get_yolo_masks(
         img_uint8, model_path, conf_threshold, soft_edge_radius, color_fallback, imgsz
     )
+    print(f"[ACRA] seg: yolo+masks ({len(masks_list) - 1} rois) {_time.perf_counter() - _t_masks:.2f}s")
 
     # Optional filter: only keep ROIs that overlap red/green pixels.
     if require_red_green and len(masks_list) > 1:
@@ -562,6 +581,7 @@ def run_yolo_segmentation(
     final_names.append(raw_names[0])
 
     # ROIs: each FCM run is independent — process in parallel
+    _t_fcm = _time.perf_counter()
     roi_pairs = list(zip(masks_list[1:], raw_names[1:]))
     if roi_pairs:
         with ThreadPoolExecutor(max_workers=2) as _ex:
@@ -571,6 +591,7 @@ def run_yolo_segmentation(
             all_centers.append(roi_centers)
             all_weights.append(roi_W)
             final_names.extend(roi_names)
+        print(f"[ACRA] seg: fcm ({len(roi_pairs)} rois) {_time.perf_counter() - _t_fcm:.2f}s")
 
     # Combine all regions into flat arrays
     centers = np.vstack(all_centers)                      # (K_total, 3)
