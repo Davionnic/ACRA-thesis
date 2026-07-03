@@ -325,30 +325,24 @@ def _run_yolo_boxes(img_np: np.ndarray, conf_threshold: float) -> List[Dict]:
     if not _ensure_yolo_loaded():
         return []
     try:
-        model = _load_seg_model(SEG_MODEL_PATH)
-    except Exception:
-        if _yolo_model is None:
-            return []
-        model = _yolo_model
-    try:
-        results = model(img_np, conf=conf_threshold, iou=0.45, imgsz=640, verbose=False)
+        from pipeline.segmentation import _preprocess, _postprocess, _get_class_names
+        session = _load_seg_model(SEG_MODEL_PATH)
+        h, w = img_np.shape[:2]
+        blob, scale, pad_x, pad_y = _preprocess(img_np, 640)
+        input_name = session.get_inputs()[0].name
+        raw_output = session.run(None, {input_name: blob})[0]
+        id_to_name = _get_class_names(session)
+        det_boxes, det_confs, det_names = _postprocess(
+            raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
+        )
         boxes: List[Dict] = []
-        for r in results:
-            if r.boxes is None:
-                continue
-            for box in r.boxes:
-                x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().astype(int).tolist()
-                conf  = float(box.conf[0].cpu().numpy())
-                cls   = int(box.cls[0].cpu().numpy())
-                cname = r.names.get(cls, f"class_{cls}")
-                boxes.append({
-                    "x1":   x1,
-                    "y1":   y1,
-                    "x2":   x2,
-                    "y2":   y2,
-                    "class": _map_class(cname),
-                    "conf": round(conf, 4),
-                })
+        for xyxy, conf, class_name in zip(det_boxes, det_confs, det_names):
+            x1, y1, x2, y2 = int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])
+            boxes.append({
+                "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+                "class": _map_class(class_name),
+                "conf": round(float(conf), 4),
+            })
         return boxes
     except Exception as exc:
         print(f"[ACRA] YOLO box inference error: {exc}")

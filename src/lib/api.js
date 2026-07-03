@@ -154,7 +154,7 @@ export async function processImage(args) {
   form.append('seg_soft', seg_soft)
   const { data } = await api.post('/process', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 60000,
+    timeout: 180000,
   })
   return data
 }
