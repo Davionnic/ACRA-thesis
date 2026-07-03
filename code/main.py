@@ -329,6 +329,10 @@ def _run_pipeline_sync(
         max_proc_pixels=max_proc,
     )
 
+    timings = raw_metrics.get("_stage_timings")
+    if timings:
+        print(f"[ACRA] stage timings (s): {timings}")
+
     boxes: List[Dict] = []
     if seg_ready:
         for box in _run_yolo_boxes(seg_img, conf_threshold):

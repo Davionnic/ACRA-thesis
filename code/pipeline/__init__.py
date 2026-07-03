@@ -351,8 +351,17 @@ def run_full_pipeline(
     # Stage 9: metrics
     report(94, "Computing validation metrics", "Measuring conflict resolution and naturalness.")
     if compute_validation_metrics:
+        # Metrics are statistical aggregates — computing them at processing
+        # resolution gives the same numbers at a fraction of the CPU cost.
+        m_lab_orig, m_lab_corr = img_lab_orig, corrected_lab
+        m_h, m_w = m_lab_orig.shape[:2]
+        if m_h * m_w > max_proc_pixels:
+            m_scale = math.sqrt(max_proc_pixels / (m_h * m_w))
+            m_size  = (max(1, int(m_w * m_scale)), max(1, int(m_h * m_scale)))
+            m_lab_orig = _resize_lab_f32(m_lab_orig, m_size, Image.Resampling.BOX)
+            m_lab_corr = _resize_lab_f32(m_lab_corr, m_size, Image.Resampling.BOX)
         metrics = compute_metrics(
-            img_lab_orig.astype(np.float64), corrected_lab.astype(np.float64),
+            m_lab_orig.astype(np.float64), m_lab_corr.astype(np.float64),
             severity, cvd_type,
             centers_orig=centers, centers_sim=sim_centers, centers_corr=mod_centers,
             cluster_weights=cluster_weights,

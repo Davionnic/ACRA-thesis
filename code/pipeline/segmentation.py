@@ -80,10 +80,11 @@ def _load_model(model_path: str):
 def _get_class_names(session) -> dict:
     """Extract class id→name map from ONNX model metadata (ultralytics export format)."""
     try:
-        import json
+        import ast
         meta = session.get_modelmeta().custom_metadata_map
-        raw = meta.get("names", "{}")
-        parsed = json.loads(raw)
+        # ultralytics exports names as a Python dict repr ({0: 'roi-color', ...}),
+        # which is not valid JSON — parse with literal_eval
+        parsed = ast.literal_eval(meta["names"])
         return {int(k): v for k, v in parsed.items()}
     except Exception:
         # Fallback: ACRA model class order
@@ -294,7 +295,7 @@ def _detect_color_rois(
     hue[is_g] =  60.0 * ((b[is_g] - r[is_g]) / safe_d[is_g] + 2.0)
     hue[is_b] =  60.0 * ((r[is_b] - g[is_b]) / safe_d[is_b] + 4.0)
 
-    sat = np.where(cmax > 1e-6, delta / cmax, 0.0)
+    sat = np.divide(delta, cmax, out=np.zeros_like(delta), where=cmax > 1e-6)
     val = cmax
 
     vivid      = val > val_min
