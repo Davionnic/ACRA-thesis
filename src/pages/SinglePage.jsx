@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState } from 'react'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -11,54 +11,25 @@ import { DownloadButton } from '../components/results/DownloadButton'
 import { ExpiryCountdown } from '../components/ui/ExpiryCountdown'
 import { Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
-import { processImage, deleteJob } from '../lib/api'
+import { deleteJob, isApiConfigured } from '../lib/api'
+import { useImageAnalysis } from '../hooks/useImageAnalysis'
 import { ScanSearch, RotateCcw, Trash2, AlertCircle } from 'lucide-react'
-
-const DEFAULT_SETTINGS = { cvd_subtype: 'deuteranomaly', severity: 0.8 }
 
 export default function SinglePage() {
   const toast = useToast()
+  const {
+    file, setFile, settings, setSettings,
+    processing, elapsed, error, result, reset, submit,
+  } = useImageAnalysis({
+    onSuccess: () => toast('Analysis complete.', 'success'),
+  })
 
-  const [file,       setFile]       = useState(null)
-  const [settings,   setSettings]   = useState(DEFAULT_SETTINGS)
-  const [processing, setProcessing] = useState(false)
-  const [elapsed,    setElapsed]    = useState(0)
-  const [error,      setError]      = useState(null)
-  const [result,     setResult]     = useState(null)
   const [showDelete, setShowDelete] = useState(false)
   const [deleting,   setDeleting]   = useState(false)
 
-  const elapsedRef = useRef(null)
-
-  function reset() {
-    setFile(null); setResult(null); setError(null); setElapsed(0)
-  }
-
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault()
-    if (!file) return
-    setProcessing(true)
-    setError(null)
-    setResult(null)
-    setElapsed(0)
-    elapsedRef.current = setInterval(() => setElapsed((p) => p + 100), 100)
-
-    try {
-      const sv = settings.cvd_subtype === 'deuteranopia' ? 1.0 : settings.severity
-      const job = await processImage({ file, cvd_type: 'deutan', severity: sv, conf_threshold: 0.25, seg_soft: 3.5 })
-      setResult(job)
-      toast('Analysis complete.', 'success')
-    } catch (err) {
-      const status = err.response?.status
-      let msg = 'An unexpected error occurred.'
-      if (status === 400) msg = err.response?.data?.detail ?? 'Invalid input.'
-      if (status === 500) msg = 'Server error. Please try again.'
-      if (!status)        msg = 'Network error. Check your connection.'
-      setError(msg)
-    } finally {
-      clearInterval(elapsedRef.current)
-      setProcessing(false)
-    }
+    submit()
   }
 
   async function handleDelete() {
@@ -104,10 +75,10 @@ export default function SinglePage() {
         {!result && (
           <Card className="p-6">
             <form onSubmit={handleSubmit} className="flex flex-col gap-6" aria-busy={processing}>
-              <UploadZone file={file} onFile={setFile} disabled={processing} />
+              <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} />
 
               {file && !processing && (
-                <CVDControls values={settings} onChange={setSettings} disabled={false} />
+                <CVDControls values={settings} onChange={setSettings} disabled={!isApiConfigured} />
               )}
 
               {processing && <ProcessingStatus elapsed={elapsed} />}
@@ -127,7 +98,7 @@ export default function SinglePage() {
               )}
 
               {file && !processing && (
-                <Button type="submit" variant="primary" fullWidth>
+                <Button type="submit" variant="primary" fullWidth disabled={!isApiConfigured}>
                   Analyze Image
                 </Button>
               )}

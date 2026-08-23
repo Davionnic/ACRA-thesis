@@ -1,6 +1,29 @@
 import React, { useState, useEffect } from 'react'
 import { Clock } from 'lucide-react'
 
+const listeners = new Set()
+let intervalId = null
+
+function subscribe(fn) {
+  listeners.add(fn)
+  if (!intervalId) {
+    intervalId = setInterval(() => {
+      listeners.forEach((listener) => listener())
+    }, 1000)
+  }
+  return () => {
+    listeners.delete(fn)
+    if (listeners.size === 0 && intervalId) {
+      clearInterval(intervalId)
+      intervalId = null
+    }
+  }
+}
+
+export function isExpired(expiresAt) {
+  return Boolean(expiresAt) && new Date(expiresAt) < Date.now()
+}
+
 function getTimeLeft(expiresAt) {
   const diff = new Date(expiresAt) - Date.now()
   if (diff <= 0) return null
@@ -12,14 +35,11 @@ function getTimeLeft(expiresAt) {
 }
 
 export function ExpiryCountdown({ expiresAt }) {
-  const [timeLeft, setTimeLeft] = useState(() => getTimeLeft(expiresAt))
+  const [, setTick] = useState(0)
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      setTimeLeft(getTimeLeft(expiresAt))
-    }, 1000)
-    return () => clearInterval(id)
-  }, [expiresAt])
+  useEffect(() => subscribe(() => setTick((n) => n + 1)), [])
+
+  const timeLeft = getTimeLeft(expiresAt)
 
   if (!timeLeft) {
     return (

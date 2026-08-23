@@ -18,41 +18,6 @@ import numpy as np
 from typing import Tuple
 
 
-def _kmeans_plus_plus_init(
-    data: np.ndarray,
-    n_clusters: int,
-    rng: np.random.Generator
-) -> np.ndarray:
-    """
-    k-means++ seeding in CIELAB space.
-    Reduces sensitivity to random initialization.
-
-    Returns initial cluster centers, shape (n_clusters, 3).
-    """
-    n_points = data.shape[0]
-    centers = []
-
-    # Pick first center uniformly at random
-    idx = rng.integers(0, n_points)
-    centers.append(data[idx].copy())
-
-    for _ in range(1, n_clusters):
-        # Distance to nearest already-chosen center
-        dists = np.array([
-            np.min([np.sum((x - c) ** 2) for c in centers])
-            for x in data
-        ])
-        # Pick next center with probability proportional to D(x)^2
-        probs = dists / dists.sum()
-        cumprobs = np.cumsum(probs)
-        r = rng.random()
-        idx = np.searchsorted(cumprobs, r)
-        idx = min(idx, n_points - 1)
-        centers.append(data[idx].copy())
-
-    return np.array(centers, dtype=np.float64)
-
-
 def _kmeans_plus_plus_init_fast(
     data: np.ndarray,
     n_clusters: int,

@@ -23,6 +23,7 @@ Run locally:
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import sys
@@ -146,16 +147,53 @@ def _delete_images(prefix: str) -> None:
         _get_sb().storage.from_(STORAGE_BUCKET).remove(
             [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg"]
         )
+    except Exception as exc:
+        print(f"[ACRA] Storage delete failed for {prefix}: {exc}")
+
+
+def _insert_row(table: str, row: dict) -> None:
+    _get_sb().table(table).insert(row).execute()
+
+
+async def _to_thread(fn, *args):
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_executor, fn, *args)
+
+
+async def _persist_images_and_row(
+    prefix: str,
+    orig: np.ndarray,
+    corr: np.ndarray,
+    table: str,
+    row: dict,
+) -> dict:
+    """Upload original + corrected in parallel, then insert. Compensating delete on failure."""
+    orig_path = f"{prefix}/original.jpg"
+    corr_path = f"{prefix}/corrected.jpg"
+    try:
+        orig_url, corrected_url = await asyncio.gather(
+            _to_thread(_upload_image, orig, orig_path),
+            _to_thread(_upload_image, corr, corr_path),
+        )
+        row = {**row, "original_url": orig_url, "corrected_url": corrected_url}
+        await _to_thread(_insert_row, table, row)
+        return row
     except Exception:
-        pass
+        await _to_thread(_delete_images, prefix)
+        raise
+
+
+def _page_bounds(limit: int, offset: int, default: int, maximum: int) -> tuple:
+    lim = default if limit is None else int(limit)
+    off = 0 if offset is None else int(offset)
+    return max(1, min(maximum, lim)), max(0, off)
 
 
 # ── Lifespan ───────────────────────────────────────────────────────────────────
 async def _purge_loop() -> None:
-    import asyncio
     while True:
         try:
-            _purge_expired()
+            await _to_thread(_purge_expired)
         except Exception as exc:
             print(f"[ACRA] Purge error: {exc}")
         await asyncio.sleep(PURGE_INTERVAL_S)
@@ -257,35 +295,6 @@ def _map_class(class_name: str) -> str:
     return "roi-object"
 
 
-# ── YOLO inference for bounding boxes ─────────────────────────────────────────
-def _run_yolo_boxes(img_np: np.ndarray, conf_threshold: float) -> List[Dict]:
-    if not _ensure_yolo_loaded():
-        return []
-    try:
-        from pipeline.segmentation import _preprocess, _postprocess, _get_class_names
-        session = _load_seg_model(SEG_MODEL_PATH)
-        h, w = img_np.shape[:2]
-        blob, scale, pad_x, pad_y = _preprocess(img_np, 640)
-        input_name = session.get_inputs()[0].name
-        raw_output = session.run(None, {input_name: blob})[0]
-        id_to_name = _get_class_names(session)
-        det_boxes, det_confs, det_names = _postprocess(
-            raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
-        )
-        boxes: List[Dict] = []
-        for xyxy, conf, class_name in zip(det_boxes, det_confs, det_names):
-            x1, y1, x2, y2 = int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])
-            boxes.append({
-                "x1": x1, "y1": y1, "x2": x2, "y2": y2,
-                "class": _map_class(class_name),
-                "conf": round(float(conf), 4),
-            })
-        return boxes
-    except Exception as exc:
-        print(f"[ACRA] YOLO box inference error: {exc}")
-        return []
-
-
 # ── Pipeline runner (blocking — runs in thread pool) ──────────────────────────
 def _run_pipeline_sync(
     img_np: np.ndarray,
@@ -297,26 +306,9 @@ def _run_pipeline_sync(
     n_clusters: Optional[int] = None,
     seg_clusters_per_roi: Optional[int] = None,
 ) -> tuple:
-    import math
     from pipeline import run_full_pipeline
 
     seg_ready = use_segmentation and _ensure_yolo_loaded()
-
-    orig_h, orig_w = img_np.shape[:2]
-    max_proc = 1_500_000
-    n_orig   = orig_h * orig_w
-    if n_orig > max_proc:
-        scale  = math.sqrt(max_proc / n_orig)
-        proc_w = max(1, int(orig_w * scale))
-        proc_h = max(1, int(orig_h * scale))
-        seg_img = np.array(
-            Image.fromarray(img_np).resize((proc_w, proc_h), Image.Resampling.BOX),
-            dtype=np.uint8,
-        )
-        sx, sy = orig_w / proc_w, orig_h / proc_h
-    else:
-        seg_img = img_np
-        sx = sy = 1.0
 
     corrected_uint8, raw_metrics = run_full_pipeline(
         img_np, severity, cvd_type,
@@ -326,23 +318,17 @@ def _run_pipeline_sync(
         seg_conf=conf_threshold,
         seg_soft=seg_soft,
         seg_clusters_per_roi=seg_clusters_per_roi,
-        max_proc_pixels=max_proc,
+        max_proc_pixels=1_500_000,
     )
 
     timings = raw_metrics.get("_stage_timings")
     if timings:
         print(f"[ACRA] stage timings (s): {timings}")
 
-    boxes: List[Dict] = []
-    if seg_ready:
-        for box in _run_yolo_boxes(seg_img, conf_threshold):
-            boxes.append({
-                **box,
-                "x1": int(round(box["x1"] * sx)),
-                "y1": int(round(box["y1"] * sy)),
-                "x2": int(round(box["x2"] * sx)),
-                "y2": int(round(box["y2"] * sy)),
-            })
+    boxes: List[Dict] = [
+        {**box, "class": _map_class(box.get("class", ""))}
+        for box in (raw_metrics.get("yolo_boxes") or [])
+    ]
 
     metrics = {
         "delta_e_improvement":      float(raw_metrics.get("de_improvement", 0.0)),
@@ -484,19 +470,13 @@ async def process_image(
     n_clusters           = params["n_clusters"]
     seg_clusters_per_roi = params["seg_clusters_per_roi"]
 
-    import asyncio
-    from functools import partial
-    t0   = time.time()
-    loop = asyncio.get_event_loop()
+    t0 = time.time()
 
     try:
-        corrected_uint8, metrics, boxes = await loop.run_in_executor(
-            _executor,
-            partial(
-                _run_pipeline_sync,
-                img_np, cvd_type, severity, conf_threshold,
-                use_seg_bool, seg_soft, n_clusters, seg_clusters_per_roi,
-            ),
+        corrected_uint8, metrics, boxes = await _to_thread(
+            _run_pipeline_sync,
+            img_np, cvd_type, severity, conf_threshold,
+            use_seg_bool, seg_soft, n_clusters, seg_clusters_per_roi,
         )
     except Exception as exc:
         raise HTTPException(500, detail=f"Pipeline error: {exc}")
@@ -506,9 +486,6 @@ async def process_image(
     job_id     = str(uuid.uuid4())
     now        = datetime.now(timezone.utc)
     expires_at = now + timedelta(hours=JOB_EXPIRY_HOURS)
-
-    orig_url      = await loop.run_in_executor(_executor, _upload_image, img_np,          f"jobs/{job_id}/original.jpg")
-    corrected_url = await loop.run_in_executor(_executor, _upload_image, corrected_uint8, f"jobs/{job_id}/corrected.jpg")
 
     row = {
         "job_id":               job_id,
@@ -522,59 +499,76 @@ async def process_image(
         "seg_clusters_per_roi": seg_clusters_per_roi if seg_clusters_per_roi is not None else 3,
         "created_at":           now.isoformat(),
         "expires_at":           expires_at.isoformat(),
-        "original_url":         orig_url,
-        "corrected_url":        corrected_url,
         "metrics":              metrics,
         "boxes":                boxes,
     }
-    _get_sb().table("jobs").insert(row).execute()
+    try:
+        row = await _persist_images_and_row(f"jobs/{job_id}", img_np, corrected_uint8, "jobs", row)
+    except Exception as exc:
+        raise HTTPException(500, detail=f"Failed to save job: {exc}")
 
     return _job_to_response(row)
 
 
 @app.get("/jobs")
-def list_jobs(request: Request):
+async def list_jobs(request: Request):
     user_id = _extract_user_id(request)
-    _purge_expired()
-    result = (
-        _get_sb().table("jobs")
-        .select("*")
-        .eq("user_id", user_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
+    await _to_thread(_purge_expired)
+
+    def _query(uid=user_id):
+        return (
+            _get_sb().table("jobs")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+    result = await _to_thread(_query)
     return [_job_to_response(r) for r in result.data]
 
 
 @app.get("/jobs/{job_id}")
-def get_job(job_id: str, request: Request):
+async def get_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("jobs")
-        .select("*")
-        .eq("job_id", job_id)
-        .eq("user_id", user_id)
-        .execute()
-    )
+
+    def _query(jid=job_id, uid=user_id):
+        return (
+            _get_sb().table("jobs")
+            .select("*")
+            .eq("job_id", jid)
+            .eq("user_id", uid)
+            .execute()
+        )
+
+    result = await _to_thread(_query)
     if not result.data:
         raise HTTPException(404, detail="Job not found or has expired.")
     return _job_to_response(result.data[0])
 
 
 @app.delete("/jobs/{job_id}")
-def delete_job(job_id: str, request: Request):
+async def delete_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("jobs")
-        .select("job_id")
-        .eq("job_id", job_id)
-        .eq("user_id", user_id)
-        .execute()
-    )
+
+    def _lookup(jid=job_id, uid=user_id):
+        return (
+            _get_sb().table("jobs")
+            .select("job_id")
+            .eq("job_id", jid)
+            .eq("user_id", uid)
+            .execute()
+        )
+
+    result = await _to_thread(_lookup)
     if not result.data:
         raise HTTPException(404, detail="Job not found.")
-    _get_sb().table("jobs").delete().eq("job_id", job_id).execute()
-    _delete_images(f"jobs/{job_id}")
+
+    def _delete(jid=job_id):
+        _get_sb().table("jobs").delete().eq("job_id", jid).execute()
+
+    await _to_thread(_delete)
+    await _to_thread(_delete_images, f"jobs/{job_id}")
     return {"deleted": job_id}
 
 
@@ -606,19 +600,13 @@ async def create_test_run(
     n_clusters           = params["n_clusters"]
     seg_clusters_per_roi = params["seg_clusters_per_roi"]
 
-    import asyncio
-    from functools import partial
-    t0   = time.time()
-    loop = asyncio.get_event_loop()
+    t0 = time.time()
 
     try:
-        corrected_uint8, metrics, boxes = await loop.run_in_executor(
-            _executor,
-            partial(
-                _run_pipeline_sync,
-                img_np, cvd_type, severity, conf_threshold,
-                use_seg_bool, seg_soft, n_clusters, seg_clusters_per_roi,
-            ),
+        corrected_uint8, metrics, boxes = await _to_thread(
+            _run_pipeline_sync,
+            img_np, cvd_type, severity, conf_threshold,
+            use_seg_bool, seg_soft, n_clusters, seg_clusters_per_roi,
         )
     except Exception as exc:
         raise HTTPException(500, detail=f"Pipeline error: {exc}")
@@ -627,9 +615,6 @@ async def create_test_run(
 
     run_id = str(uuid.uuid4())
     now    = datetime.now(timezone.utc)
-
-    orig_url      = await loop.run_in_executor(_executor, _upload_image, img_np,          f"test-runs/{run_id}/original.jpg")
-    corrected_url = await loop.run_in_executor(_executor, _upload_image, corrected_uint8, f"test-runs/{run_id}/corrected.jpg")
 
     row = {
         "run_id":               run_id,
@@ -643,8 +628,6 @@ async def create_test_run(
         "n_clusters":           n_clusters,
         "seg_clusters_per_roi": seg_clusters_per_roi if seg_clusters_per_roi is not None else 3,
         "created_at":           now.isoformat(),
-        "original_url":         orig_url,
-        "corrected_url":        corrected_url,
         "metrics":              metrics,
         "boxes":                boxes,
         "de_improvement":       float(metrics.get("delta_e_improvement", 0.0)),
@@ -657,25 +640,63 @@ async def create_test_run(
         "pass_resolution":      bool(metrics.get("pass_resolution_rate", False)),
         "pass_naturalness":     bool(metrics.get("pass_naturalness", False)),
     }
-    _get_sb().table("test_runs").insert(row).execute()
+    try:
+        row = await _persist_images_and_row(
+            f"test-runs/{run_id}", img_np, corrected_uint8, "test_runs", row,
+        )
+    except Exception as exc:
+        raise HTTPException(500, detail=f"Failed to save test run: {exc}")
 
     return _run_to_response(row)
 
 
+_ANALYTICS_COLS = (
+    "run_id,filename,cvd_type,severity,conf_threshold,created_at,metrics,"
+    "de_improvement,conflict_resolution,naturalness,"
+    "pass_de,pass_resolution,pass_naturalness,conflicts_found,boxes_detected,inference_ms"
+)
+
+
+def _run_to_analytics(row: dict) -> Dict[str, Any]:
+    return {
+        "run_id":         row["run_id"],
+        "filename":       row.get("filename"),
+        "cvd_type":       row["cvd_type"],
+        "severity":       row["severity"],
+        "conf_threshold": row["conf_threshold"],
+        "created_at":     row["created_at"],
+        "metrics":        row.get("metrics") or {},
+    }
+
+
 @app.get("/test-runs/analytics")
-def test_analytics(request: Request):
+async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("test_runs")
-        .select("*")
-        .eq("user_id", user_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    rows = result.data
+    limit, offset = _page_bounds(limit, offset, default=100, maximum=200)
+
+    def _agg(uid=user_id):
+        return (
+            _get_sb().table("test_runs")
+            .select("de_improvement,conflict_resolution,naturalness,pass_de,pass_resolution,pass_naturalness")
+            .eq("user_id", uid)
+            .execute()
+        )
+
+    def _page(uid=user_id, lim=limit, off=offset):
+        return (
+            _get_sb().table("test_runs")
+            .select(_ANALYTICS_COLS)
+            .eq("user_id", uid)
+            .order("created_at", desc=True)
+            .range(off, off + lim - 1)
+            .execute()
+        )
+
+    agg_result, page_result = await asyncio.gather(_to_thread(_agg), _to_thread(_page))
+    rows = agg_result.data
 
     if not rows:
-        return {"total": 0, "runs": []}
+        return {"total": 0, "limit": limit, "offset": offset, "runs": []}
 
     total = len(rows)
 
@@ -692,6 +713,8 @@ def test_analytics(request: Request):
 
     return {
         "total": total,
+        "limit": limit,
+        "offset": offset,
         "averages": {
             "de_improvement":      round(avg(de_vals),  2),
             "conflict_resolution": round(avg(res_vals), 4),
@@ -717,52 +740,74 @@ def test_analytics(request: Request):
             "conflict_resolution": 0.80,
             "naturalness":         12.0,
         },
-        "runs": [_run_to_response(r) for r in rows],
+        "runs": [_run_to_analytics(r) for r in page_result.data],
     }
 
 
 @app.get("/test-runs")
-def list_test_runs(request: Request):
+async def list_test_runs(request: Request, limit: int = 50, offset: int = 0):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("test_runs")
-        .select("*")
-        .eq("user_id", user_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
+    limit, offset = _page_bounds(limit, offset, default=50, maximum=100)
+
+    def _query(uid=user_id, lim=limit, off=offset):
+        return (
+            _get_sb().table("test_runs")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", desc=True)
+            .range(off, off + lim - 1)
+            .execute()
+        )
+
+    result = await _to_thread(_query)
     return [_run_to_response(r) for r in result.data]
 
 
 @app.delete("/test-runs/{run_id}")
-def delete_test_run(run_id: str, request: Request):
+async def delete_test_run(run_id: str, request: Request):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("test_runs")
-        .select("run_id")
-        .eq("run_id", run_id)
-        .eq("user_id", user_id)
-        .execute()
-    )
+
+    def _lookup(rid=run_id, uid=user_id):
+        return (
+            _get_sb().table("test_runs")
+            .select("run_id")
+            .eq("run_id", rid)
+            .eq("user_id", uid)
+            .execute()
+        )
+
+    result = await _to_thread(_lookup)
     if not result.data:
         raise HTTPException(404, detail="Test run not found.")
-    _get_sb().table("test_runs").delete().eq("run_id", run_id).execute()
-    _delete_images(f"test-runs/{run_id}")
+
+    def _delete(rid=run_id):
+        _get_sb().table("test_runs").delete().eq("run_id", rid).execute()
+
+    await _to_thread(_delete)
+    await _to_thread(_delete_images, f"test-runs/{run_id}")
     return {"deleted": run_id}
 
 
 @app.delete("/test-runs")
-def clear_test_runs(request: Request):
+async def clear_test_runs(request: Request):
     user_id = _extract_user_id(request)
-    result  = (
-        _get_sb().table("test_runs")
-        .select("run_id")
-        .eq("user_id", user_id)
-        .execute()
-    )
+
+    def _lookup(uid=user_id):
+        return (
+            _get_sb().table("test_runs")
+            .select("run_id")
+            .eq("user_id", uid)
+            .execute()
+        )
+
+    result = await _to_thread(_lookup)
+
+    def _clear(uid=user_id):
+        _get_sb().table("test_runs").delete().eq("user_id", uid).execute()
+
     for r in result.data:
-        _delete_images(f"test-runs/{r['run_id']}")
-    _get_sb().table("test_runs").delete().eq("user_id", user_id).execute()
+        await _to_thread(_delete_images, f"test-runs/{r['run_id']}")
+    await _to_thread(_clear)
     return {"cleared": len(result.data)}
 
 

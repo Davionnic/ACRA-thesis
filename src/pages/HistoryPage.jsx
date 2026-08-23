@@ -5,16 +5,12 @@ import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
-import { JobGrid } from '../components/history/JobGrid'
 import { useToast } from '../components/ui/Toast'
 import { getJobs, deleteJob } from '../lib/api'
+import { isExpired } from '../components/ui/ExpiryCountdown'
 import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X } from 'lucide-react'
 
 const PAGE_SIZE = 12
-
-function isExpired(expiresAt) {
-  return new Date(expiresAt) < new Date()
-}
 
 export default function HistoryPage() {
   const toast = useToast()

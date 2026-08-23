@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
@@ -10,14 +10,12 @@ import { FourPanelView } from '../components/results/FourPanelView'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
 import { JobCard } from '../components/history/JobCard'
-import { useToast } from '../components/ui/Toast'
-import { processImage, getJobs } from '../lib/api'
+import { getJobs, isApiConfigured } from '../lib/api'
+import { useImageAnalysis } from '../hooks/useImageAnalysis'
 import {
   ImageOff, AlertCircle, TrendingUp, CheckCircle2,
   Activity, Layers, RotateCcw, ScanSearch, ArrowRight,
 } from 'lucide-react'
-
-const DEFAULT_SETTINGS = { cvd_subtype: 'deuteranomaly', severity: 0.8 }
 
 // ── Section heading with accent bar ──────────────────────────────────────────
 function SectionHeading({ title, sub }) {
@@ -174,19 +172,17 @@ function CVDBreakdown({ jobs }) {
 
 // ── Dashboard page ────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const toast = useToast()
-
-  const [file,         setFile]         = useState(null)
-  const [settings,     setSettings]     = useState(DEFAULT_SETTINGS)
-  const [processing,   setProcessing]   = useState(false)
-  const [elapsed,      setElapsed]      = useState(0)
-  const [processError, setProcessError] = useState(null)
-  const [result,       setResult]       = useState(null)
-
   const [jobs,        setJobs]        = useState([])
   const [jobsLoading, setJobsLoading] = useState(true)
 
-  const elapsedRef = useRef(null)
+  const onSuccess = useCallback(() => {
+    getJobs().then(setJobs).catch(() => {})
+  }, [])
+
+  const {
+    file, setFile, settings, setSettings,
+    processing, elapsed, error, setError, result, reset, submit,
+  } = useImageAnalysis({ onSuccess })
 
   useEffect(() => {
     getJobs()
@@ -195,34 +191,9 @@ export default function DashboardPage() {
       .finally(() => setJobsLoading(false))
   }, [])
 
-  function reset() {
-    setFile(null); setResult(null); setProcessError(null); setElapsed(0)
-  }
-
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault()
-    if (!file) return
-    setProcessing(true)
-    setProcessError(null)
-    setResult(null)
-    setElapsed(0)
-    elapsedRef.current = setInterval(() => setElapsed((p) => p + 100), 100)
-    try {
-      const sv  = settings.cvd_subtype === 'deuteranopia' ? 1.0 : settings.severity
-      const job = await processImage({ file, cvd_type: 'deutan', severity: sv, conf_threshold: 0.30, seg_soft: 8.0 })
-      setResult(job)
-      getJobs().then(setJobs).catch(() => {})
-    } catch (err) {
-      const status = err.response?.status
-      let message = 'An unexpected error occurred.'
-      if (status === 400) message = err.response?.data?.detail ?? 'Invalid input. Please check your file.'
-      if (status === 500) message = 'Server error. Please try again in a moment.'
-      if (!status)        message = 'Network error. Check your connection and try again.'
-      setProcessError(message)
-    } finally {
-      clearInterval(elapsedRef.current)
-      setProcessing(false)
-    }
+    submit()
   }
 
   const recentJobs  = jobs.slice(0, 4)
@@ -259,22 +230,22 @@ export default function DashboardPage() {
                 />
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
-                  <UploadZone file={file} onFile={setFile} disabled={processing} grow />
+                  <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
 
                   {file && (
-                    <CVDControls values={settings} onChange={setSettings} disabled={processing} />
+                    <CVDControls values={settings} onChange={setSettings} disabled={processing || !isApiConfigured} />
                   )}
 
                   {processing && <ProcessingStatus elapsed={elapsed} />}
 
-                  {processError && (
+                  {error && (
                     <div className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/30 text-orange-300 text-sm">
                       <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                       <div className="flex-1">
-                        <p>{processError}</p>
+                        <p>{error}</p>
                         <button
                           type="button"
-                          onClick={() => setProcessError(null)}
+                          onClick={() => setError(null)}
                           className="underline mt-1 text-orange-400 hover:text-orange-300"
                         >
                           Try again
@@ -284,7 +255,7 @@ export default function DashboardPage() {
                   )}
 
                   {file && !processing && (
-                    <Button type="submit" variant="primary" fullWidth>
+                    <Button type="submit" variant="primary" fullWidth disabled={!isApiConfigured}>
                       Analyze Image
                     </Button>
                   )}

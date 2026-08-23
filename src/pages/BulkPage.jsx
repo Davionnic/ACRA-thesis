@@ -9,7 +9,7 @@ import {
   Layers, UploadCloud, X, CheckCircle, AlertCircle,
   Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp,
 } from 'lucide-react'
-import { passesDeImprovement, passesResolution, passesNaturalness } from '../lib/api'
+import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
 import { useBulk, MAX_FILES, MAX_BYTES, ALLOWED } from '../lib/BulkContext'
 
 function fmtEta(seconds) {
@@ -294,11 +294,11 @@ export default function BulkPage() {
           <h2 className="font-heading font-semibold text-base text-text-primary mb-4">
             Shared Settings
           </h2>
-          <CVDControls values={settings} onChange={setSettings} disabled={running} />
+          <CVDControls values={settings} onChange={setSettings} disabled={running || !isApiConfigured} />
         </Card>
 
         {/* Drop zone */}
-        <MultiDropZone onFiles={addFiles} disabled={running} />
+        <MultiDropZone onFiles={addFiles} disabled={running || !isApiConfigured} />
 
         {/* Queue */}
         {queue.length > 0 && (
@@ -338,7 +338,7 @@ export default function BulkPage() {
                     variant="primary"
                     size="sm"
                     onClick={runAll}
-                    disabled={!pending}
+                    disabled={!pending || !isApiConfigured}
                   >
                     {stopped ? 'Resume processing' : `Process ${pending} image${pending !== 1 ? 's' : ''}`}
                   </Button>

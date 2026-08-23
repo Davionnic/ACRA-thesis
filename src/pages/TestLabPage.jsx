@@ -6,7 +6,8 @@ import { Badge } from '../components/ui/Badge'
 import { Skeleton } from '../components/ui/Skeleton'
 import { CVDControls } from '../components/upload/CVDControls'
 import { useToast } from '../components/ui/Toast'
-import { createTestRun, getTestAnalytics, deleteTestRun, clearTestRuns, passesDeImprovement, passesResolution, passesNaturalness } from '../lib/api'
+import { createTestRun, getTestAnalytics, deleteTestRun, clearTestRuns, passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
+import { canRunTestQueue } from '../lib/queueGuards'
 import {
   FlaskConical, UploadCloud, X, CheckCircle, AlertCircle, Loader2,
   TrendingUp, TrendingDown, Minus, Trash2, RefreshCw, Download,
@@ -17,6 +18,10 @@ const MAX_FILES   = 50
 const MAX_BYTES   = 10 * 1024 * 1024
 const ALLOWED     = ['image/jpeg', 'image/png']
 const DEFAULT_CVD = { cvd_subtype: 'deuteranomaly', severity: 0.5, conf_threshold: 0.34 }
+
+function revokePreview(item) {
+  if (item?.preview) URL.revokeObjectURL(item.preview)
+}
 
 // ── Diagnostic engine ─────────────────────────────────────────────────────────
 function diagnose(analytics) {
@@ -271,6 +276,8 @@ export default function TestLabPage() {
   const [cvd, setCvd]         = useState(DEFAULT_CVD)
   const [running, setRunning] = useState(false)
   const stopRef               = useRef(false)
+  const queueRef              = useRef([])
+  queueRef.current = queue
 
   // Analytics
   const [analytics, setAnalytics]   = useState(null)
@@ -280,6 +287,10 @@ export default function TestLabPage() {
 
   useEffect(() => {
     loadAnalytics()
+  }, [])
+
+  useEffect(() => () => {
+    queueRef.current.forEach(revokePreview)
   }, [])
 
   async function loadAnalytics() {
@@ -308,6 +319,10 @@ export default function TestLabPage() {
   }
 
   async function runAll() {
+    if (!isApiConfigured) {
+      toast('Pipeline offline. Connect the backend to process images.', 'error')
+      return
+    }
     const pending = queue.filter(i => i.status === 'pending')
     if (!pending.length) return
     setRunning(true)
@@ -378,8 +393,10 @@ export default function TestLabPage() {
       ].join(',')
     })
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv' })
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a'); a.href = url
     a.download = `acra_test_results_${Date.now()}.csv`; a.click()
+    URL.revokeObjectURL(url)
   }
 
   const issues   = diagnose(analytics)
@@ -468,22 +485,22 @@ export default function TestLabPage() {
               <h2 className="font-heading font-semibold text-base text-text-primary mb-4">
                 Shared Settings
               </h2>
-              <CVDControls values={cvd} onChange={setCvd} disabled={running} />
+              <CVDControls values={cvd} onChange={setCvd} disabled={running || !isApiConfigured} />
             </Card>
 
             {/* Drop zone */}
             <div
               onDragOver={e => { e.preventDefault(); }}
-              onDrop={e => { e.preventDefault(); if (!running) addFiles(e.dataTransfer.files) }}
-              onClick={() => !running && document.getElementById('tl-file-input').click()}
+              onDrop={e => { e.preventDefault(); if (!running && isApiConfigured) addFiles(e.dataTransfer.files) }}
+              onClick={() => !running && isApiConfigured && document.getElementById('tl-file-input').click()}
               className={[
                 'flex flex-col items-center gap-3 border-2 border-dashed rounded-lg px-6 py-10 cursor-pointer transition-colors',
-                running ? 'opacity-50 cursor-not-allowed border-border-default'
+                running || !isApiConfigured ? 'opacity-50 cursor-not-allowed border-border-default'
                         : 'border-border-default hover:border-primary/50 hover:bg-bg-elevated',
               ].join(' ')}
               role="button"
-              tabIndex={running ? -1 : 0}
-              onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !running) document.getElementById('tl-file-input').click() }}
+              tabIndex={running || !isApiConfigured ? -1 : 0}
+              onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !running && isApiConfigured) document.getElementById('tl-file-input').click() }}
               aria-label="Add images to test queue"
             >
               <UploadCloud size={32} className="text-text-muted" aria-hidden="true" />
@@ -503,7 +520,7 @@ export default function TestLabPage() {
               multiple
               className="sr-only"
               onChange={e => addFiles(e.target.files)}
-              disabled={running}
+              disabled={running || !isApiConfigured}
             />
 
             {/* Queue controls */}
@@ -518,7 +535,10 @@ export default function TestLabPage() {
                   </div>
                   <div className="flex gap-2">
                     {!running && (
-                      <Button variant="ghost" size="sm" onClick={() => setQueue([])}>
+                      <Button variant="ghost" size="sm" onClick={() => {
+                        queue.forEach(revokePreview)
+                        setQueue([])
+                      }}>
                         <X size={14} /> Clear queue
                       </Button>
                     )}
@@ -531,7 +551,7 @@ export default function TestLabPage() {
                         variant="primary"
                         size="sm"
                         onClick={runAll}
-                        disabled={!pending || !cvd.cvd_type}
+                        disabled={!canRunTestQueue({ pending, cvdSubtype: cvd.cvd_subtype, apiConfigured: isApiConfigured })}
                       >
                         Run {pending} image{pending !== 1 ? 's' : ''}
                       </Button>
@@ -580,7 +600,11 @@ export default function TestLabPage() {
                       <QueueStatus status={item.status} />
                       {item.status === 'pending' && !running && (
                         <button
-                          onClick={() => setQueue(q => q.filter(i => i.id !== item.id))}
+                          onClick={() => setQueue(q => {
+                            const removed = q.find(i => i.id === item.id)
+                            revokePreview(removed)
+                            return q.filter(i => i.id !== item.id)
+                          })}
                           className="text-text-muted hover:text-fail transition-colors"
                           aria-label="Remove"
                         >

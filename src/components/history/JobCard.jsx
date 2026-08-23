@@ -3,12 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { passesDeImprovement, passesResolution, passesNaturalness } from '../../lib/api'
 import { Card } from '../ui/Card'
 import { Badge } from '../ui/Badge'
-import { ExpiryCountdown } from '../ui/ExpiryCountdown'
+import { ExpiryCountdown, isExpired } from '../ui/ExpiryCountdown'
 import { ImageOff, Check } from 'lucide-react'
-
-function isExpired(expiresAt) {
-  return new Date(expiresAt) < new Date()
-}
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso)
