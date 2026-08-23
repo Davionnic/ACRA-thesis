@@ -23,7 +23,9 @@ if (-not (Test-Path $venvPython)) {
     }
 }
 
-& $venvPython -c "import fastapi" 2>$null
+# Probe without importing (avoids a traceback on stderr, which PowerShell
+# treats as a terminating error when $ErrorActionPreference is Stop).
+& $venvPython -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('fastapi') else 1)" | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[ACRA] Installing backend dependencies (first run may take several minutes) ..." -ForegroundColor Cyan
     & $venvPython -m pip install --upgrade pip -q

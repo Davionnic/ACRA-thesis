@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useRef } from 'react'
-import { processImage } from './api'
+import React, { createContext, useContext, useState, useRef, useEffect } from 'react'
+import { processImage, isApiConfigured } from './api'
+import { DEFAULT_CVD_SETTINGS, toProcessArgs } from './processDefaults'
 import { useToast } from '../components/ui/Toast'
 
 export const MAX_FILES        = 50
@@ -9,11 +10,15 @@ export const ALLOWED          = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif',
 ]
-export const DEFAULT_SETTINGS = { cvd_subtype: 'deuteranomaly', severity: 0.8 }
+export const DEFAULT_SETTINGS = DEFAULT_CVD_SETTINGS
 
 function fmtBytes(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function revokeItemPreview(item) {
+  if (item?.preview) URL.revokeObjectURL(item.preview)
 }
 
 let _idCounter = 0
@@ -35,6 +40,10 @@ export function BulkProvider({ children }) {
   const [eta,      setEta]      = useState(null)
   const stopRef    = useRef(false)
   const timingsRef = useRef([])
+
+  useEffect(() => () => {
+    queueRef.current.forEach(revokeItemPreview)
+  }, [])
 
   function setQueue(updater) {
     _setQueue(prev => {
@@ -92,10 +101,15 @@ export function BulkProvider({ children }) {
   }
 
   function removeItem(id) {
-    setQueue((q) => q.filter((item) => item.id !== id))
+    setQueue((q) => {
+      const item = q.find((i) => i.id === id)
+      revokeItemPreview(item)
+      return q.filter((i) => i.id !== id)
+    })
   }
 
   function clearAll() {
+    queueRef.current.forEach(revokeItemPreview)
     setQueue([])
     setStopped(false)
   }
@@ -106,6 +120,10 @@ export function BulkProvider({ children }) {
 
   // Runs as a persistent async loop — survives BulkPage unmounting
   async function runAll() {
+    if (!isApiConfigured) {
+      toast('Pipeline offline. Connect the backend to process images.', 'error')
+      return
+    }
     const pending = queueRef.current.filter((i) => i.status === 'pending')
     if (!pending.length) return
     setRunning(true)
@@ -122,9 +140,7 @@ export function BulkProvider({ children }) {
       const t0 = Date.now()
 
       try {
-        const { cvd_subtype, severity } = settingsRef.current
-        const sv = cvd_subtype === 'deuteranopia' ? 1.0 : severity
-        const result = await processImage({ file: item.file, cvd_type: 'deutan', severity: sv, conf_threshold: 0.30, seg_soft: 8.0 })
+        const result = await processImage(toProcessArgs(item.file, settingsRef.current))
         updateItem(item.id, { status: 'done', result })
       } catch (err) {
         const msg = err.response?.data?.detail ?? err.message ?? 'Processing failed.'

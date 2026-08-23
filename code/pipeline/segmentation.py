@@ -28,7 +28,7 @@ except AttributeError:
 
 _MODEL_CACHE: dict = {}
 _CODE_DIR = Path(__file__).resolve().parent.parent
-_MODEL_CANDIDATES = ("acra_medium_v7_best.onnx", "best.pt")
+_MODEL_CANDIDATES = ("acra_medium_v7_best.onnx",)
 
 
 def resolve_seg_model(explicit: Optional[str] = None) -> Optional[str]:
@@ -202,7 +202,7 @@ def _bbox_to_color_mask(
     h, w = img_uint8.shape[:2]
     bbox_mask = _bbox_to_mask(xyxy, h, w)
     if color_mask is None:
-        red_f, green_f = _detect_color_rois(img_uint8, min_region_frac=0.0)
+        red_f, green_f = _hsv_rg_masks(img_uint8)
         color_mask = np.clip(red_f + green_f, 0.0, 1.0)
     return bbox_mask * color_mask
 
@@ -265,24 +265,13 @@ def _merge_close_centers(centers: np.ndarray, threshold: float = 16.5) -> np.nda
     return np.array(merged, dtype=np.float64)
 
 
-def _detect_color_rois(
+def _hsv_rg_masks(
     img_uint8: np.ndarray,
     red_sat_min: float = 0.35,
     green_sat_min: float = 0.28,
     val_min: float = 0.15,
-    min_region_frac: float = 0.003,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    HSV color thresholding fallback — isolates red and green regions.
-
-    Activates when YOLO finds no objects. Directly targets the
-    check-mark / X-mark symbols that matter most for CVD on posters.
-
-    Returns
-    -------
-    red_mask   : float32 (H, W)  1.0 inside red regions
-    green_mask : float32 (H, W)  1.0 inside green regions
-    """
+    """HSV red/green masks with no size filter. The expensive pass — call once per image."""
     h, w = img_uint8.shape[:2]
     img_f = img_uint8.astype(np.float32) / 255.0
     r, g, b = img_f[..., 0], img_f[..., 1], img_f[..., 2]
@@ -306,12 +295,48 @@ def _detect_color_rois(
     vivid      = val > val_min
     red_mask   = vivid & (sat > red_sat_min)   & ((hue < 20.0) | (hue > 340.0))
     green_mask = vivid & (sat > green_sat_min) & (hue >= 85.0) & (hue <= 155.0)
-
-    min_px = max(1, int(h * w * min_region_frac))
-    if int(red_mask.sum())   < min_px: red_mask   = np.zeros((h, w), dtype=bool)
-    if int(green_mask.sum()) < min_px: green_mask = np.zeros((h, w), dtype=bool)
-
     return red_mask.astype(np.float32), green_mask.astype(np.float32)
+
+
+def _filter_small_regions(
+    red_mask: np.ndarray,
+    green_mask: np.ndarray,
+    min_region_frac: float,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Zero out red/green masks that cover fewer than min_region_frac of pixels."""
+    if min_region_frac <= 0:
+        return red_mask, green_mask
+    h, w = red_mask.shape
+    min_px = max(1, int(h * w * min_region_frac))
+    if float(red_mask.sum()) < min_px:
+        red_mask = np.zeros_like(red_mask)
+    if float(green_mask.sum()) < min_px:
+        green_mask = np.zeros_like(green_mask)
+    return red_mask, green_mask
+
+
+def _detect_color_rois(
+    img_uint8: np.ndarray,
+    red_sat_min: float = 0.35,
+    green_sat_min: float = 0.28,
+    val_min: float = 0.15,
+    min_region_frac: float = 0.003,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    HSV color thresholding fallback — isolates red and green regions.
+
+    Activates when YOLO finds no objects. Directly targets the
+    check-mark / X-mark symbols that matter most for CVD on posters.
+
+    Returns
+    -------
+    red_mask   : float32 (H, W)  1.0 inside red regions
+    green_mask : float32 (H, W)  1.0 inside green regions
+    """
+    red_mask, green_mask = _hsv_rg_masks(
+        img_uint8, red_sat_min=red_sat_min, green_sat_min=green_sat_min, val_min=val_min,
+    )
+    return _filter_small_regions(red_mask, green_mask, min_region_frac)
 
 
 # ── YOLO mask extraction ───────────────────────────────────────────────────────
@@ -323,12 +348,13 @@ def _get_yolo_masks(
     soft_edge_radius: float,
     color_fallback: bool,
     imgsz: Optional[int] = None,
-) -> Tuple[List[np.ndarray], List[str]]:
+) -> Tuple[List[np.ndarray], List[str], List[Dict], Tuple[np.ndarray, np.ndarray]]:
     """
-    Run YOLO inference and return per-region float32 masks.
+    Run YOLO inference and return per-region float32 masks plus detection boxes.
 
     Index 0 is always background. Color ROI fallback appends red/green
-    masks when YOLO finds nothing.
+    masks when YOLO finds nothing. Boxes are in `img_uint8` coordinates.
+    HSV red/green masks are computed once and returned for reuse.
     """
     h, w = img_uint8.shape[:2]
 
@@ -348,10 +374,22 @@ def _get_yolo_masks(
     input_name = session.get_inputs()[0].name
     raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, 8400]
     id_to_name = _get_class_names(session)
-    det_boxes, _det_confs, det_names = _postprocess(
+    det_boxes, det_confs, det_names = _postprocess(
         raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
     )
     has_box = len(det_boxes) > 0
+    yolo_boxes: List[Dict] = []
+    for xyxy, conf, class_name in zip(det_boxes, det_confs, det_names):
+        yolo_boxes.append({
+            "x1": int(xyxy[0]),
+            "y1": int(xyxy[1]),
+            "x2": int(xyxy[2]),
+            "y2": int(xyxy[3]),
+            "class": class_name,
+            "conf": round(float(conf), 4),
+        })
+
+    red_hsv, green_hsv = _hsv_rg_masks(img_uint8)
 
     def _apply_mask(mask_f: np.ndarray, name: str) -> None:
         nonlocal background
@@ -360,9 +398,8 @@ def _get_yolo_masks(
         class_names.append(name)
 
     if has_box:
-        # One full-image HSV pass shared by every box (was recomputed per box)
-        red_all, green_all = _detect_color_rois(img_uint8, min_region_frac=0.0)
-        color_mask_all = np.clip(red_all + green_all, 0.0, 1.0)
+        # Reuse the single HSV pass for every box (was recomputed per box, then again for fallback)
+        color_mask_all = np.clip(red_hsv + green_hsv, 0.0, 1.0)
         # Merge boxes of the same class into one mask. Detection-dense images
         # (infographics) can yield 50+ boxes; per-box ROIs each pay their own
         # FCM run and weight column. Same-class regions share one FCM — the
@@ -391,7 +428,7 @@ def _get_yolo_masks(
     # Color ROI detection — always add red/green areas YOLO did not already
     # cover, so colored cells become their own clusters even when YOLO fires.
     if color_fallback:
-        red_f, green_f = _detect_color_rois(img_uint8)
+        red_f, green_f = _filter_small_regions(red_hsv, green_hsv, 0.003)
         if len(masks_list) > 1:
             covered = np.clip(
                 np.sum(masks_list[1:], axis=0), 0.0, 1.0
@@ -405,7 +442,7 @@ def _get_yolo_masks(
             _apply_mask(green_f, "green-region (color ROI)")
 
     masks_list[0] = np.clip(background, 0.0, 1.0)
-    return masks_list, class_names
+    return masks_list, class_names, yolo_boxes, (red_hsv, green_hsv)
 
 
 # ── Main entry point ──────────────────────────────────────────────────────────
@@ -420,7 +457,7 @@ def run_yolo_segmentation(
     color_fallback: bool = True,
     require_red_green: bool = True,
     clusters_per_roi: Optional[int] = None,
-) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+) -> Tuple[np.ndarray, np.ndarray, List[str], List[Dict]]:
     """
     Detect ROIs with YOLOv8, run FCM within each region, then return
     the combined (centers, memberships) for conflict detection and
@@ -453,6 +490,7 @@ def run_yolo_segmentation(
     centers     : (K_total, 3)   mean CIELAB per sub-cluster
     memberships : (N, K_total)   per-pixel weights, rows sum to 1
     class_names : list[str]      label per sub-cluster
+    yolo_boxes  : list[dict]     YOLO detections in img_uint8 coordinates
     """
     from .fcm import run_fcm, _compute_memberships
     from .auto_clusters import estimate_n_clusters
@@ -463,14 +501,14 @@ def run_yolo_segmentation(
 
     import time as _time
     _t_masks = _time.perf_counter()
-    masks_list, raw_names = _get_yolo_masks(
+    masks_list, raw_names, yolo_boxes, (red_hsv, green_hsv) = _get_yolo_masks(
         img_uint8, model_path, conf_threshold, soft_edge_radius, color_fallback, imgsz
     )
     print(f"[ACRA] seg: yolo+masks ({len(masks_list) - 1} rois) {_time.perf_counter() - _t_masks:.2f}s")
 
     # Optional filter: only keep ROIs that overlap red/green pixels.
     if require_red_green and len(masks_list) > 1:
-        red_f, green_f = _detect_color_rois(img_uint8)
+        red_f, green_f = _filter_small_regions(red_hsv, green_hsv, 0.003)
         keep_masks: List[np.ndarray] = [np.ones((h, w), dtype=np.float32)]
         keep_names: List[str] = ["background"]
 
@@ -611,4 +649,4 @@ def run_yolo_segmentation(
     row_sum = W.sum(axis=1, keepdims=True).clip(min=1e-6)
     W /= row_sum
 
-    return centers, W, final_names
+    return centers, W, final_names, yolo_boxes

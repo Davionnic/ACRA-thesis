@@ -130,6 +130,7 @@ api.interceptors.response.use(
   async (error) => {
     if (error.response?.status === 401 && !window.location.search.includes('expired')) {
       localStorage.removeItem('acra_mock_session')
+      try { await supabase.auth.signOut() } catch {}
       window.location.href = '/?expired=1'
     }
     return Promise.reject(error)
@@ -165,9 +166,9 @@ export async function getJobs() {
   return data
 }
 
-export async function getJob(jobId) {
+export async function getJob(jobId, config = {}) {
   if (!API_CONFIGURED) return mockApi.getJob(jobId)
-  const { data } = await api.get(`/jobs/${jobId}`)
+  const { data } = await api.get(`/jobs/${jobId}`, config)
   return data
 }
 

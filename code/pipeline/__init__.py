@@ -43,7 +43,8 @@ def _linear_to_lab_f32(linear):
     return np.stack([L, a, b], -1).reshape(shape)
 
 
-def _lab_to_srgb_f32(lab):
+def _lab_to_linear_f32(lab):
+    """CIELAB → linear RGB in [0, 1], matching the pixel processing path."""
     M = np.array([[3.2404542,-1.5371385,-0.4985314],
                   [-0.9692660, 1.8760108, 0.0415560],
                   [ 0.0556434,-0.2040259, 1.0572252]], dtype=np.float32)
@@ -54,8 +55,13 @@ def _lab_to_srgb_f32(lab):
     def fi(t): return np.where(t > d, t**3, d23*(t-4/29))
     X=fi(fx)*0.95047; Y=fi(fy)*1.00000; Z=fi(fz)*1.08883
     lin = np.clip(np.stack([X,Y,Z],-1).astype(np.float32) @ M.T, 0.0, 1.0)
+    return lin.reshape(shape)
+
+
+def _lab_to_srgb_f32(lab):
+    lin = _lab_to_linear_f32(lab)
     srgb = np.where(lin<=0.0031308, lin*12.92, 1.055*lin**(1/2.4)-0.055)
-    return np.clip(srgb, 0.0, 1.0).astype(np.float32).reshape(shape)
+    return np.clip(srgb, 0.0, 1.0).astype(np.float32)
 
 
 def _resize_rgb_uint8(img: np.ndarray, size: Tuple[int, int], resample: int) -> np.ndarray:
@@ -226,11 +232,12 @@ def run_full_pipeline(
     h, w = img_lab_clahe.shape[:2]
     n_pixels = h * w
     seg_class_names = None
+    yolo_boxes_proc: list = []
 
     if use_segmentation:
         report(42, "Running semantic segmentation", "Detecting objects with YOLOv8.")
         from .segmentation import run_yolo_segmentation
-        centers, W, seg_class_names = run_yolo_segmentation(
+        centers, W, seg_class_names, yolo_boxes_proc = run_yolo_segmentation(
             img_uint8=img_proc,
             img_lab=img_lab_clahe,
             model_path=seg_model,
@@ -340,6 +347,8 @@ def run_full_pipeline(
         
     img_lab_orig = future_img_lab_orig_hr.result()
     corrected_lab = img_lab_orig + pixel_shifts
+    # Bicubic-upscaled shifts can push L* outside the valid CIELAB range.
+    corrected_lab[..., 0] = np.clip(corrected_lab[..., 0], 0.0, 100.0)
 
     corrected_lab_full = corrected_lab
     _lap("reconstruction")
@@ -378,4 +387,20 @@ def run_full_pipeline(
     metrics['_stage_timings'] = _timings
     if seg_class_names is not None:
         metrics['seg_class_names'] = seg_class_names
+
+    # Scale YOLO boxes from processing resolution back to the original image.
+    proc_h, proc_w = img_proc.shape[:2]
+    sx = orig_w / max(proc_w, 1)
+    sy = orig_h / max(proc_h, 1)
+    metrics['yolo_boxes'] = [
+        {
+            "x1": int(round(box["x1"] * sx)),
+            "y1": int(round(box["y1"] * sy)),
+            "x2": int(round(box["x2"] * sx)),
+            "y2": int(round(box["y2"] * sy)),
+            "class": box["class"],
+            "conf": box["conf"],
+        }
+        for box in (yolo_boxes_proc or [])
+    ]
     return corrected_srgb, metrics

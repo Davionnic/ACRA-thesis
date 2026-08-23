@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from 'react'
+import React, { useRef, useState, useCallback, useEffect } from 'react'
 import { UploadCloud, X, FileImage } from 'lucide-react'
 
 const MAX_SIZE = 10 * 1024 * 1024
@@ -21,9 +21,26 @@ function validate(file) {
 
 export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   const inputRef = useRef(null)
+  const previewRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState(null)
   const [preview, setPreview] = useState(null)
+
+  const revokePreview = useCallback(() => {
+    if (previewRef.current) {
+      URL.revokeObjectURL(previewRef.current)
+      previewRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!file) {
+      revokePreview()
+      setPreview(null)
+    }
+  }, [file, revokePreview])
+
+  useEffect(() => () => revokePreview(), [revokePreview])
 
   const accept = useCallback((f) => {
     const err = validate(f)
@@ -32,10 +49,12 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
       return
     }
     setError(null)
+    revokePreview()
     const url = URL.createObjectURL(f)
+    previewRef.current = url
     setPreview(url)
     onFile(f)
-  }, [onFile])
+  }, [onFile, revokePreview])
 
   const handleDrop = useCallback((e) => {
     e.preventDefault()
@@ -51,11 +70,12 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   }, [accept])
 
   const handleClear = useCallback(() => {
+    revokePreview()
     setPreview(null)
     setError(null)
     onFile(null)
     if (inputRef.current) inputRef.current.value = ''
-  }, [onFile])
+  }, [onFile, revokePreview])
 
   if (file && preview) {
     return (

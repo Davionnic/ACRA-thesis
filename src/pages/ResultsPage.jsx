@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
@@ -10,46 +10,22 @@ import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
 import { Skeleton, SkeletonText } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
-import { getJob, deleteJob } from '../lib/api'
+import { deleteJob } from '../lib/api'
+import { useJob } from '../hooks/useJob'
 import { Trash2, AlertTriangle } from 'lucide-react'
-
-function isExpired(expiresAt) {
-  return expiresAt && new Date(expiresAt) < new Date()
-}
 
 export default function ResultsPage() {
   const { jobId } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
+  const { job, loading, notFound, error, expired } = useJob(jobId)
 
-  const [job, setJob] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
-  const [expired, setExpired] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    getJob(jobId)
-      .then((data) => {
-        setJob(data)
-        setExpired(isExpired(data.expires_at))
-      })
-      .catch((err) => {
-        if (err.response?.status === 404) setNotFound(true)
-        else toast('Failed to load job.', 'error')
-      })
-      .finally(() => setLoading(false))
-  }, [jobId])
-
-  // Poll for expiry while on page
-  useEffect(() => {
-    if (!job?.expires_at || expired) return
-    const id = setInterval(() => {
-      if (isExpired(job.expires_at)) setExpired(true)
-    }, 5000)
-    return () => clearInterval(id)
-  }, [job, expired])
+    if (error && !notFound) toast('Failed to load job.', 'error')
+  }, [error, notFound, toast])
 
   async function handleDelete() {
     setDeleting(true)

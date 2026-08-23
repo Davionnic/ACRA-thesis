@@ -6,21 +6,20 @@ from .cvd_simulation import get_simulation_matrix
 
 
 def _simulate_lab_center(lab_centers: np.ndarray, sim_matrix: np.ndarray) -> np.ndarray:
-    """Simulate CIELAB cluster centers through CVD."""
+    """Simulate CIELAB cluster centers through CVD in linear RGB.
+
+    Matches the pixel path: linear RGB → Machado matrix → clip → CIELAB.
+    Avoids an extra LAB→sRGB→linear round-trip that clips saturated colors.
+    """
     is_1d = lab_centers.ndim == 1
     if is_1d:
         lab_centers = lab_centers.reshape(1, 3)
 
-    from .__init__ import _lab_to_srgb_f32, _linear_to_lab_f32
+    from .__init__ import _lab_to_linear_f32, _linear_to_lab_f32
 
-    rgb_sim = _lab_to_srgb_f32(lab_centers.astype(np.float32))
-    linear = np.where(
-        rgb_sim <= 0.04045,
-        rgb_sim / 12.92,
-        ((rgb_sim + 0.055) / 1.055) ** 2.4,
-    )
-    sim_linear = np.clip(linear @ sim_matrix.T, 0.0, 1.0)
-    sim_lab = _linear_to_lab_f32(sim_linear.astype(np.float32))
+    linear = _lab_to_linear_f32(lab_centers.astype(np.float32))
+    sim_linear = np.clip(linear.reshape(-1, 3) @ sim_matrix.T, 0.0, 1.0)
+    sim_lab = _linear_to_lab_f32(sim_linear.reshape(lab_centers.shape).astype(np.float32))
 
     return sim_lab[0] if is_1d else sim_lab
 

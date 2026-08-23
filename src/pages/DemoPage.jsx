@@ -8,7 +8,8 @@ import { MetricsPanel } from '../components/results/MetricsPanel'
 import { BoundingBoxCanvas } from '../components/results/BoundingBoxCanvas'
 import { ImageViewer } from '../components/ui/ImageViewer'
 import { useToast } from '../components/ui/Toast'
-import { processImage } from '../lib/api'
+import { processImage, isApiConfigured } from '../lib/api'
+import { PROCESS_DEFAULTS } from '../lib/processDefaults'
 
 // ── CVD filter matrices ────────────────────────────────────────────────────────
 const CVD_MATRIX = {
@@ -708,9 +709,10 @@ export default function DemoPage() {
 
   async function handleRun() {
     if (!file) { toast('Please select an image first.', 'warning'); return }
+    if (!isApiConfigured) { toast('Pipeline offline. Connect the backend to process images.', 'error'); return }
     setRunning(true)
     try {
-      const deutan = await processImage({ file, cvd_type: 'deutan', severity, conf_threshold: 0.30, seg_soft: 8.0 })
+      const deutan = await processImage({ file, cvd_type: 'deutan', severity, ...PROCESS_DEFAULTS })
       setResult({ deutan })
       setActiveDemo('deutan')
       setStageIdx(0)
@@ -738,7 +740,7 @@ export default function DemoPage() {
           </div>
 
           <Card className="p-6 flex flex-col gap-5">
-            <UploadZone file={file} onFile={setFile} disabled={running} />
+            <UploadZone file={file} onFile={setFile} disabled={running || !isApiConfigured} />
 
             <div className="flex flex-col gap-1">
               <label className="text-xs text-text-muted font-medium">Severity — {severity.toFixed(1)}</label>
@@ -751,7 +753,7 @@ export default function DemoPage() {
               <p className="text-xs text-text-muted">Generates Deuteranopia corrections</p>
             </div>
 
-            <Button variant="primary" fullWidth onClick={handleRun} loading={running} disabled={running || !file}>
+            <Button variant="primary" fullWidth onClick={handleRun} loading={running} disabled={running || !file || !isApiConfigured}>
               {running ? 'Running…' : 'Run Algorithm Explorer'}
             </Button>
           </Card>
