@@ -1,5 +1,6 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
-import { UploadCloud, X, FileImage } from 'lucide-react'
+import { UploadCloud, X, FileImage, Camera, Loader2 } from 'lucide-react'
+import { prepareImage } from '../../lib/prepareImage'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const ALLOWED_TYPES = [
@@ -21,10 +22,27 @@ function validate(file) {
 
 export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   const inputRef = useRef(null)
+  const cameraRef = useRef(null)
   const previewRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [touch, setTouch] = useState(false)
+
+  // A phone or tablet reports a "coarse" pointer — a finger, not a mouse. Only
+  // those devices get the camera button: on a laptop the capture attribute is
+  // ignored and the button would just reopen the file picker, which is a lie.
+  // Read it after mount and keep it in sync, so a tablet docked to a keyboard
+  // (or desktop responsive mode) updates instead of being wrong until reload.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mq = window.matchMedia('(pointer: coarse)')
+    const sync = () => setTouch(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
 
   const revokePreview = useCallback(() => {
     if (previewRef.current) {
@@ -42,18 +60,27 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
 
   useEffect(() => () => revokePreview(), [revokePreview])
 
-  const accept = useCallback((f) => {
-    const err = validate(f)
-    if (err) {
-      setError(err)
-      return
-    }
+  const accept = useCallback(async (raw) => {
     setError(null)
-    revokePreview()
-    const url = URL.createObjectURL(f)
-    previewRef.current = url
-    setPreview(url)
-    onFile(f)
+    setBusy(true)
+    try {
+      // Shrink first, then validate. A camera photo is routinely bigger than
+      // the 10MB limit; checking the raw file would reject a photo we can
+      // perfectly well handle.
+      const f = await prepareImage(raw)
+      const err = validate(f)
+      if (err) {
+        setError(err)
+        return
+      }
+      revokePreview()
+      const url = URL.createObjectURL(f)
+      previewRef.current = url
+      setPreview(url)
+      onFile(f)
+    } finally {
+      setBusy(false)
+    }
   }, [onFile, revokePreview])
 
   const handleDrop = useCallback((e) => {
@@ -66,6 +93,9 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
 
   const handleChange = useCallback((e) => {
     const f = e.target.files[0]
+    // Clear the input straight away, so picking the SAME photo twice in a row
+    // still fires a change event.
+    e.target.value = ''
     if (f) accept(f)
   }, [accept])
 
@@ -75,6 +105,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
     setError(null)
     onFile(null)
     if (inputRef.current) inputRef.current.value = ''
+    if (cameraRef.current) cameraRef.current.value = ''
   }, [onFile, revokePreview])
 
   if (file && preview) {
@@ -88,11 +119,12 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
           </div>
           {!disabled && (
             <button
+              type="button"
               onClick={handleClear}
-              className="text-text-muted hover:text-text-primary transition-colors p-1"
+              className="text-text-muted hover:text-text-primary transition-colors -mr-2 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label="Remove selected file"
             >
-              <X size={16} />
+              <X size={18} />
             </button>
           )}
         </div>
@@ -130,24 +162,62 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         {dragging && (
           <div className="absolute inset-0 rounded-lg border-2 border-primary animate-pulse-ring pointer-events-none" aria-hidden="true" />
         )}
-        <div className={dragging ? '' : 'animate-float'}>
-          <UploadCloud
-            size={36}
-            className={dragging ? 'text-primary' : 'text-text-muted'}
-            aria-hidden="true"
-          />
+        <div className={dragging || busy ? '' : 'animate-float'}>
+          {busy ? (
+            <Loader2 size={36} className="text-primary animate-spin" aria-hidden="true" />
+          ) : (
+            <UploadCloud
+              size={36}
+              className={dragging ? 'text-primary' : 'text-text-muted'}
+              aria-hidden="true"
+            />
+          )}
         </div>
         <div className="text-center">
           <p className="text-sm font-medium text-text-primary">
-            Drag & drop or click to select
+            {busy
+              ? 'Preparing photo…'
+              : touch ? 'Tap to choose a photo' : 'Drag & drop or click to select'}
           </p>
           <p className="text-xs text-text-muted mt-1">JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, HEIC — max 10MB</p>
         </div>
       </div>
+
+      {touch && (
+        <button
+          type="button"
+          onClick={() => !disabled && !busy && cameraRef.current?.click()}
+          disabled={disabled || busy}
+          className={[
+            'mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg',
+            'border border-border-default bg-bg-elevated text-sm font-medium text-text-primary',
+            'active:bg-primary/10 transition-colors',
+            disabled || busy ? 'opacity-50' : '',
+          ].join(' ')}
+        >
+          <Camera size={18} aria-hidden="true" />
+          Take a photo
+        </button>
+      )}
+
       <input
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/heic,image/heif"
+        className="sr-only"
+        onChange={handleChange}
+        disabled={disabled}
+        aria-hidden="true"
+        tabIndex={-1}
+      />
+      {/* Separate input for the camera. `capture="environment"` asks the phone
+          for the rear camera; on a laptop the attribute is ignored, which is
+          why this button is only rendered for touch devices. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
         className="sr-only"
         onChange={handleChange}
         disabled={disabled}
