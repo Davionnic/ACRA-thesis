@@ -11,7 +11,6 @@ import SinglePage from './pages/SinglePage'
 import BulkPage from './pages/BulkPage'
 import ResultsPage from './pages/ResultsPage'
 import HistoryPage from './pages/HistoryPage'
-import TestLabPage from './pages/TestLabPage'
 import DemoPage from './pages/DemoPage'
 
 function AuthGuard({ children }) {
@@ -45,7 +44,6 @@ function AppRoutes() {
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
       <Route path="/results/:jobId" element={<AuthGuard><ResultsPage /></AuthGuard>} />
       <Route path="/history"   element={<AuthGuard><HistoryPage /></AuthGuard>} />
-      <Route path="/test"      element={<AuthGuard><TestLabPage /></AuthGuard>} />
       <Route path="/demo"      element={<AuthGuard><DemoPage /></AuthGuard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, ScanSearch, Layers, Clock, LogOut, FlaskConical, Beaker, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, ScanSearch, Layers, Clock, LogOut, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 
@@ -92,7 +92,6 @@ const mainNavItems = [
 ]
 
 const toolNavItems = [
-  { to: '/test', icon: Beaker,        label: 'Test Lab',            short: 'Lab'      },
   { to: '/demo', icon: FlaskConical,  label: 'Algorithm Explorer',  short: 'Explorer' },
 ]
 
