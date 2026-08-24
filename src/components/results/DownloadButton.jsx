@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { downloadFile } from '../../lib/downloadFile'
 
 export function DownloadButton({ correctedUrl, disabled = false }) {
   const [loading, setLoading] = useState(false)
@@ -9,14 +10,7 @@ export function DownloadButton({ correctedUrl, disabled = false }) {
     if (!correctedUrl || disabled) return
     setLoading(true)
     try {
-      const res = await fetch(correctedUrl)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'acra-corrected.jpg'
-      a.click()
-      URL.revokeObjectURL(url)
+      await downloadFile(correctedUrl, 'acra-corrected.jpg')
     } finally {
       setLoading(false)
     }
