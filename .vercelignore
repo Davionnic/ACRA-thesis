@@ -1,0 +1,11 @@
+# The frontend build only needs src/, public/ and the configs. Everything else
+# here is ML working data - Vercel does not read .gitignore, so without this it
+# tries to upload gigabytes of datasets and model runs and fails at 100MB.
+Kaggle
+dataset
+code
+.git
+node_modules
+dist
+*.md
+.vercel
