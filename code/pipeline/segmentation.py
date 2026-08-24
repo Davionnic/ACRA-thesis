@@ -87,8 +87,19 @@ def _get_class_names(session) -> dict:
         parsed = ast.literal_eval(meta["names"])
         return {int(k): v for k, v in parsed.items()}
     except Exception:
-        # Fallback: ACRA model class order
-        return {0: "roi-color", 1: "roi-object", 2: "roi-text", 3: "roi-symbol", 4: "exclude-person"}
+        # Fallback for a model with no names in its metadata.
+        #
+        # This list used to read roi-color, roi-object, roi-text, roi-symbol,
+        # exclude-person -- which is NOT what the exports contain. Roboflow
+        # writes classes ALPHABETICALLY, verified against the metadata of both
+        # acra_medium_v7_best.onnx and the v17 export:
+        #     {0: exclude-person, 1: roi-color, 2: roi-object,
+        #      3: roi-symbol,     4: roi-text}
+        # With the old order every class was mislabelled, and class 0 --
+        # exclude-person -- was read as roi-color, so real people would have
+        # been recoloured instead of protected.
+        return {0: "exclude-person", 1: "roi-color", 2: "roi-object",
+                3: "roi-symbol", 4: "roi-text"}
 
 
 def _preprocess(img_uint8: np.ndarray, input_size: int = 640):
@@ -96,7 +107,14 @@ def _preprocess(img_uint8: np.ndarray, input_size: int = 640):
     h, w = img_uint8.shape[:2]
     scale = input_size / max(h, w)
     new_h, new_w = int(round(h * scale)), int(round(w * scale))
-    resized = np.array(Image.fromarray(img_uint8).resize((new_w, new_h)))
+    # BILINEAR on purpose. PIL defaults to BICUBIC, but ultralytics letterboxes
+    # with cv2.INTER_LINEAR during training AND validation, so leaving the
+    # default fed the model slightly different pixels than the ones its mAP was
+    # measured on. Measured on four real pages: bilinear found one extra
+    # detection on two of them. Small, but there is no reason to serve under
+    # different rules than the model was scored under.
+    resized = np.array(Image.fromarray(img_uint8).resize((new_w, new_h),
+                                                         resample=Image.BILINEAR))
     canvas = np.full((input_size, input_size, 3), 114, dtype=np.uint8)
     pad_y = (input_size - new_h) // 2
     pad_x = (input_size - new_w) // 2
@@ -131,7 +149,10 @@ def _postprocess(raw_output: np.ndarray, conf_threshold: float, iou_threshold: f
                  scale: float, pad_x: int, pad_y: int, orig_h: int, orig_w: int,
                  id_to_name: dict):
     """
-    Parse YOLOv8 detection ONNX output [1, 4+nc, 8400].
+    Parse YOLOv8 detection ONNX output [1, 4+nc, anchors].
+
+    The anchor count follows the input size, it is not fixed: 8400 at 640,
+    48384 at 1536. Nothing here depends on the number.
     Returns (boxes_xyxy_int, confidences, class_name_list) in original image coords.
     """
     pred = raw_output[0].T  # [8400, 4+nc]
@@ -156,7 +177,23 @@ def _postprocess(raw_output: np.ndarray, conf_threshold: float, iou_threshold: f
     y2 = boxes_cxcywh[:, 1] + boxes_cxcywh[:, 3] / 2
     boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1)
 
-    keep = _nms(boxes_xyxy, confidences, iou_threshold)
+    # CLASS-AWARE NMS. Suppress duplicates of the SAME class only.
+    #
+    # ACRA's labelling rules put several boxes on one region on purpose: a stop
+    # sign is roi-object + roi-color + roi-text, and roi-color is drawn over
+    # text and symbols by design. Boxes on the same pixels have IoU near 1.0,
+    # so comparing across classes deleted all but the most confident one. The
+    # dangerous case is exclude-person inside a photo panel: the panel wins,
+    # the person box disappears, and that face gets recoloured.
+    #
+    # Shifting each class into its own coordinate band makes boxes of different
+    # classes non-overlapping by construction, so NMS can only ever compare
+    # like with like. The offsets are dropped straight afterwards. This is also
+    # what ultralytics does when it measures mAP, so the server now scores
+    # under the same rules the model was evaluated with.
+    _CLASS_STRIDE = 100_000.0        # far larger than any image dimension
+    _offsets = class_ids.astype(np.float32)[:, None] * _CLASS_STRIDE
+    keep = _nms(boxes_xyxy + _offsets, confidences, iou_threshold)
     boxes_xyxy = boxes_xyxy[keep]
     confidences = confidences[keep]
     class_ids = class_ids[keep]
@@ -379,7 +416,7 @@ def _get_yolo_masks(
     input_size = imgsz or _model_size or 640
     blob, scale, pad_x, pad_y = _preprocess(img_uint8, input_size)
     input_name = session.get_inputs()[0].name
-    raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, 8400]
+    raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, anchors]
     id_to_name = _get_class_names(session)
     det_boxes, det_confs, det_names = _postprocess(
         raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
