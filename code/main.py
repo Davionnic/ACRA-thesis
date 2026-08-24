@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
@@ -383,7 +383,13 @@ async def _validate_upload(
     }
 
     try:
-        pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+        pil_img = Image.open(io.BytesIO(raw_bytes))
+        # Phone cameras store the photo in the sensor's native orientation and
+        # add an EXIF tag saying how to rotate it. Without this the detector
+        # sees every portrait photo lying on its side. Must run BEFORE convert()
+        # -- convert() drops the EXIF block along with the tag.
+        pil_img = ImageOps.exif_transpose(pil_img)
+        pil_img = pil_img.convert("RGB")
         if max_dim is not None and max(pil_img.size) > max_dim:
             pil_img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
         img_np = np.array(pil_img, dtype=np.uint8)
