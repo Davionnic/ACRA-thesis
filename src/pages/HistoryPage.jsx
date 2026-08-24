@@ -7,8 +7,9 @@ import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
 import { useToast } from '../components/ui/Toast'
 import { getJobs, deleteJob } from '../lib/api'
+import { downloadFile } from '../lib/downloadFile'
 import { isExpired } from '../components/ui/ExpiryCountdown'
-import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X } from 'lucide-react'
+import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X, Download } from 'lucide-react'
 
 const PAGE_SIZE = 12
 
@@ -26,6 +27,7 @@ export default function HistoryPage() {
   const [selected, setSelected]       = useState(new Set())
   const [deleting, setDeleting]       = useState(false)
   const [confirmAll, setConfirmAll]   = useState(false)
+  const [downloading, setDownloading] = useState(0)   // 0 = idle, else how many left
 
   useEffect(() => {
     getJobs()
@@ -70,6 +72,39 @@ export default function HistoryPage() {
   function exitSelectMode() {
     setSelectMode(false)
     setSelected(new Set())
+  }
+
+  async function downloadSelected() {
+    // Read from `jobs`, not `filtered` — a selection made before the filter
+    // changed would otherwise silently skip items the user still has ticked.
+    const picked = jobs.filter((j) => selected.has(j.job_id))
+    const ready = picked.filter((j) => j.corrected_url && !isExpired(j.expires_at))
+    const gone = picked.length - ready.length
+
+    if (!ready.length) {
+      toast('Those results have expired, so their images are gone.', 'error')
+      return
+    }
+
+    setDownloading(ready.length)
+    let failed = 0
+    for (const job of ready) {
+      const short = String(job.job_id).slice(0, 8)
+      try {
+        await downloadFile(job.corrected_url, `acra-${job.cvd_type}-${short}.jpg`)
+      } catch {
+        failed++
+      }
+      setDownloading((n) => n - 1)
+      // Browsers rate-limit rapid-fire saves; a short gap keeps them all.
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    setDownloading(0)
+
+    const saved = ready.length - failed
+    if (failed) toast(`Saved ${saved} of ${ready.length}. ${failed} failed.`, 'error')
+    else if (gone) toast(`Saved ${saved}. Skipped ${gone} expired.`, 'success')
+    else toast(`Saved ${saved} image${saved !== 1 ? 's' : ''}.`, 'success')
   }
 
   async function deleteSelected() {
@@ -142,16 +177,31 @@ export default function HistoryPage() {
                     {allSelected ? 'Deselect all' : 'Select all'}
                   </button>
                   <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={downloadSelected}
+                    disabled={selected.size === 0 || deleting || downloading > 0}
+                    loading={downloading > 0}
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    Download {selected.size > 0 ? `(${selected.size})` : ''}
+                  </Button>
+                  <Button
                     variant="danger"
                     size="sm"
                     onClick={deleteSelected}
-                    disabled={selected.size === 0 || deleting}
+                    disabled={selected.size === 0 || deleting || downloading > 0}
                     loading={deleting}
                   >
                     <Trash2 size={14} aria-hidden="true" />
                     Delete {selected.size > 0 ? `(${selected.size})` : ''}
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={exitSelectMode} disabled={deleting}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={exitSelectMode}
+                    disabled={deleting || downloading > 0}
+                  >
                     <X size={14} aria-hidden="true" />
                     Cancel
                   </Button>
