@@ -17,10 +17,21 @@ RUN pip install --no-cache-dir -r code/requirements.txt
 # Copy application source
 COPY code/ code/
 
-# Download the ONNX segmentation model from GitHub at build time
-# This keeps the HF Space repo lightweight (no git-lfs required)
-RUN wget -q "https://github.com/Zeref538/ACRA/raw/main/code/acra_medium_v7_best.onnx" \
-    -O code/acra_medium_v7_best.onnx
+# Download the ONNX detection model at build time. Keeps the Space repo light:
+# HF rejects binaries in a plain git push, so the model cannot live in this repo.
+#
+# Source is a HF MODEL REPO, not GitHub. The GitHub repo is private, so an
+# anonymous wget there returns 404 and the build dies on this exact line
+# (wget exit code 8 = server issued an error response). That is what broke the
+# 2026-08-24 build. A model repo is public, has no 10 MiB git limit, and
+# swapping models later is one line.
+#
+# To ship a different model, change MODEL_FILE. acra_v17_1536.onnx is the 1536px
+# model: better on exclude-person, roughly 2x slower on cpu-basic.
+ARG MODEL_FILE=acra_v17_1536.onnx
+RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
+    -O code/acra_medium_v7_best.onnx \
+    && test -s code/acra_medium_v7_best.onnx
 
 # Runtime directories for job images and SQLite (ephemeral on free tier)
 RUN mkdir -p code/static/jobs code/static/test-runs

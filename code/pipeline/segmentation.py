@@ -369,7 +369,14 @@ def _get_yolo_masks(
             "or set SEG_MODEL_PATH."
         )
     session    = _load_model(resolved)
-    input_size = imgsz or 640
+    # Ask the MODEL what size it wants instead of assuming 640. The exported
+    # ONNX has a fixed input -- 640 for acra_medium_v7_best, 1536 for the v17
+    # export -- and feeding the wrong size is an instant shape-mismatch error
+    # on every request. An explicit imgsz still wins; 640 is only the last
+    # resort for a model with a dynamic input dimension.
+    _in_shape = session.get_inputs()[0].shape          # [1, 3, H, W]
+    _model_size = _in_shape[2] if isinstance(_in_shape[2], int) else None
+    input_size = imgsz or _model_size or 640
     blob, scale, pad_x, pad_y = _preprocess(img_uint8, input_size)
     input_name = session.get_inputs()[0].name
     raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, 8400]
