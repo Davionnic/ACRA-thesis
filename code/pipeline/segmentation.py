@@ -244,6 +244,59 @@ def _bbox_to_color_mask(
     return bbox_mask * color_mask
 
 
+PROTECTED_CLASSES = ("exclude-person",)
+
+
+def build_protection_mask(
+    boxes: List[Dict],
+    h: int,
+    w: int,
+    soft_edge_radius: float = 3.0,
+) -> Optional[np.ndarray]:
+    """
+    Union of every protected detection as a float mask, 1.0 = never re-encode.
+
+    Returns None when nothing protected was detected, so the caller can skip
+    the work entirely.
+
+    The feather ramp is grown OUTSIDE each box. A blur applied straight to the
+    box would fade the person's own outline down to ~0.5 and let half the color
+    shift back in exactly where it matters most. So the box is padded before
+    blurring and then re-stamped at 1.0 at its true coordinates: every pixel the
+    detector called a person is fully protected, and only the surrounding
+    padding ramps down to blend with re-encoded neighbours.
+    """
+    if not boxes:
+        return None
+    protected = [
+        b for b in boxes
+        if str(b.get("class", "")).strip().lower() in PROTECTED_CLASSES
+    ]
+    if not protected:
+        return None
+
+    def _clip(b: Dict, pad: int) -> Tuple[int, int, int, int]:
+        return (max(0, int(b["x1"]) - pad), max(0, int(b["y1"]) - pad),
+                min(w, int(b["x2"]) + pad), min(h, int(b["y2"]) + pad))
+
+    pad = int(round(max(soft_edge_radius, 0.0) * 2.0)) + 1
+    mask = np.zeros((h, w), dtype=np.float32)
+    for b in protected:
+        x1, y1, x2, y2 = _clip(b, pad)
+        if x2 > x1 and y2 > y1:
+            mask[y1:y2, x1:x2] = 1.0
+
+    if soft_edge_radius > 0:
+        mask = _soften_mask(mask, soft_edge_radius)
+
+    for b in protected:
+        x1, y1, x2, y2 = _clip(b, 0)
+        if x2 > x1 and y2 > y1:
+            mask[y1:y2, x1:x2] = 1.0
+
+    return np.clip(mask, 0.0, 1.0)
+
+
 def _soften_mask(mask_f: np.ndarray, radius: float) -> np.ndarray:
     """Feather mask edges using dilation, multi-pass blur, and smoothstep."""
     if radius <= 0:
