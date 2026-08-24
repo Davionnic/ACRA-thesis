@@ -1,6 +1,7 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
 import { UploadCloud, X, FileImage, Camera, Loader2 } from 'lucide-react'
 import { prepareImage } from '../../lib/prepareImage'
+import { CameraCapture } from './CameraCapture'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const ALLOWED_TYPES = [
@@ -29,6 +30,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [touch, setTouch] = useState(false)
+  const [webcamOpen, setWebcamOpen] = useState(false)
 
   // A phone or tablet reports a "coarse" pointer — a finger, not a mouse. Only
   // those devices get the camera button: on a laptop the capture attribute is
@@ -183,22 +185,33 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         </div>
       </div>
 
-      {touch && (
-        <button
-          type="button"
-          onClick={() => !disabled && !busy && cameraRef.current?.click()}
-          disabled={disabled || busy}
-          className={[
-            'mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg',
-            'border border-border-default bg-bg-elevated text-sm font-medium text-text-primary',
-            'active:bg-primary/10 transition-colors',
-            disabled || busy ? 'opacity-50' : '',
-          ].join(' ')}
-        >
-          <Camera size={18} aria-hidden="true" />
-          Take a photo
-        </button>
-      )}
+      {/* A phone gets its real camera app through the capture input below —
+          better photo, no permission dialog. A laptop ignores that attribute,
+          so it gets a live webcam preview instead. */}
+      <button
+        type="button"
+        onClick={() => {
+          if (disabled || busy) return
+          if (touch) cameraRef.current?.click()
+          else setWebcamOpen(true)
+        }}
+        disabled={disabled || busy}
+        className={[
+          'mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg',
+          'border border-border-default bg-bg-elevated text-sm font-medium text-text-primary',
+          'hover:border-primary/50 active:bg-primary/10 transition-colors',
+          disabled || busy ? 'opacity-50 cursor-not-allowed' : '',
+        ].join(' ')}
+      >
+        <Camera size={18} aria-hidden="true" />
+        Take a photo
+      </button>
+
+      <CameraCapture
+        open={webcamOpen}
+        onClose={() => setWebcamOpen(false)}
+        onCapture={accept}
+      />
 
       <input
         ref={inputRef}
