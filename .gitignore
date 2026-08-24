@@ -53,3 +53,11 @@ code/static/test-runs/
 code/jobs.db
 code/jobs.db-wal
 code/jobs.db-shm
+
+# Local ML working directories -- training exports, run results and model
+# artifacts. These are gigabytes and are reproducible from Kaggle, so they
+# stay out of git. Without these lines a plain `git add -A` sweeps them in:
+# that happened on 2026-08-24 and hung the command for two minutes.
+Kaggle/
+dataset/
+.vercel/
