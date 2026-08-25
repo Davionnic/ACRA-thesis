@@ -66,7 +66,7 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-dvh flex items-center justify-center p-4 relative overflow-hidden"
       style={{ background: 'rgb(var(--bg-base))' }}
     >
       {/* Ambient glow — decorative only */}

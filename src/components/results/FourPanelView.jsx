@@ -63,14 +63,18 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
   const [hovered, setHovered] = useState(false)
   const imgRef = useRef(null)
 
-  function handleMouseEnter() {
+  function revealColors() {
     setHovered(true)
     if (colors.length === 0 && imgRef.current?.complete) {
       setColors(extractColors(imgRef.current, 8, cvdMatrix))
     }
   }
 
-  // Re-extract when image loads on hover
+  function hideColors() {
+    setHovered(false)
+  }
+
+  // Re-extract when image loads on hover/tap
   function handleLoad() {
     setLoaded(true)
     if (hovered) setColors(extractColors(imgRef.current, 8, cvdMatrix))
@@ -80,12 +84,30 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-text-secondary truncate">{label}</span>
 
-      <ImageViewer src={src} alt={label} boxes={boxes} showBoxes={showBoxes} showLabels={showLabels} showConf={showConf} simulated={simulated}>
+      <ImageViewer
+        src={src}
+        alt={label}
+        boxes={boxes}
+        showBoxes={showBoxes}
+        showLabels={showLabels}
+        showConf={showConf}
+        simulated={simulated}
+        filterId={filterId}
+        cvdMatrix={cvdMatrix}
+      >
         <div
           className="relative rounded-lg overflow-hidden bg-bg-elevated border border-border-default"
           style={{ aspectRatio: '4/3' }}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={() => setHovered(false)}
+          onMouseEnter={revealColors}
+          onMouseLeave={hideColors}
+          onClick={(e) => {
+            // Toggle cluster swatches on tap (mobile); don't fight ImageViewer expand
+            if (window.matchMedia('(hover: none)').matches) {
+              e.stopPropagation()
+              if (hovered) hideColors()
+              else revealColors()
+            }
+          }}
         >
           {!loaded && <Skeleton className="absolute inset-0 w-full h-full" />}
 
@@ -219,8 +241,8 @@ export function FourPanelView({
         )}
       </div>
 
-      {/* 2×2 grid */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Responsive 2×2 grid — stack on narrow phones */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Panel
           label="Original"
           src={originalUrl}

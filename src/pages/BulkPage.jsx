@@ -214,7 +214,7 @@ function QueueRow({ item, onRemove, isRunning }) {
       {/* Expanded metrics + thumbnails */}
       {expanded && item.result && (
         <>
-          <div className="px-4 py-3 bg-bg-elevated border-t border-border-subtle grid grid-cols-3 gap-3">
+          <div className="px-4 py-3 bg-bg-elevated border-t border-border-subtle grid grid-cols-1 xs:grid-cols-3 gap-3">
             {[
               { label: 'ΔE Improvement',    value: item.result.metrics.delta_e_improvement?.toFixed(1),               pass: passesDeImprovement(item.result.metrics) },
               { label: 'Conflicts Resolved', value: `${(item.result.metrics.conflict_resolution_rate * 100).toFixed(0)}%`, pass: passesResolution(item.result.metrics) },
