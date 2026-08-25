@@ -44,11 +44,13 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).parent
 sys.path.insert(0, str(BASE_DIR))
 
 from pipeline.segmentation import resolve_seg_model, _load_model as _load_seg_model
+import local_store
 
 SEG_MODEL_PATH: Optional[str] = resolve_seg_model()
 
@@ -58,6 +60,8 @@ SUPABASE_URL         = os.getenv("SUPABASE_URL", "")
 SUPABASE_JWT_SECRET  = os.getenv("SUPABASE_JWT_SECRET", "")
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 STORAGE_BUCKET       = os.getenv("STORAGE_BUCKET", "acra-images")
+BASE_URL             = os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
+DATA_DIR             = Path(os.getenv("DATA_DIR") or BASE_DIR)
 JOB_EXPIRY_HOURS     = int(os.getenv("JOB_EXPIRY_HOURS", "24"))
 PURGE_INTERVAL_S     = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
 CORS_ORIGINS         = [
@@ -73,6 +77,18 @@ ALLOWED_MIMES = {
     "image/jpeg", "image/png", "image/webp", "image/gif",
     "image/bmp", "image/tiff", "image/avif", "image/heic", "image/heif",
 }
+
+# Local SQLite + static/ when Supabase is not configured (default for local dev).
+USE_LOCAL = not (SUPABASE_URL and SUPABASE_SERVICE_KEY)
+STATIC_DIR: Path
+DB_PATH: Path
+if USE_LOCAL:
+    STATIC_DIR, DB_PATH = local_store.init_paths(DATA_DIR)
+    print(f"[ACRA] Local storage mode — db={DB_PATH} static={STATIC_DIR}")
+else:
+    STATIC_DIR = DATA_DIR / "static"
+    DB_PATH = DATA_DIR / "jobs.db"
+    print("[ACRA] Supabase storage mode")
 
 # ── Thread pool ────────────────────────────────────────────────────────────────
 _executor = ThreadPoolExecutor(max_workers=2)
@@ -133,6 +149,9 @@ def _img_to_jpeg_bytes(img_np: np.ndarray) -> bytes:
 
 def _upload_image(img_np: np.ndarray, storage_path: str) -> str:
     data = _img_to_jpeg_bytes(img_np)
+    if USE_LOCAL:
+        local_store.save_image(STATIC_DIR, storage_path, data)
+        return local_store.public_url(BASE_URL, storage_path)
     sb = _get_sb()
     sb.storage.from_(STORAGE_BUCKET).upload(
         path=storage_path,
@@ -144,6 +163,9 @@ def _upload_image(img_np: np.ndarray, storage_path: str) -> str:
 
 def _delete_images(prefix: str) -> None:
     try:
+        if USE_LOCAL:
+            local_store.delete_images(STATIC_DIR, prefix)
+            return
         _get_sb().storage.from_(STORAGE_BUCKET).remove(
             [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg"]
         )
@@ -152,6 +174,14 @@ def _delete_images(prefix: str) -> None:
 
 
 def _insert_row(table: str, row: dict) -> None:
+    if USE_LOCAL:
+        if table == "jobs":
+            local_store.insert_job(DB_PATH, row)
+        elif table == "test_runs":
+            local_store.insert_test_run(DB_PATH, row)
+        else:
+            raise ValueError(f"Unknown table: {table}")
+        return
     _get_sb().table(table).insert(row).execute()
 
 
@@ -219,6 +249,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if USE_LOCAL:
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
@@ -521,6 +554,10 @@ async def list_jobs(request: Request):
     user_id = _extract_user_id(request)
     await _to_thread(_purge_expired)
 
+    if USE_LOCAL:
+        rows = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
+        return [_job_to_response(r) for r in rows]
+
     def _query(uid=user_id):
         return (
             _get_sb().table("jobs")
@@ -537,6 +574,12 @@ async def list_jobs(request: Request):
 @app.get("/jobs/{job_id}")
 async def get_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
+
+    if USE_LOCAL:
+        row = await _to_thread(local_store.get_job, DB_PATH, job_id, user_id)
+        if not row:
+            raise HTTPException(404, detail="Job not found or has expired.")
+        return _job_to_response(row)
 
     def _query(jid=job_id, uid=user_id):
         return (
@@ -556,6 +599,14 @@ async def get_job(job_id: str, request: Request):
 @app.delete("/jobs/{job_id}")
 async def delete_job(job_id: str, request: Request):
     user_id = _extract_user_id(request)
+
+    if USE_LOCAL:
+        row = await _to_thread(local_store.get_job, DB_PATH, job_id, user_id)
+        if not row:
+            raise HTTPException(404, detail="Job not found.")
+        await _to_thread(local_store.delete_job, DB_PATH, job_id)
+        await _to_thread(_delete_images, f"jobs/{job_id}")
+        return {"deleted": job_id}
 
     def _lookup(jid=job_id, uid=user_id):
         return (
@@ -680,26 +731,31 @@ async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
     user_id = _extract_user_id(request)
     limit, offset = _page_bounds(limit, offset, default=100, maximum=200)
 
-    def _agg(uid=user_id):
-        return (
-            _get_sb().table("test_runs")
-            .select("de_improvement,conflict_resolution,naturalness,pass_de,pass_resolution,pass_naturalness")
-            .eq("user_id", uid)
-            .execute()
-        )
+    if USE_LOCAL:
+        rows = await _to_thread(local_store.analytics_rows, DB_PATH, user_id)
+        page_rows = await _to_thread(local_store.analytics_page, DB_PATH, user_id, limit, offset)
+    else:
+        def _agg(uid=user_id):
+            return (
+                _get_sb().table("test_runs")
+                .select("de_improvement,conflict_resolution,naturalness,pass_de,pass_resolution,pass_naturalness")
+                .eq("user_id", uid)
+                .execute()
+            )
 
-    def _page(uid=user_id, lim=limit, off=offset):
-        return (
-            _get_sb().table("test_runs")
-            .select(_ANALYTICS_COLS)
-            .eq("user_id", uid)
-            .order("created_at", desc=True)
-            .range(off, off + lim - 1)
-            .execute()
-        )
+        def _page(uid=user_id, lim=limit, off=offset):
+            return (
+                _get_sb().table("test_runs")
+                .select(_ANALYTICS_COLS)
+                .eq("user_id", uid)
+                .order("created_at", desc=True)
+                .range(off, off + lim - 1)
+                .execute()
+            )
 
-    agg_result, page_result = await asyncio.gather(_to_thread(_agg), _to_thread(_page))
-    rows = agg_result.data
+        agg_result, page_result = await asyncio.gather(_to_thread(_agg), _to_thread(_page))
+        rows = agg_result.data
+        page_rows = page_result.data
 
     if not rows:
         return {"total": 0, "limit": limit, "offset": offset, "runs": []}
@@ -746,7 +802,7 @@ async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
             "conflict_resolution": 0.80,
             "naturalness":         12.0,
         },
-        "runs": [_run_to_analytics(r) for r in page_result.data],
+        "runs": [_run_to_analytics(r) for r in page_rows],
     }
 
 
@@ -754,6 +810,10 @@ async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
 async def list_test_runs(request: Request, limit: int = 50, offset: int = 0):
     user_id = _extract_user_id(request)
     limit, offset = _page_bounds(limit, offset, default=50, maximum=100)
+
+    if USE_LOCAL:
+        rows = await _to_thread(local_store.list_test_runs, DB_PATH, user_id, limit, offset)
+        return [_run_to_response(r) for r in rows]
 
     def _query(uid=user_id, lim=limit, off=offset):
         return (
@@ -772,6 +832,14 @@ async def list_test_runs(request: Request, limit: int = 50, offset: int = 0):
 @app.delete("/test-runs/{run_id}")
 async def delete_test_run(run_id: str, request: Request):
     user_id = _extract_user_id(request)
+
+    if USE_LOCAL:
+        row = await _to_thread(local_store.get_test_run, DB_PATH, run_id, user_id)
+        if not row:
+            raise HTTPException(404, detail="Test run not found.")
+        await _to_thread(local_store.delete_test_run, DB_PATH, run_id)
+        await _to_thread(_delete_images, f"test-runs/{run_id}")
+        return {"deleted": run_id}
 
     def _lookup(rid=run_id, uid=user_id):
         return (
@@ -798,6 +866,12 @@ async def delete_test_run(run_id: str, request: Request):
 async def clear_test_runs(request: Request):
     user_id = _extract_user_id(request)
 
+    if USE_LOCAL:
+        ids = await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
+        for rid in ids:
+            await _to_thread(_delete_images, f"test-runs/{rid}")
+        return {"cleared": len(ids)}
+
     def _lookup(uid=user_id):
         return (
             _get_sb().table("test_runs")
@@ -819,6 +893,13 @@ async def clear_test_runs(request: Request):
 
 # ── Expiry cleanup ─────────────────────────────────────────────────────────────
 def _purge_expired() -> None:
+    if USE_LOCAL:
+        try:
+            local_store.purge_expired(DB_PATH, STATIC_DIR)
+        except Exception as exc:
+            print(f"[ACRA] Purge error: {exc}")
+        return
+
     now = datetime.now(timezone.utc).isoformat()
     try:
         sb      = _get_sb()

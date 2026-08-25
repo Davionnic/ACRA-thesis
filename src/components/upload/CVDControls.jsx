@@ -17,7 +17,7 @@ export function CVDControls({ values, onChange, disabled = false }) {
     <div className={`flex flex-col gap-4 ${disabled ? 'pointer-events-none opacity-50' : ''}`}>
       <div className="flex flex-col gap-1.5">
         <p className="text-xs font-medium text-text-muted uppercase tracking-wide">CVD Type</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 xs:grid-cols-2 gap-2">
           {[
             { id: 'deuteranomaly', label: 'Deuteranomaly', desc: 'Reduced green sensitivity' },
             { id: 'deuteranopia',  label: 'Deuteranopia',  desc: 'No green sensitivity · max' },
@@ -27,7 +27,7 @@ export function CVDControls({ values, onChange, disabled = false }) {
               type="button"
               onClick={() => selectSubtype(id)}
               className={[
-                'flex flex-col items-start p-3 rounded-lg border text-left transition-all',
+                'flex flex-col items-start p-3 min-h-[44px] rounded-lg border text-left transition-all',
                 cvd_subtype === id
                   ? 'border-primary bg-primary/10 text-text-primary'
                   : 'border-border-default bg-bg-surface text-text-secondary hover:border-border-strong',

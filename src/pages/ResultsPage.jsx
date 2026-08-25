@@ -46,11 +46,11 @@ export default function ResultsPage() {
       <AppShell>
         <div className="max-w-5xl mx-auto flex flex-col gap-8" aria-busy="true">
           <Skeleton className="h-8 w-48" />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Skeleton className="h-64" />
             <Skeleton className="h-64" />
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}
           </div>
         </div>

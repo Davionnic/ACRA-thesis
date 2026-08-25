@@ -10,7 +10,7 @@ const CVD_FILTERS = {
   deuteranopia: '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
 }
 
-function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expired, simulated, filterId }) {
+function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expired, simulated, filterId, cvdMatrix }) {
   const [loaded, setLoaded] = useState(false)
   const imgRef = useRef(null)
 
@@ -25,6 +25,8 @@ function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expire
         showLabels={showLabels}
         showConf={showConf}
         simulated={simulated}
+        filterId={filterId}
+        cvdMatrix={cvdMatrix}
       >
         <div
           className={[
@@ -143,8 +145,8 @@ export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired
         )}
       </div>
 
-      {/* 2×2 panel grid */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Responsive 2×2 panel grid — stack on narrow phones */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <ImagePanel
           label="Original"
           src={originalUrl}
@@ -155,6 +157,7 @@ export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired
           expired={expired}
           simulated={false}
           filterId={null}
+          cvdMatrix={null}
         />
         <ImagePanel
           label={`Original — ${cvdLabel} view`}
@@ -166,6 +169,7 @@ export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired
           expired={expired}
           simulated={true}
           filterId={filterId}
+          cvdMatrix={matrix}
         />
         <ImagePanel
           label="Corrected"
@@ -177,6 +181,7 @@ export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired
           expired={expired}
           simulated={false}
           filterId={null}
+          cvdMatrix={null}
         />
         <ImagePanel
           label={`Corrected — ${cvdLabel} view`}
@@ -188,6 +193,7 @@ export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired
           expired={expired}
           simulated={true}
           filterId={filterId}
+          cvdMatrix={matrix}
         />
       </div>
     </div>

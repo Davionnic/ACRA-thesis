@@ -18,7 +18,7 @@ function AuthGuard({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-bg-base flex items-center justify-center" aria-busy="true">
+      <div className="min-h-dvh bg-bg-base flex items-center justify-center" aria-busy="true">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true" />
           <p className="text-text-muted text-sm">Loading…</p>
@@ -56,7 +56,9 @@ function DevModeBanner() {
   if (!authMock && !apiMock) return null
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-40 px-4 py-2 text-xs text-center border-t">
+    <div
+      className="fixed inset-x-0 z-40 px-4 py-2 text-xs text-center border-t bottom-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:bottom-0"
+    >
       {apiMock && (
         <div className="bg-orange-500/15 border-orange-500/40 text-orange-200 py-1.5 px-3 rounded mb-1">
           Pipeline offline — uploads are not processed. Add{' '}
