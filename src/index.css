@@ -71,6 +71,17 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Fluid viewport helpers — dvh with vh fallback for older browsers */
+@supports not (height: 100dvh) {
+  .h-dvh { height: 100vh; }
+  .min-h-dvh { min-height: 100vh; }
+}
+
+/* Hide decorative ambient blobs on small screens to reduce GPU cost */
+@media (max-width: 767px) {
+  .blob-1, .blob-2, .blob-3 { display: none !important; }
+}
+
 body {
   margin: 0;
   background-color: rgb(var(--bg-base));

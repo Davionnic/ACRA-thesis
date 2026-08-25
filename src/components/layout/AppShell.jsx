@@ -152,7 +152,7 @@ function TabItem({ to, icon: Icon, short }) {
             <span className="absolute -top-0.5 w-1 h-1 rounded-full bg-primary" aria-hidden="true" />
           )}
           <Icon size={20} aria-hidden="true" />
-          <span className="text-[10px] font-medium leading-none hidden xs:block truncate">{short}</span>
+          <span className="text-[10px] font-medium leading-none hidden xs:block truncate max-w-full px-0.5">{short}</span>
         </div>
       )}
     </NavLink>
@@ -175,7 +175,7 @@ export function AppShell({ children }) {
   const allNavItems = [...mainNavItems, ...toolNavItems]
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-bg-base">
+    <div className="flex flex-col h-dvh overflow-hidden bg-bg-base">
 
       {/* ── Background layer (blobs + cursor glow) ─────────────────────── */}
       <AmbientBackground />
@@ -291,6 +291,7 @@ export function AppShell({ children }) {
             style={{
               background: 'linear-gradient(90deg, rgb(var(--bg-elevated) / 0.8) 0%, rgb(var(--bg-surface)) 100%)',
               borderColor: 'rgba(255,255,255,0.06)',
+              paddingTop: 'env(safe-area-inset-top, 0px)',
             }}
           >
             <div className="flex items-center gap-2">
@@ -325,20 +326,20 @@ export function AppShell({ children }) {
             ref={mainRef}
             className="flex-1 overflow-y-auto p-4 md:p-8"
             tabIndex={-1}
-            style={{ outline: 'none', paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 2rem)' }}
+            style={{ outline: 'none', paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
           >
-            <div className="md:hidden h-0" aria-hidden="true" />
             {children}
-            <div className="md:hidden h-4" aria-hidden="true" />
+            {/* Spacer so last content clears the fixed-feel of bottom tabs */}
+            <div className="md:hidden h-2" aria-hidden="true" />
           </main>
 
           {/* ── Mobile bottom tab bar ────────────────────────────────────── */}
           <nav
-            className="md:hidden flex items-stretch border-t bg-bg-surface px-2 py-1 shrink-0"
+            className="md:hidden flex items-stretch border-t bg-bg-surface px-1 py-1 shrink-0"
             aria-label="Main navigation"
             style={{
               borderColor: 'rgba(255,255,255,0.06)',
-              paddingBottom: 'max(env(safe-area-inset-bottom), 6px)',
+              paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)',
             }}
           >
             {allNavItems.map((item) => (

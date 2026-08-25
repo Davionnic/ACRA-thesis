@@ -65,7 +65,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={toast}>
       {children}
       <div
-        className="fixed bottom-4 right-4 flex flex-col gap-2 z-50 pointer-events-none"
+        className="fixed right-4 z-50 flex flex-col gap-2 pointer-events-none bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4"
         aria-label="Notifications"
       >
         {toasts.map((t) => (
