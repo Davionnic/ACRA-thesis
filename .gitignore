@@ -61,3 +61,4 @@ code/jobs.db-shm
 Kaggle/
 dataset/
 .vercel/
+.env*
