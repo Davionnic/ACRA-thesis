@@ -45,7 +45,21 @@ function useMockAuth() {
 
   const logout = useCallback(async () => { saveMockSession(null); setSession(null) }, [])
 
-  return { session, loading, login, loginWithGoogle, register, logout }
+  // Mock mode has no email, so these just succeed loudly enough to be testable.
+  const resendConfirmation = useCallback(async () => {}, [])
+  const requestPasswordReset = useCallback(async ({ email }) => {
+    if (!getMockUsers()[email]) throw new Error('User not found')
+  }, [])
+  const updatePassword = useCallback(async ({ password }) => {
+    const s = getMockSession()
+    if (!s) throw new Error('Not signed in')
+    const users = getMockUsers()
+    users[s.user.email] = password
+    saveMockUsers(users)
+  }, [])
+
+  return { session, loading, login, loginWithGoogle, register, logout,
+           resendConfirmation, requestPasswordReset, updatePassword }
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +105,34 @@ function useSupabaseAuth() {
 
   const logout = useCallback(async () => { await supabase.auth.signOut() }, [])
 
-  return { session, loading, login, loginWithGoogle, register, logout }
+  // Re-send the "confirm your email" link. Without this, anyone who loses the
+  // first email is locked out permanently -- there was no way back into the
+  // account at all.
+  const resendConfirmation = useCallback(async ({ email }) => {
+    const { error } = await supabase.auth.resend({ type: 'signup', email })
+    if (error) throw error
+  }, [])
+
+  // Sends a recovery link. redirectTo must be listed in Supabase's
+  // Authentication -> URL Configuration -> Redirect URLs, or the link in the
+  // email bounces the user to the site root with no session and no explanation.
+  const requestPasswordReset = useCallback(async ({ email }) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    if (error) throw error
+  }, [])
+
+  // Works both for the recovery link (Supabase puts a temporary session in the
+  // URL fragment, which supabase-js picks up automatically) and for a normal
+  // signed-in user changing their password from account settings.
+  const updatePassword = useCallback(async ({ password }) => {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw error
+  }, [])
+
+  return { session, loading, login, loginWithGoogle, register, logout,
+           resendConfirmation, requestPasswordReset, updatePassword }
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
 import { CheckCircle } from 'lucide-react'
+import { describeAuthError } from '../lib/authErrors'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -39,12 +40,9 @@ export default function RegisterPage() {
       await register({ email, password })
       setSuccess(true)
     } catch (err) {
-      const msg = err.message?.toLowerCase() ?? ''
-      if (msg.includes('already')) {
-        setErrors({ email: 'An account with this email already exists' })
-      } else {
-        toast('Registration failed. Please try again.', 'error')
-      }
+      const { field, message } = describeAuthError(err)
+      if (field) setErrors({ [field]: message })
+      else toast(message, 'error')
     } finally {
       setLoading(false)
     }
