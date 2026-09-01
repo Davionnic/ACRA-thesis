@@ -73,8 +73,8 @@ export default function RegisterPage() {
           <div
             className="rounded-xl shadow-card overflow-hidden"
             style={{
-              background: 'linear-gradient(180deg, rgba(22,34,56,0.95) 0%, rgba(11,18,40,0.98) 100%)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--auth-card-bg)',
+              border: '1px solid var(--auth-card-border)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
             }}
@@ -126,8 +126,8 @@ export default function RegisterPage() {
         <div
           className="rounded-xl shadow-card overflow-hidden"
           style={{
-            background: 'linear-gradient(180deg, rgba(22,34,56,0.95) 0%, rgba(11,18,40,0.98) 100%)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'var(--auth-card-bg)',
+            border: '1px solid var(--auth-card-border)',
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
           }}
