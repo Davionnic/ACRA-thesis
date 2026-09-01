@@ -37,6 +37,20 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 from PIL import Image, ImageOps
+
+# Teach Pillow to open HEIC/HEIF. Pillow has no built-in decoder for it, so
+# without this registration Image.open() raises UnidentifiedImageError on every
+# photo straight off an iPhone -- after the upload had already been accepted.
+# Kept non-fatal: a missing optional wheel should degrade one format, not stop
+# the whole service from booting.
+try:
+    import pillow_heif
+
+    pillow_heif.register_heif_opener()
+    HEIF_OK = True
+except Exception as _heif_exc:  # pragma: no cover - depends on the wheel
+    HEIF_OK = False
+    print(f"[ACRA] HEIC/HEIF support unavailable: {_heif_exc}")
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
@@ -77,6 +91,25 @@ ALLOWED_MIMES = {
     "image/jpeg", "image/png", "image/webp", "image/gif",
     "image/bmp", "image/tiff", "image/avif", "image/heic", "image/heif",
 }
+# The browser fills in a file's MIME type from the OS table, and Windows has no
+# entry for .heic -- so an iPhone photo arrives as "" or application/octet-stream
+# and a MIME-only check rejects a format that is in the list above. Fall back to
+# the filename when the type is missing or generic.
+ALLOWED_UPLOAD_EXTS = {
+    ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif",
+    ".bmp", ".dib", ".tif", ".tiff", ".avif", ".heic", ".heif",
+}
+_VAGUE_MIMES = {"", "application/octet-stream", "binary/octet-stream"}
+
+
+def _is_allowed_upload(upload) -> bool:
+    ctype = (getattr(upload, "content_type", "") or "").split(";")[0].strip().lower()
+    if ctype in ALLOWED_MIMES:
+        return True
+    if ctype and ctype not in _VAGUE_MIMES:
+        return False        # a real, specific type that we do not accept
+    name = (getattr(upload, "filename", "") or "").lower()
+    return Path(name).suffix in ALLOWED_UPLOAD_EXTS
 
 # Local SQLite + static/ when Supabase is not configured (default for local dev).
 USE_LOCAL = not (SUPABASE_URL and SUPABASE_SERVICE_KEY)
@@ -396,7 +429,7 @@ async def _validate_upload(
     seg_clusters_per_roi: Optional[int],
     max_dim: Optional[int] = None,
 ) -> tuple:
-    if image.content_type not in ALLOWED_MIMES:
+    if not _is_allowed_upload(image):
         raise HTTPException(400, detail="Unsupported image format. Accepted: JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, HEIC.")
 
     raw_bytes = await image.read()

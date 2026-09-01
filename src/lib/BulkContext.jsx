@@ -2,14 +2,12 @@ import React, { createContext, useContext, useState, useRef, useEffect } from 'r
 import { processImage, isApiConfigured } from './api'
 import { DEFAULT_CVD_SETTINGS, toProcessArgs } from './processDefaults'
 import { useToast } from '../components/ui/Toast'
+import { ALLOWED_MIME, isAllowedImage } from './fileTypes'
 
 export const MAX_FILES        = 50
 export const MAX_BYTES        = 10 * 1024 * 1024
 export const WARN_TOTAL_BYTES = 200 * 1024 * 1024
-export const ALLOWED          = [
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
-  'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif',
-]
+export const ALLOWED          = ALLOWED_MIME
 export const DEFAULT_SETTINGS = DEFAULT_CVD_SETTINGS
 
 function fmtBytes(bytes) {
@@ -64,7 +62,7 @@ export function BulkProvider({ children }) {
   function validate(files) {
     const valid = [], errors = []
     for (const f of files) {
-      if (!ALLOWED.includes(f.type)) { errors.push(`${f.name}: unsupported format`); continue }
+      if (!isAllowedImage(f))        { errors.push(`${f.name}: unsupported format`); continue }
       if (f.size > MAX_BYTES)        { errors.push(`${f.name}: exceeds 10 MB limit`); continue }
       valid.push(f)
     }

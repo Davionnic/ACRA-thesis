@@ -10,7 +10,8 @@ import {
   Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp,
 } from 'lucide-react'
 import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
-import { useBulk, MAX_FILES, MAX_BYTES, ALLOWED } from '../lib/BulkContext'
+import { useBulk, MAX_FILES, MAX_BYTES } from '../lib/BulkContext'
+import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
 
 function fmtEta(seconds) {
   if (seconds < 60)  return `~${Math.ceil(seconds)}s`
@@ -71,7 +72,7 @@ function MultiDropZone({ onFiles, disabled }) {
   function validate(files) {
     const valid = [], errors = []
     for (const f of files) {
-      if (!ALLOWED.includes(f.type)) { errors.push(`${f.name}: unsupported format`); continue }
+      if (!isAllowedImage(f))        { errors.push(`${f.name}: unsupported format`); continue }
       if (f.size > MAX_BYTES)        { errors.push(`${f.name}: exceeds 10 MB limit`); continue }
       valid.push(f)
     }
@@ -116,7 +117,7 @@ function MultiDropZone({ onFiles, disabled }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/heic,image/heif"
+        accept={ACCEPT_ATTR}
         multiple
         className="sr-only"
         onChange={(e) => handleFiles(e.target.files)}
