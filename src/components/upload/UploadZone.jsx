@@ -1,5 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
-import { UploadCloud, X, FileImage, Camera, Loader2 } from 'lucide-react'
+import { UploadCloud, X, FileImage, Camera, Loader2, ImageOff } from 'lucide-react'
 import { prepareImage } from '../../lib/prepareImage'
 import { isAllowedImage, ACCEPT_ATTR, ACCEPTED_LABEL } from '../../lib/fileTypes'
 import { CameraCapture } from './CameraCapture'
@@ -28,6 +28,11 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   const [busy, setBusy] = useState(false)
   const [touch, setTouch] = useState(false)
   const [webcamOpen, setWebcamOpen] = useState(false)
+  // A browser can hold a HEIC file but not decode it -- Chrome and Firefox on
+  // desktop have no HEIC decoder, so <img> fires onError and the card shows the
+  // broken-image glyph plus the alt text. The file is still perfectly good; only
+  // the on-screen preview is missing, so say that instead of looking broken.
+  const [previewBroken, setPreviewBroken] = useState(false)
 
   // A phone or tablet reports a "coarse" pointer — a finger, not a mouse. Only
   // those devices get the camera button: on a laptop the capture attribute is
@@ -58,6 +63,8 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   }, [file, revokePreview])
 
   useEffect(() => () => revokePreview(), [revokePreview])
+
+  useEffect(() => { setPreviewBroken(false) }, [preview])
 
   const accept = useCallback(async (raw) => {
     setError(null)
@@ -128,11 +135,28 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
           )}
         </div>
         <div className={['relative', grow ? 'flex-1' : ''].join(' ')}>
-          <img
-            src={preview}
-            alt="Preview of selected file"
-            className={['w-full object-contain bg-bg-base', grow ? 'absolute inset-0 h-full' : 'max-h-64'].join(' ')}
-          />
+          {previewBroken ? (
+            <div
+              className={[
+                'w-full flex flex-col items-center justify-center gap-2 bg-bg-base px-6 text-center',
+                grow ? 'absolute inset-0 h-full' : 'h-40',
+              ].join(' ')}
+            >
+              <ImageOff size={28} className="text-text-muted" aria-hidden="true" />
+              <p className="text-sm font-medium text-text-primary">Preview not available</p>
+              <p className="text-xs text-text-muted max-w-xs">
+                Your browser cannot display this format, but the file uploaded fine and
+                will be processed normally.
+              </p>
+            </div>
+          ) : (
+            <img
+              src={preview}
+              alt="Preview of selected file"
+              onError={() => setPreviewBroken(true)}
+              className={['w-full object-contain bg-bg-base', grow ? 'absolute inset-0 h-full' : 'max-h-64'].join(' ')}
+            />
+          )}
         </div>
       </div>
     )
