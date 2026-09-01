@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
@@ -17,13 +17,26 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
+  // Supabase enforces 60 seconds between recovery emails for the same address,
+  // and the built-in email service allows only 2 per HOUR across the whole
+  // project. Every rejected click still counts as an attempt, so hold the
+  // button down here instead of letting people spend the quota on 429s.
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown((s) => s - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (cooldown > 0) return
     if (!email) return setError('Email is required')
     if (!/\S+@\S+\.\S+/.test(email)) return setError('Enter a valid email address')
     setError('')
     setLoading(true)
+    setCooldown(60)
     try {
       await requestPasswordReset({ email })
       // Always show the same confirmation, even for an address with no account.
@@ -92,8 +105,18 @@ export default function ForgotPasswordPage() {
                     placeholder="you@example.com"
                     required
                   />
-                  <Button type="submit" variant="primary" fullWidth loading={loading} disabled={loading}>
-                    {loading ? 'Sending…' : 'Send reset link'}
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    fullWidth
+                    loading={loading}
+                    disabled={loading || cooldown > 0}
+                  >
+                    {loading
+                      ? 'Sending…'
+                      : cooldown > 0
+                        ? `Wait ${cooldown}s`
+                        : 'Send reset link'}
                   </Button>
                 </form>
 
