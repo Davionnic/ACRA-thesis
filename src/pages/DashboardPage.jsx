@@ -266,7 +266,11 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <SectionHeading title="Analysis Results" />
                   <div className="flex items-center gap-2">
-                    <DownloadButton correctedUrl={result?.corrected_url} label="Download" />
+                    <DownloadButton
+                      correctedUrl={result?.corrected_url}
+                      originalUrl={result?.original_url}
+                      cvdType={result?.cvd_type ?? 'deutan'}
+                    />
                     <Button variant="secondary" size="sm" onClick={reset}>
                       <RotateCcw size={14} aria-hidden="true" />
                       New analysis
