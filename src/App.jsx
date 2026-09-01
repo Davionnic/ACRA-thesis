@@ -6,6 +6,8 @@ import { BulkProvider } from './lib/BulkContext'
 import { isApiConfigured } from './lib/api'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import SinglePage from './pages/SinglePage'
 import BulkPage from './pages/BulkPage'
@@ -39,6 +41,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Both are public: a locked-out user has no session by definition. */}
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password"  element={<ResetPasswordPage />} />
       <Route path="/dashboard" element={<AuthGuard><DashboardPage /></AuthGuard>} />
       <Route path="/single"    element={<AuthGuard><SinglePage /></AuthGuard>} />
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
