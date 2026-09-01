@@ -5,9 +5,10 @@ import { useAuth } from '../hooks/useAuth'
 import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
+import { describeAuthError } from '../lib/authErrors'
 
 export default function LoginPage() {
-  const { login, loginWithGoogle, session } = useAuth()
+  const { login, loginWithGoogle, session, resendConfirmation } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const toast = useToast()
@@ -16,6 +17,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
+  // Set when sign-in failed because the address was never verified. Without a
+  // way back, a user who lost the first email could never get into the account.
+  const [needsVerify, setNeedsVerify] = useState(false)
+  const [resending, setResending] = useState(false)
 
   useEffect(() => {
     if (session) navigate('/dashboard', { replace: true })
@@ -45,14 +50,24 @@ export default function LoginPage() {
       await login({ email, password })
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      const msg = err.message?.toLowerCase() ?? ''
-      if (msg.includes('invalid') || msg.includes('credentials')) {
-        setErrors({ password: 'Invalid email or password' })
-      } else {
-        toast('Network error. Please try again.', 'error')
-      }
+      const { field, message, action } = describeAuthError(err)
+      setNeedsVerify(action === 'resend')
+      if (field) setErrors({ [field]: message })
+      else toast(message, 'error')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleResend() {
+    setResending(true)
+    try {
+      await resendConfirmation({ email })
+      toast('Verification email sent. Check your inbox and spam folder.', 'success')
+    } catch (err) {
+      toast(describeAuthError(err).message, 'error')
+    } finally {
+      setResending(false)
     }
   }
 
@@ -134,6 +149,39 @@ export default function LoginPage() {
               placeholder="••••••••"
               required
             />
+            {needsVerify && (
+              <div
+                role="status"
+                className="rounded-lg px-3 py-3 text-sm"
+                style={{
+                  background: 'rgba(234,179,8,0.10)',
+                  border: '1px solid rgba(234,179,8,0.35)',
+                }}
+              >
+                <p className="text-text-primary mb-2">
+                  Your email hasn&apos;t been verified yet. Open the link we sent to{' '}
+                  <strong>{email}</strong>, then sign in again.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resending}
+                  className="underline text-primary hover:text-primary-hover disabled:opacity-60"
+                >
+                  {resending ? 'Sending…' : 'Resend verification email'}
+                </button>
+              </div>
+            )}
+
+            <div className="flex justify-end -mt-1">
+              <Link
+                to="/forgot-password"
+                className="text-sm text-text-muted hover:text-primary transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
             <Button type="submit" variant="primary" fullWidth loading={loading} disabled={loading}>
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>
