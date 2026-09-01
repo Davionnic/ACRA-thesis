@@ -21,6 +21,9 @@ export default function LoginPage() {
   // way back, a user who lost the first email could never get into the account.
   const [needsVerify, setNeedsVerify] = useState(false)
   const [resending, setResending] = useState(false)
+  // Same 60s-per-address / 2-per-hour-per-project email limits as the reset
+  // flow. A rejected click still spends an attempt, so block it locally.
+  const [resendWait, setResendWait] = useState(0)
 
   useEffect(() => {
     if (session) navigate('/dashboard', { replace: true })
@@ -59,8 +62,16 @@ export default function LoginPage() {
     }
   }
 
+  useEffect(() => {
+    if (resendWait <= 0) return
+    const t = setTimeout(() => setResendWait((n) => n - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendWait])
+
   async function handleResend() {
+    if (resendWait > 0) return
     setResending(true)
+    setResendWait(60)
     try {
       await resendConfirmation({ email })
       toast('Verification email sent. Check your inbox and spam folder.', 'success')
@@ -165,10 +176,14 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleResend}
-                  disabled={resending}
-                  className="underline text-primary hover:text-primary-hover disabled:opacity-60"
+                  disabled={resending || resendWait > 0}
+                  className="underline text-primary hover:text-primary-hover disabled:opacity-60 disabled:no-underline"
                 >
-                  {resending ? 'Sending…' : 'Resend verification email'}
+                  {resending
+                    ? 'Sending…'
+                    : resendWait > 0
+                      ? `Wait ${resendWait}s before resending`
+                      : 'Resend verification email'}
                 </button>
               </div>
             )}
