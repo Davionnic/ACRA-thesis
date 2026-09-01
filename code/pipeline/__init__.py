@@ -15,6 +15,7 @@ try:
 except AttributeError:
     _RESAMPLE_NEAREST = Image.NEAREST
 
+from .clahe import apply_clahe_lab
 from .cvd_simulation import simulate_cvd, get_simulation_matrix
 from .fcm import run_fcm
 from .conflict import detect_conflicts
@@ -25,8 +26,23 @@ from .auto_clusters import estimate_n_clusters
 
 def _srgb_to_linear_f32(img_uint8):
     img = img_uint8.astype(np.float32) / 255.0
-    return np.where(img <= 0.04045, img / 12.92,
-                    ((img + 0.055) / 1.055) ** 2.4).astype(np.float32)
+    return _srgb_float_to_linear_f32(img)
+
+
+def _srgb_float_to_linear_f32(srgb: np.ndarray) -> np.ndarray:
+    srgb = srgb.astype(np.float32)
+    return np.where(
+        srgb <= 0.04045,
+        srgb / 12.92,
+        ((srgb + 0.055) / 1.055) ** 2.4,
+    ).astype(np.float32)
+
+
+def _clahe_preprocess_to_linear(img_uint8: np.ndarray) -> np.ndarray:
+    """CLAHE on LAB L*, back to sRGB, then linearize for CVD simulation."""
+    lab = _linear_to_lab_f32(_srgb_to_linear_f32(img_uint8))
+    lab = apply_clahe_lab(lab)
+    return _srgb_float_to_linear_f32(_lab_to_srgb_f32(lab))
 
 
 def _linear_to_lab_f32(linear):
@@ -200,14 +216,14 @@ def run_full_pipeline(
 
     _lap("load")
 
-    report(12, "Normalizing image", "Converting sRGB values to linear RGB.")
-    
+    report(12, "Normalizing image", "Applying CLAHE on LAB L*, then converting to linear RGB.")
+
     def _compute_high_res_lab(img):
         return _linear_to_lab_f32(_srgb_to_linear_f32(img))
 
     with ThreadPoolExecutor(max_workers=2) as _ex:
         future_img_lab_orig_hr = _ex.submit(_compute_high_res_lab, img_uint8)
-        future_linear_clahe = _ex.submit(_srgb_to_linear_f32, img_proc)
+        future_linear_clahe = _ex.submit(_clahe_preprocess_to_linear, img_proc)
         img_linear_clahe = future_linear_clahe.result()
         _lap("normalize")
 

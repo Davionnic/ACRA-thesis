@@ -106,7 +106,7 @@ Distribution: roi-text 65.9%, roi-symbol 18.3%, roi-color 8.1%, roi-object 5.7%,
 
 ### Re-encoding pipeline (as deployed)
 1. Load; images > 1.5 MP processed on downsampled proxy (correction upscaled back bicubically).
-2. sRGB → linear RGB → CVD simulate (Machado severity matrix, LMS domain) → CIELAB.
+2. Light **CLAHE** on LAB L\* (16×16 tiles, clip 1.2, 25% blend) → sRGB → linear RGB → CVD simulate (Machado severity matrix, LMS domain) → CIELAB. High-res original LAB kept separately for final reconstruction (CLAHE aids clustering/conflict detection only; blend keeps metrics stable).
 3. Segmentation: YOLO boxes → color-constrained masks → per-region **FCM** (m=2.0, k-means++ init, stop |ΔW|<0.006 or 40 iters, 12k-pixel subsample; cluster budget scales with merged boxes, floor of 8 when region has both red+green; near-identical centers merged; neutral text/paper clusters pinned). HSV red/green fallback when YOLO finds nothing.
 4. Conflict detection (two-pass): CIE76 pre-check → CIEDE2000. Threshold ΔE₀₀ < 20 (35 for red-green pairs); skip near-duplicates (orig ΔE < 12) and already-separated pairs (idempotence guard).
 5. Re-encode: bounded candidate search on cluster centers — red pushed darker, green lighter; target simulated ΔE ≥ 24 and red-green L* gap ≥ 30; chroma change ≤ 10; deterministic green-lighter-than-red safety net.
