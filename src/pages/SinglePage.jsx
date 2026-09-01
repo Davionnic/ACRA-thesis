@@ -123,7 +123,8 @@ export default function SinglePage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <DownloadButton
                   correctedUrl={result?.corrected_url}
-                  label="Download"
+                  originalUrl={result?.original_url}
+                  cvdType={result?.cvd_type ?? settings?.cvd_subtype ?? 'deutan'}
                 />
                 <Button variant="danger" size="sm" onClick={() => setShowDelete(true)}>
                   <Trash2 size={14} aria-hidden="true" />
@@ -152,7 +153,11 @@ export default function SinglePage() {
 
             {/* Bottom actions */}
             <div className="flex flex-wrap gap-3 pb-4">
-              <DownloadButton correctedUrl={result?.corrected_url} label="Download" />
+              <DownloadButton
+                correctedUrl={result?.corrected_url}
+                originalUrl={result?.original_url}
+                cvdType={result?.cvd_type ?? settings?.cvd_subtype ?? 'deutan'}
+              />
               <Button variant="secondary" onClick={reset}>
                 <RotateCcw size={15} aria-hidden="true" />
                 Process another image

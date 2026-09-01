@@ -3,18 +3,10 @@ import { Eye, EyeOff, Tag, Percent } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
 import { ImageViewer } from '../ui/ImageViewer'
+// Shared with the downloadable renders so screen and file always agree.
+import { CVD_FILTERS, parseMatrix } from '../../lib/cvdSimulation'
 
-// Machado 2009 CVD simulation matrices (severity=1.0 for *opia, ~0.7 for *anomaly)
-const CVD_FILTERS = {
-  deutan:        '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
-  deuteranomaly: '0.505 0.495 0 0 0  0.205 0.795 0 0 0  0 0.016 0.984 0 0  0 0 0 1 0',
-  deuteranopia:  '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
-}
 
-// Parse a 20-value SVG feColorMatrix string into a flat float array
-function parseMatrix(str) {
-  return str.trim().split(/\s+/).map(Number)
-}
 
 // ── Dominant color extraction from image via canvas ────────────────────────────
 function extractColors(imgEl, n = 8, cvdMatrix = null) {
