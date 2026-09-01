@@ -7,7 +7,8 @@ import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
 import { useToast } from '../components/ui/Toast'
 import { getJobs, deleteJob } from '../lib/api'
-import { downloadFile } from '../lib/downloadFile'
+import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
+import { cvdSubtypeOf } from '../lib/processDefaults'
 import { isExpired } from '../components/ui/ExpiryCountdown'
 import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X, Download } from 'lucide-react'
 
@@ -18,7 +19,6 @@ export default function HistoryPage() {
   const [jobs, setJobs]               = useState([])
   const [loading, setLoading]         = useState(true)
   const [cvdFilter, setCvdFilter]     = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
   const [sortOrder, setSortOrder]     = useState('newest')
   const [page, setPage]               = useState(1)
 
@@ -28,6 +28,10 @@ export default function HistoryPage() {
   const [deleting, setDeleting]       = useState(false)
   const [confirmAll, setConfirmAll]   = useState(false)
   const [downloading, setDownloading] = useState(0)   // 0 = idle, else how many left
+  // Which of the four views the batch save produces. The two CVD views are
+  // drawn in the browser, so they cost a little time per image -- hence a
+  // choice rather than saving all four for every job.
+  const [downloadView, setDownloadView] = useState('corrected')
 
   useEffect(() => {
     getJobs()
@@ -38,16 +42,14 @@ export default function HistoryPage() {
 
   const filtered = useMemo(() => {
     let list = [...jobs]
-    if (cvdFilter !== 'all') list = list.filter((j) => j.cvd_type === cvdFilter)
-    if (statusFilter === 'active')  list = list.filter((j) => !isExpired(j.expires_at))
-    if (statusFilter === 'expired') list = list.filter((j) => isExpired(j.expires_at))
+    if (cvdFilter !== 'all') list = list.filter((j) => cvdSubtypeOf(j) === cvdFilter)
     list.sort((a, b) => {
       const ta = new Date(a.created_at)
       const tb = new Date(b.created_at)
       return sortOrder === 'newest' ? tb - ta : ta - tb
     })
     return list
-  }, [jobs, cvdFilter, statusFilter, sortOrder])
+  }, [jobs, cvdFilter, sortOrder])
 
   function handleFilterChange(setter) {
     return (val) => { setter(val); setPage(1) }
@@ -78,7 +80,10 @@ export default function HistoryPage() {
     // Read from `jobs`, not `filtered` — a selection made before the filter
     // changed would otherwise silently skip items the user still has ticked.
     const picked = jobs.filter((j) => selected.has(j.job_id))
-    const ready = picked.filter((j) => j.corrected_url && !isExpired(j.expires_at))
+    const wantsOriginal = viewByKey(downloadView).from === 'original'
+    const ready = picked.filter((j) => (
+      (wantsOriginal ? j.original_url : j.corrected_url) && !isExpired(j.expires_at)
+    ))
     const gone = picked.length - ready.length
 
     if (!ready.length) {
@@ -86,12 +91,18 @@ export default function HistoryPage() {
       return
     }
 
+    const view = viewByKey(downloadView)
     setDownloading(ready.length)
     let failed = 0
     for (const job of ready) {
       const short = String(job.job_id).slice(0, 8)
       try {
-        await downloadFile(job.corrected_url, `acra-${job.cvd_type}-${short}.jpg`)
+        await saveView(view, {
+          originalUrl:  job.original_url,
+          correctedUrl: job.corrected_url,
+          cvdType:      job.cvd_type,
+          prefix:       `acra-${job.cvd_type}-${short}`,
+        })
       } catch {
         failed++
       }
@@ -176,6 +187,18 @@ export default function HistoryPage() {
                       : <Square size={15} aria-hidden="true" />}
                     {allSelected ? 'Deselect all' : 'Select all'}
                   </button>
+                  <select
+                    value={downloadView}
+                    onChange={(e) => setDownloadView(e.target.value)}
+                    disabled={downloading > 0 || deleting}
+                    aria-label="Which view to download"
+                    className="text-xs rounded-lg px-2 py-1.5 border border-border-default
+                               bg-bg-elevated text-text-primary disabled:opacity-50"
+                  >
+                    {VIEWS.map((v) => (
+                      <option key={v.key} value={v.key}>{v.label}</option>
+                    ))}
+                  </select>
                   <Button
                     variant="primary"
                     size="sm"
@@ -234,18 +257,9 @@ export default function HistoryPage() {
             value={cvdFilter}
             onChange={handleFilterChange(setCvdFilter)}
             options={[
-              { value: 'all',    label: 'All' },
-              { value: 'deutan', label: 'Deuteranomaly / Deuteranopia' },
-            ]}
-          />
-          <FilterGroup
-            label="Status"
-            value={statusFilter}
-            onChange={handleFilterChange(setStatusFilter)}
-            options={[
-              { value: 'all',     label: 'All' },
-              { value: 'active',  label: 'Active' },
-              { value: 'expired', label: 'Expired' },
+              { value: 'all',           label: 'All' },
+              { value: 'deuteranomaly', label: 'Deuteranomaly' },
+              { value: 'deuteranopia',  label: 'Deuteranopia' },
             ]}
           />
           <FilterGroup

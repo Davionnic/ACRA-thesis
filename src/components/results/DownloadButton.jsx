@@ -2,19 +2,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Download, ChevronDown, Check } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { downloadFile } from '../../lib/downloadFile'
-import { CVD_FILTERS, renderSimulatedBlob } from '../../lib/cvdSimulation'
+import { VIEWS, saveView } from '../../lib/downloadViews'
 import { useToast } from '../ui/Toast'
-
-// The two simulated panels are the ORIGINAL and CORRECTED images with an SVG
-// colour matrix applied at paint time -- no such file exists on the server,
-// which is why only the two real images could be downloaded before. Those two
-// entries re-render the effect onto a canvas and save the result.
-const VIEWS = [
-  { key: 'original',      label: 'Original',                     sim: false, from: 'original' },
-  { key: 'corrected',     label: 'Re-encoded',                   sim: false, from: 'corrected' },
-  { key: 'original-sim',  label: 'Original — CVD view',          sim: true,  from: 'original' },
-  { key: 'corrected-sim', label: 'Re-encoded — CVD view',        sim: true,  from: 'corrected' },
-]
 
 export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', disabled = false }) {
   const [loading, setLoading] = useState(false)
@@ -50,26 +39,9 @@ export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', 
   }
 
   async function handleView(view) {
-    const url = urlFor(view.from)
-    if (!url) return
     setBusyKey(view.key)
     try {
-      if (!view.sim) {
-        await downloadFile(url, `acra-${view.from}.jpg`)
-      } else {
-        const matrix = CVD_FILTERS[cvdType] ?? CVD_FILTERS.deutan
-        const blob = await renderSimulatedBlob(url, matrix)
-        const objectUrl = URL.createObjectURL(blob)
-        try {
-          const a = document.createElement('a')
-          a.href = objectUrl
-          a.download = `acra-${view.from}-${cvdType}.png`
-          a.rel = 'noopener'
-          document.body.appendChild(a); a.click(); a.remove()
-        } finally {
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
-        }
-      }
+      await saveView(view, { originalUrl, correctedUrl, cvdType })
       setOpen(false)
     } catch (err) {
       toast(err.message || 'Could not prepare that image.', 'error')
