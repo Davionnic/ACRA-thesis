@@ -108,8 +108,8 @@ export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', 
           role="menu"
           className="absolute right-0 top-full mt-2 z-30 min-w-[16rem] rounded-lg overflow-hidden shadow-card"
           style={{
-            background: 'var(--menu-bg, #111c33)',
-            border: '1px solid var(--menu-border, rgba(255,255,255,0.12))',
+            background: 'var(--menu-bg)',
+            border: '1px solid var(--menu-border)',
           }}
         >
           <p className="px-3 pt-2 pb-1 text-xs text-text-muted">Download</p>
@@ -122,8 +122,8 @@ export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', 
                 type="button"
                 disabled={!available || busyKey !== null}
                 onClick={() => handleView(v)}
-                className="w-full text-left px-3 py-2 text-sm text-text-primary hover:bg-white/10
-                           disabled:opacity-50 disabled:hover:bg-transparent flex items-center justify-between gap-3"
+                className="menu-item w-full text-left px-3 py-2 text-sm text-text-primary
+                           disabled:opacity-50 flex items-center justify-between gap-3"
               >
                 <span>{v.label}</span>
                 {busyKey === v.key
