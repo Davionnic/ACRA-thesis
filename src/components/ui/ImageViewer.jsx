@@ -44,6 +44,11 @@ export function ImageViewer({
   const [zoom, setZoom]       = useState(1)
   const [natSize, setNatSize] = useState(null)
   const scrollRef             = useRef(null)
+  const [dragging, setDragging] = useState(false)
+  // Distance travelled during a drag. A drag that ends on the backdrop still
+  // fires a click, which would close the viewer mid-pan -- so ignore the click
+  // when the pointer actually moved.
+  const dragMoved             = useRef(0)
   const reactId               = useId().replace(/:/g, '')
   const fsFilterId            = `acra-fs-cvd-${reactId}`
   const activeFilterId        = cvdMatrix ? fsFilterId : (filterId || null)
@@ -58,6 +63,33 @@ export function ImageViewer({
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
+  }, [open])
+
+  // Wheel zoom has to be a native listener with { passive: false }. React's own
+  // onWheel is registered as passive, where preventDefault() is ignored and the
+  // browser scrolls the page instead of letting us zoom.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!open || !el) return undefined
+    const onWheel = (e) => {
+      e.preventDefault()
+      // Keep the pixel under the cursor roughly under the cursor after zooming,
+      // so scrolling in on a detection box doesn't fling it off screen.
+      const rect = el.getBoundingClientRect()
+      const px = (el.scrollLeft + e.clientX - rect.left)
+      const py = (el.scrollTop + e.clientY - rect.top)
+      setZoom((z) => {
+        const next = Math.min(5, Math.max(0.25, z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))
+        const k = next / z
+        requestAnimationFrame(() => {
+          el.scrollLeft = px * k - (e.clientX - rect.left)
+          el.scrollTop  = py * k - (e.clientY - rect.top)
+        })
+        return next
+      })
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
   }, [open])
 
   useEffect(() => {
@@ -77,6 +109,35 @@ export function ImageViewer({
   if (!src) return children ?? null
 
   const close = () => { setOpen(false); setZoom(1) }
+
+  // Click-and-drag panning. The container is already scrollable, so panning is
+  // just moving its scroll position by however far the pointer travelled --
+  // no transform maths, and the scrollbars stay honest.
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return
+    const el = scrollRef.current
+    if (!el) return
+    dragMoved.current = 0
+    setDragging(true)
+    let lastX = e.clientX
+    let lastY = e.clientY
+    const move = (ev) => {
+      const dx = ev.clientX - lastX
+      const dy = ev.clientY - lastY
+      lastX = ev.clientX
+      lastY = ev.clientY
+      dragMoved.current += Math.abs(dx) + Math.abs(dy)
+      el.scrollLeft -= dx
+      el.scrollTop  -= dy
+    }
+    const up = () => {
+      setDragging(false)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const displayW = fitSize ? fitSize.w * zoom : undefined
   const displayH = fitSize ? fitSize.h * zoom : undefined
 
@@ -145,7 +206,7 @@ export function ImageViewer({
           {simulated && (
             <span className="text-[10px] font-mono text-white/40 ml-1.5 truncate">CVD sim</span>
           )}
-          <span className="text-xs text-white/30 ml-2 hidden sm:inline">+/- keys · Esc to close</span>
+          <span className="text-xs text-white/30 ml-2 hidden sm:inline">scroll to zoom · drag to pan · Esc to close</span>
         </div>
         <button
           type="button"
@@ -158,13 +219,23 @@ export function ImageViewer({
       </div>
 
       {/* Image area — tap empty backdrop to close */}
+      {/* `m-auto` on the child rather than justify/items-center here: a flex
+          container that centres its child clips the overflow above and to the
+          left, so once you zoomed past the window that part of the image was
+          unreachable at any scroll position. */}
       <div
         ref={scrollRef}
-        className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-3 sm:p-6 cursor-zoom-out"
-        onClick={(e) => { if (e.target === e.currentTarget) close() }}
+        className={[
+          'flex-1 min-h-0 overflow-auto flex p-3 sm:p-6',
+          dragging ? 'cursor-grabbing select-none' : 'cursor-grab',
+        ].join(' ')}
+        onPointerDown={onPointerDown}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && dragMoved.current < 5) close()
+        }}
       >
         <div
-          className="relative rounded-sm shadow-[0_8px_40px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.08)]"
+          className="relative m-auto shrink-0 rounded-sm shadow-[0_8px_40px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.08)]"
           style={
             displayW && displayH
               ? { width: displayW, height: displayH }
