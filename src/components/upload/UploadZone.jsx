@@ -1,13 +1,10 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
 import { UploadCloud, X, FileImage, Camera, Loader2 } from 'lucide-react'
 import { prepareImage } from '../../lib/prepareImage'
+import { isAllowedImage, ACCEPT_ATTR, ACCEPTED_LABEL } from '../../lib/fileTypes'
 import { CameraCapture } from './CameraCapture'
 
 const MAX_SIZE = 10 * 1024 * 1024
-const ALLOWED_TYPES = [
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
-  'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif',
-]
 
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`
@@ -16,7 +13,7 @@ function formatBytes(bytes) {
 }
 
 function validate(file) {
-  if (!ALLOWED_TYPES.includes(file.type)) return 'Unsupported file type. Use JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, or HEIC.'
+  if (!isAllowedImage(file)) return `Unsupported file type. Use ${ACCEPTED_LABEL}.`
   if (file.size > MAX_SIZE) return 'File size must be under 10MB'
   return null
 }
@@ -216,7 +213,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/heic,image/heif"
+        accept={ACCEPT_ATTR}
         className="sr-only"
         onChange={handleChange}
         disabled={disabled}
@@ -229,7 +226,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
       <input
         ref={cameraRef}
         type="file"
-        accept="image/*"
+        accept={ACCEPT_ATTR}
         capture="environment"
         className="sr-only"
         onChange={handleChange}
