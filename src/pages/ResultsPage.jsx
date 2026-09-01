@@ -97,7 +97,12 @@ export default function ResultsPage() {
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {job?.expires_at && <ExpiryCountdown expiresAt={job.expires_at} />}
-            <DownloadButton correctedUrl={job?.corrected_url} disabled={expired} />
+            <DownloadButton
+              correctedUrl={job?.corrected_url}
+              originalUrl={job?.original_url}
+              cvdType={job?.cvd_type ?? 'deutan'}
+              disabled={expired}
+            />
             <Button
               variant="danger"
               size="sm"
@@ -131,7 +136,12 @@ export default function ResultsPage() {
 
         {/* Actions */}
         <div className="flex flex-wrap gap-3 pb-4">
-          <DownloadButton correctedUrl={job?.corrected_url} disabled={expired} />
+          <DownloadButton
+              correctedUrl={job?.corrected_url}
+              originalUrl={job?.original_url}
+              cvdType={job?.cvd_type ?? 'deutan'}
+              disabled={expired}
+            />
           <Button
             variant="ghost"
             onClick={() => setShowDeleteModal(true)}
