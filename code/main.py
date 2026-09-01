@@ -69,7 +69,11 @@ import local_store
 SEG_MODEL_PATH: Optional[str] = resolve_seg_model()
 
 # ── Config ─────────────────────────────────────────────────────────────────────
-SKIP_AUTH            = os.getenv("SKIP_AUTH", "true").lower() == "true"
+# Default to OFF. A missing environment variable must never be the thing that
+# disables authentication: anyone running this code without setting SKIP_AUTH
+# would otherwise get an API that accepts every request. Local development sets
+# SKIP_AUTH=true explicitly.
+SKIP_AUTH            = os.getenv("SKIP_AUTH", "false").lower() == "true"
 SUPABASE_URL         = os.getenv("SUPABASE_URL", "")
 SUPABASE_JWT_SECRET  = os.getenv("SUPABASE_JWT_SECRET", "")
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -319,9 +323,14 @@ def _extract_user_id(request: Request) -> str:
             try:
                 jwks_client = PyJWKClient(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
                 signing_key = jwks_client.get_signing_key_from_jwt(token)
+                # Only the asymmetric algorithms here. Accepting HS256 alongside
+                # a key fetched from JWKS invites algorithm confusion: an
+                # attacker signs a token with HS256 using the *public* key as
+                # the shared secret. PyJWT blocks that combination, but the
+                # safe list is not something to rely on a library to enforce.
                 payload = pyjwt.decode(
                     token, signing_key.key,
-                    algorithms=["ES256", "RS256", "HS256"],
+                    algorithms=["ES256", "RS256"],
                     options={"verify_aud": False},
                 )
                 return payload.get("sub", "unknown")
