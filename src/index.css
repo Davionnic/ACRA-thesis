@@ -16,8 +16,19 @@
 
   --text-primary:   248 250 252;
   --text-secondary: 203 213 225;
-  --text-muted:     100 116 139;
-  --text-disabled:   51  65  85;
+  /* Was 100 116 139, which measured 3.34:1 on --bg-elevated and 4.19:1 on
+     --bg-base -- under the 4.5:1 WCAG AA floor for body text. Slate-400 gives
+     6.20:1 and 7.78:1 without changing the palette's character. */
+  --text-muted:     148 163 184;
+  --text-disabled:   71  85 105;
+
+  /* Panels that used to hardcode a dark gradient inline. Kept as tokens so the
+     light theme can override them -- see the note in .light below. */
+  --auth-card-bg: linear-gradient(180deg, rgba(22,34,56,0.95) 0%, rgba(11,18,40,0.98) 100%);
+  --auth-card-border: rgba(255,255,255,0.08);
+  --menu-bg: #111c33;
+  --menu-border: rgba(255,255,255,0.12);
+  --menu-hover: rgba(255,255,255,0.10);
 
   --primary:        6  148 185;
   --primary-hover: 12  120 152;
@@ -46,8 +57,19 @@
 
   --text-primary:   15  23  42;
   --text-secondary: 51  65  85;
-  --text-muted:    100 116 139;
-  --text-disabled: 148 163 184;
+  /* 100 116 139 measured 4.34:1 on --bg-elevated, just under AA. */
+  --text-muted:     71  85 105;
+  --text-disabled: 100 116 139;
+
+  /* THE light-mode legibility bug. The auth cards hardcoded the dark gradient
+     inline, so switching to light flipped the text to near-black while the card
+     stayed navy: 1.12:1, effectively invisible. */
+  --auth-card-bg: linear-gradient(180deg, rgb(255,255,255) 0%, rgb(248,250,252) 100%);
+  --auth-card-border: rgba(15,23,42,0.12);
+  --menu-bg: #ffffff;
+  --menu-border: rgba(15,23,42,0.14);
+  /* white-on-white hover is invisible; darken instead in the light theme */
+  --menu-hover: rgba(15,23,42,0.06);
 
   /* primary, accent, pass, fail, warning, info, neutral unchanged */
 
@@ -292,3 +314,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   .blob-1, .blob-2, .blob-3 { animation: none !important; }
 }
+
+/* Dropdown rows: hover tint comes from a token so it is visible on both a dark
+   and a light menu surface. A fixed white overlay disappeared on white. */
+.menu-item:hover:not(:disabled) { background: var(--menu-hover); }
