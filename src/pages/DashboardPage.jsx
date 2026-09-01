@@ -12,6 +12,7 @@ import { DownloadButton } from '../components/results/DownloadButton'
 import { JobCard } from '../components/history/JobCard'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
+import { MAX_FILES } from '../lib/BulkContext'
 import {
   ImageOff, AlertCircle, TrendingUp, CheckCircle2,
   Activity, Layers, RotateCcw, ScanSearch, ArrowRight,
@@ -89,7 +90,7 @@ function StatsPanel({ jobs, passRate, avgDe }) {
 function QuickActionsCard() {
   const actions = [
     { to: '/single', icon: ScanSearch, label: 'Single Analysis', desc: 'Analyze one image' },
-    { to: '/bulk',   icon: Layers,     label: 'Bulk Processing',  desc: 'Up to 20 images'  },
+    { to: '/bulk',   icon: Layers,     label: 'Bulk Processing',  desc: `Up to ${MAX_FILES} images` },
   ]
   return (
     <Card className="p-4 flex flex-col gap-3">
