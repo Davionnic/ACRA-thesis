@@ -92,7 +92,7 @@ const mainNavItems = [
 ]
 
 const toolNavItems = [
-  { to: '/demo', icon: FlaskConical,  label: 'Algorithm Explorer',  short: 'Explorer' },
+  { to: '/demo', icon: FlaskConical,  label: 'Inside ACRA',  short: 'Inside' },
 ]
 
 // ── Icon rail item — icon only, tooltip via title + aria-label ────────────

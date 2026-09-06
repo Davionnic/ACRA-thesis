@@ -159,6 +159,28 @@ export function BulkProvider({ children }) {
     stopRef.current = true
   }
 
+  /** Reset failed items to pending so they can be retried without clearing the batch. */
+  function retryFailed() {
+    setQueue((q) => q.map((item) => (
+      item.status === 'error'
+        ? { ...item, status: 'pending', error: null }
+        : item
+    )))
+    setStopped(false)
+  }
+
+  async function retryFailedAndRun() {
+    const next = queueRef.current.map((item) => (
+      item.status === 'error'
+        ? { ...item, status: 'pending', error: null }
+        : item
+    ))
+    queueRef.current = next
+    _setQueue(next)
+    setStopped(false)
+    await runAll()
+  }
+
   async function downloadAll() {
     const done = queueRef.current.filter((i) => i.status === 'done' && i.result?.corrected_url)
     for (const item of done) {
@@ -176,7 +198,7 @@ export function BulkProvider({ children }) {
       running, stopped, eta,
       validate,
       addFiles, removeItem, clearAll, updateItem,
-      runAll, stopAll, downloadAll,
+      runAll, stopAll, retryFailed, retryFailedAndRun, downloadAll,
     }}>
       {children}
     </BulkContext.Provider>
