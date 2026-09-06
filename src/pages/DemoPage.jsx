@@ -8,6 +8,7 @@ import { MetricsPanel } from '../components/results/MetricsPanel'
 import { BoundingBoxCanvas } from '../components/results/BoundingBoxCanvas'
 import { ImageViewer } from '../components/ui/ImageViewer'
 import { useToast } from '../components/ui/Toast'
+import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { processImage, isApiConfigured } from '../lib/api'
 import { PROCESS_DEFAULTS } from '../lib/processDefaults'
 
@@ -672,20 +673,37 @@ function StageVisual({ stageId, result, cvdType }) {
 }
 
 // ── Main page ──────────────────────────────────────────────────────────────────
+const STAGE_STORAGE_KEY = 'acra-inside-stage'
+
+function loadSavedStage() {
+  try {
+    const v = Number(localStorage.getItem(STAGE_STORAGE_KEY))
+    if (Number.isFinite(v) && v >= 0) return Math.min(Math.floor(v), STAGES.length - 1)
+  } catch { /* ignore */ }
+  return 0
+}
+
 export default function DemoPage() {
   const toast = useToast()
+  const help = useShortcutsHelp()
   const [file,      setFile]      = useState(null)
   const [severity,  setSeverity]  = useState(1.0)
   const [result,    setResult]    = useState(null)   // { deutan }
   const [activeDemo, setActiveDemo] = useState('deutan')
   const [running,   setRunning]   = useState(false)
-  const [stageIdx,  setStageIdx]  = useState(0)
+  const [stageIdx,  setStageIdx]  = useState(loadSavedStage)
   const [autoPlay,  setAutoPlay]  = useState(false)
   const autoRef = useRef(null)
+
+  useEffect(() => {
+    try { localStorage.setItem(STAGE_STORAGE_KEY, String(stageIdx)) } catch { /* ignore */ }
+  }, [stageIdx])
 
   // Keyboard navigation
   useEffect(() => {
     function onKey(e) {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
       if (!result) return
       if (e.key === 'ArrowRight') setStageIdx((i) => Math.min(i + 1, STAGES.length - 1))
       if (e.key === 'ArrowLeft')  setStageIdx((i) => Math.max(i - 1, 0))
@@ -715,7 +733,7 @@ export default function DemoPage() {
       const deutan = await processImage({ file, cvd_type: 'deutan', severity, ...PROCESS_DEFAULTS })
       setResult({ deutan })
       setActiveDemo('deutan')
-      setStageIdx(0)
+      setStageIdx(loadSavedStage())
       setAutoPlay(false)
     } catch (err) {
       toast(err?.response?.data?.detail ?? 'Framework failed. Is the backend running?', 'error')
@@ -733,9 +751,9 @@ export default function DemoPage() {
       <AppShell>
         <div className="max-w-xl mx-auto flex flex-col gap-6">
           <div>
-            <h1 className="text-2xl font-heading font-bold text-text-primary">Algorithm Explorer</h1>
+            <h1 className="text-2xl font-heading font-bold text-text-primary">Inside ACRA</h1>
             <p className="text-text-muted text-sm mt-1">
-              Upload an image to walk through all {STAGES.length} algorithm stages step by step.
+              Upload an image to walk through all {STAGES.length} algorithm stages step by step. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
             </p>
           </div>
 
@@ -754,14 +772,23 @@ export default function DemoPage() {
             </div>
 
             <Button variant="primary" fullWidth onClick={handleRun} loading={running} disabled={running || !file || !isApiConfigured}>
-              {running ? 'Running…' : 'Run Algorithm Explorer'}
+              {running ? 'Running…' : 'Start Inside ACRA'}
             </Button>
           </Card>
 
           <p className="text-xs text-text-muted text-center">
-            Use ← → arrow keys to navigate between stages after processing.
+            Use ← → arrow keys to navigate between stages after processing. Your last stage is remembered.
           </p>
         </div>
+        <ShortcutsHelp
+          open={help.open}
+          onClose={help.close}
+          shortcuts={[
+            { keys: '← →', action: 'Previous / next stage' },
+            { keys: 'Esc', action: 'Pause auto-play' },
+            { keys: '?', action: 'Show this shortcuts help' },
+          ]}
+        />
       </AppShell>
     )
   }
@@ -774,7 +801,7 @@ export default function DemoPage() {
         {/* Top bar */}
         <div className="shrink-0 flex items-center justify-between px-4 md:px-6 py-3 border-b border-border-default bg-bg-surface gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-xs text-text-muted font-mono hidden sm:block">Algorithm Explorer</span>
+            <span className="text-xs text-text-muted font-mono hidden sm:block">Inside ACRA</span>
             <div className="w-32 sm:w-48 bg-bg-elevated rounded-full h-1.5 border border-border-subtle">
               <div
                 className="h-full rounded-full bg-primary transition-all duration-500"
@@ -910,6 +937,15 @@ export default function DemoPage() {
           </div>
         </div>
       </div>
+      <ShortcutsHelp
+        open={help.open}
+        onClose={help.close}
+        shortcuts={[
+          { keys: '← →', action: 'Previous / next stage' },
+          { keys: 'Esc', action: 'Pause auto-play' },
+          { keys: '?', action: 'Show this shortcuts help' },
+        ]}
+      />
     </AppShell>
   )
 }

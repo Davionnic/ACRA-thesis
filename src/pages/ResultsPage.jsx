@@ -4,11 +4,13 @@ import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
-import { ExpiryCountdown } from '../components/ui/ExpiryCountdown'
+import { ExpiryCountdown, ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ImageComparison } from '../components/results/ImageComparison'
+import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
-import { Skeleton, SkeletonText } from '../components/ui/Skeleton'
+import { CopyShareLink } from '../components/results/ResultMeta'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob } from '../lib/api'
 import { useJob } from '../hooks/useJob'
@@ -75,11 +77,12 @@ export default function ResultsPage() {
     )
   }
 
+  const cvdLabel = (job?.severity ?? 0) >= 1 ? 'Deuteranopia' : 'Deuteranomaly'
+
   return (
     <AppShell>
       <div className="max-w-5xl mx-auto flex flex-col gap-8">
 
-        {/* Expiry banner */}
         {expired && (
           <div className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-300 text-sm">
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
@@ -87,7 +90,14 @@ export default function ResultsPage() {
           </div>
         )}
 
-        {/* Header */}
+        {!expired && (
+          <ExpiryWarningBanner
+            expiresAt={job?.expires_at}
+            downloadUrl={job?.corrected_url}
+            downloadName="acra-corrected.png"
+          />
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-heading font-bold text-2xl text-text-primary" tabIndex={-1}>
@@ -97,6 +107,7 @@ export default function ResultsPage() {
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {job?.expires_at && <ExpiryCountdown expiresAt={job.expires_at} />}
+            <CopyShareLink jobId={jobId} />
             <DownloadButton
               correctedUrl={job?.corrected_url}
               originalUrl={job?.original_url}
@@ -115,7 +126,6 @@ export default function ResultsPage() {
           </div>
         </div>
 
-        {/* Image comparison */}
         <Card className="p-5">
           <ImageComparison
             originalUrl={job?.original_url}
@@ -126,7 +136,16 @@ export default function ResultsPage() {
           />
         </Card>
 
-        {/* Metrics */}
+        {!expired && job?.original_url && job?.corrected_url && (
+          <Card className="p-5">
+            <CompareSlider
+              beforeSrc={job.original_url}
+              afterSrc={job.corrected_url}
+              cvdLabel={cvdLabel}
+            />
+          </Card>
+        )}
+
         <section aria-labelledby="metrics-heading">
           <h2 id="metrics-heading" className="font-heading font-semibold text-lg text-text-primary mb-4">
             Quality Metrics
@@ -134,7 +153,6 @@ export default function ResultsPage() {
           <MetricsPanel metrics={job?.metrics} />
         </section>
 
-        {/* Actions */}
         <div className="flex flex-wrap gap-3 pb-4">
           <DownloadButton
               correctedUrl={job?.corrected_url}
@@ -142,6 +160,7 @@ export default function ResultsPage() {
               cvdType={job?.cvd_type ?? 'deutan'}
               disabled={expired}
             />
+          <CopyShareLink jobId={jobId} />
           <Button
             variant="ghost"
             onClick={() => setShowDeleteModal(true)}
@@ -153,7 +172,6 @@ export default function ResultsPage() {
         </div>
       </div>
 
-      {/* Delete confirmation */}
       <Modal
         open={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}

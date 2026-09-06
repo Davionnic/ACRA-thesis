@@ -7,18 +7,21 @@ import { UploadZone } from '../components/upload/UploadZone'
 import { CVDControls } from '../components/upload/CVDControls'
 import { ProcessingStatus } from '../components/upload/ProcessingStatus'
 import { FourPanelView } from '../components/results/FourPanelView'
+import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
+import { ResultMeta, MetricDeltaBanner } from '../components/results/ResultMeta'
+import { StickyResultActions } from '../components/results/StickyResultActions'
 import { JobCard } from '../components/history/JobCard'
+import { ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
+import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
 import { MAX_FILES } from '../lib/BulkContext'
 import {
-  ImageOff, AlertCircle, TrendingUp, CheckCircle2,
-  Activity, Layers, RotateCcw, ScanSearch, ArrowRight,
+  AlertCircle, Layers, RefreshCw, Plus, ScanSearch, ArrowRight,
 } from 'lucide-react'
 
-// ── Section heading with accent bar ──────────────────────────────────────────
 function SectionHeading({ title, sub }) {
   return (
     <div className="mb-4">
@@ -31,7 +34,6 @@ function SectionHeading({ title, sub }) {
   )
 }
 
-// ── Stat item — accent left border + big number ───────────────────────────────
 function StatItem({ label, value, sub, accentColor }) {
   return (
     <div
@@ -48,7 +50,6 @@ function StatItem({ label, value, sub, accentColor }) {
   )
 }
 
-// ── Stats overview panel ──────────────────────────────────────────────────────
 function StatsPanel({ jobs, passRate, avgDe }) {
   if (jobs.length === 0) return null
   return (
@@ -58,11 +59,7 @@ function StatsPanel({ jobs, passRate, avgDe }) {
         <h2 className="font-heading font-semibold text-sm text-text-primary">Overview</h2>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
-        <StatItem
-          label="Total Analyses"
-          value={jobs.length}
-          accentColor="rgba(6,148,185,0.7)"
-        />
+        <StatItem label="Total Analyses" value={jobs.length} accentColor="rgba(6,148,185,0.7)" />
         <StatItem
           label="Pass Rate"
           value={passRate != null ? `${(passRate * 100).toFixed(0)}%` : '—'}
@@ -86,18 +83,20 @@ function StatsPanel({ jobs, passRate, avgDe }) {
   )
 }
 
-// ── Quick actions card ────────────────────────────────────────────────────────
 function QuickActionsCard() {
   const actions = [
-    { to: '/single', icon: ScanSearch, label: 'Single Analysis', desc: 'Analyze one image' },
+    { to: '/single', icon: ScanSearch, label: 'Single Analysis', desc: 'Focused one-image workspace' },
     { to: '/bulk',   icon: Layers,     label: 'Bulk Processing',  desc: `Up to ${MAX_FILES} images` },
   ]
   return (
     <Card className="p-4 flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <div className="w-1 h-4 rounded-full bg-accent/60 shrink-0" aria-hidden="true" />
-        <h2 className="font-heading font-semibold text-sm text-text-primary">Quick Start</h2>
+        <h2 className="font-heading font-semibold text-sm text-text-primary">Workspaces</h2>
       </div>
+      <p className="text-[11px] text-text-muted -mt-1">
+        Dashboard is your hub + quick try. Use Single for deep review, Bulk for batches.
+      </p>
       <div className="flex flex-col gap-2">
         {actions.map(({ to, icon: Icon, label, desc }) => (
           <Link
@@ -124,7 +123,6 @@ function QuickActionsCard() {
   )
 }
 
-// ── CVD type breakdown ────────────────────────────────────────────────────────
 function CVDBreakdown({ jobs }) {
   const deutan = jobs.filter((j) => j.cvd_type === 'deutan')
   if (deutan.length === 0) return null
@@ -171,10 +169,10 @@ function CVDBreakdown({ jobs }) {
   )
 }
 
-// ── Dashboard page ────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const [jobs,        setJobs]        = useState([])
   const [jobsLoading, setJobsLoading] = useState(true)
+  const help = useShortcutsHelp()
 
   const onSuccess = useCallback(() => {
     getJobs().then(setJobs).catch(() => {})
@@ -182,7 +180,8 @@ export default function DashboardPage() {
 
   const {
     file, setFile, settings, setSettings,
-    processing, elapsed, error, setError, result, reset, submit,
+    processing, elapsed, error, setError, result, delta,
+    createAnother, rerun, submit,
   } = useImageAnalysis({ onSuccess })
 
   useEffect(() => {
@@ -191,6 +190,18 @@ export default function DashboardPage() {
       .catch(() => {})
       .finally(() => setJobsLoading(false))
   }, [])
+
+  useEffect(() => {
+    function onKey(e) {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
+      if (!result || processing) return
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rerun() }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); createAnother() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [result, processing, rerun, createAnother])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -206,28 +217,29 @@ export default function DashboardPage() {
     ? withMetrics.reduce((s, j) => s + (j.metrics.delta_e_improvement ?? 0), 0) / withMetrics.length
     : null
 
+  const cvdLabel = settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'
+
   return (
     <AppShell>
       <div className="max-w-5xl mx-auto flex flex-col gap-6">
 
-        {/* Page header */}
         <div className="animate-slide-up stagger-1">
           <h1 className="font-heading font-bold text-2xl text-text-primary" tabIndex={-1}>
             ACRA Lab
           </h1>
           <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
+          <p className="text-sm text-text-muted mt-1">
+            Hub for stats, recent work, and a quick single-image try. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
+          </p>
         </div>
 
-        {/* Two-column bento — upload + right panel */}
         <div className="animate-slide-up stagger-2 grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-          {/* Left: Upload / Result (2/3 width) */}
           <div className="lg:col-span-2 flex flex-col">
             {!result ? (
               <Card className="p-6 flex flex-col flex-1">
                 <SectionHeading
-                  title="New Analysis"
-                  sub="Upload an image to generate a CVD-safe re-encoding"
+                  title="Quick analyze"
+                  sub="Try one image here — open Single Analysis for a focused workspace"
                 />
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
@@ -263,28 +275,76 @@ export default function DashboardPage() {
                 </form>
               </Card>
             ) : (
-              <Card className="p-6 flex flex-col gap-5 flex-1">
-                <div className="flex items-center justify-between flex-wrap gap-3">
+              <Card className="p-6 flex flex-col gap-5 flex-1 relative">
+                <div className="flex items-start justify-between flex-wrap gap-3">
                   <SectionHeading title="Analysis Results" />
-                  <div className="flex items-center gap-2">
-                    <DownloadButton
-                      correctedUrl={result?.corrected_url}
-                      originalUrl={result?.original_url}
-                      cvdType={result?.cvd_type ?? 'deutan'}
-                    />
-                    <Button variant="secondary" size="sm" onClick={reset}>
-                      <RotateCcw size={14} aria-hidden="true" />
-                      New analysis
-                    </Button>
-                  </div>
+                  <ResultMeta fileName={file?.name} settings={settings} jobId={result.job_id} />
                 </div>
-                <FourPanelView
-                  originalUrl={result.original_url}
-                  correctedUrl={result.corrected_url}
-                  boxes={result.boxes ?? []}
-                  cvdLabel={settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'}
+
+                <ExpiryWarningBanner
+                  expiresAt={result.expires_at}
+                  downloadUrl={result.corrected_url}
+                  downloadName={`acra_${file?.name || 'corrected'}`}
                 />
-                
+
+                {delta && <MetricDeltaBanner delta={delta} />}
+
+                {processing && (
+                  <div className="sticky top-2 z-20">
+                    <ProcessingStatus elapsed={elapsed} compact />
+                  </div>
+                )}
+
+                <div className={processing ? 'opacity-60 pointer-events-none transition-opacity' : ''}>
+                  <FourPanelView
+                    originalUrl={result.original_url}
+                    correctedUrl={result.corrected_url}
+                    boxes={result.boxes ?? []}
+                    cvdLabel={cvdLabel}
+                  />
+                </div>
+
+                <CompareSlider
+                  beforeSrc={result.original_url}
+                  afterSrc={result.corrected_url}
+                  cvdLabel={cvdLabel}
+                />
+
+                <CVDControls
+                  values={settings}
+                  onChange={setSettings}
+                  disabled={processing || !isApiConfigured}
+                />
+
+                <StickyResultActions>
+                  <DownloadButton
+                    correctedUrl={result?.corrected_url}
+                    originalUrl={result?.original_url}
+                    cvdType={result?.cvd_type ?? 'deutan'}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={rerun}
+                    disabled={!file || !isApiConfigured || processing}
+                    loading={processing}
+                    title="Re-run analysis on the current image (R)"
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    Re-run Analysis
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={createAnother}
+                    disabled={processing}
+                    title="Upload a different image (N)"
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                    Create Another
+                  </Button>
+                </StickyResultActions>
+
                 <div className="mt-2 pt-6 border-t border-border-default">
                   <SectionHeading title="Quality Metrics" />
                   <MetricsPanel metrics={result.metrics} />
@@ -293,21 +353,18 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Right: Stats + Quick Actions (1/3 width) */}
           <div className="flex flex-col gap-4">
             {!jobsLoading && <StatsPanel jobs={jobs} passRate={passRate} avgDe={avgDe} />}
             <QuickActionsCard />
           </div>
         </div>
 
-        {/* CVD Breakdown */}
         {!jobsLoading && jobs.length > 0 && (
           <div className="animate-slide-up stagger-3">
             <CVDBreakdown jobs={jobs} />
           </div>
         )}
 
-        {/* Recent Analyses */}
         <div className="animate-slide-up stagger-4">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -332,11 +389,6 @@ export default function DashboardPage() {
             </div>
           ) : recentJobs.length === 0 ? (
             <Card className="flex flex-col items-center gap-4 py-14 px-6 text-center">
-              <div className="flex items-center gap-2" aria-hidden="true">
-                <span className="w-4 h-4 rounded-full opacity-30" style={{ background: 'rgba(249,115,22,0.9)' }} />
-                <span className="w-5 h-5 rounded-full opacity-40" style={{ background: 'rgba(6,148,185,1)' }} />
-                <span className="w-4 h-4 rounded-full opacity-30" style={{ background: 'rgba(245,158,11,0.9)' }} />
-              </div>
               <div>
                 <p className="font-heading font-semibold text-text-primary">No analyses yet</p>
                 <p className="text-sm text-text-muted mt-1">Upload an image above to get started</p>
@@ -352,6 +404,7 @@ export default function DashboardPage() {
         </div>
 
       </div>
+      <ShortcutsHelp open={help.open} onClose={help.close} />
     </AppShell>
   )
 }
