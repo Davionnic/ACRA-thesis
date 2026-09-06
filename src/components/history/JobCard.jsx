@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { passesDeImprovement, passesResolution, passesNaturalness } from '../../lib/api'
 import { Card } from '../ui/Card'
 import { Badge } from '../ui/Badge'
-import { ExpiryCountdown, isExpired } from '../ui/ExpiryCountdown'
-import { ImageOff, Check } from 'lucide-react'
+import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdown'
+import { ImageOff, Check, Download } from 'lucide-react'
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso)
@@ -98,6 +98,18 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
               Expired
             </span>
           </div>
+        )}
+        {!expired && isExpiringSoon(job.expires_at) && job.corrected_url && (
+          <a
+            href={job.corrected_url}
+            download
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/90 text-black text-[10px] font-semibold"
+            title="Download before expiry"
+          >
+            <Download size={11} aria-hidden="true" />
+            Save
+          </a>
         )}
       </div>
 

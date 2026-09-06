@@ -7,7 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { Skeleton } from '../components/ui/Skeleton'
 import {
   Layers, UploadCloud, X, CheckCircle, AlertCircle,
-  Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp,
+  Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp, RefreshCw,
 } from 'lucide-react'
 import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
 import { useBulk, MAX_FILES, MAX_BYTES } from '../lib/BulkContext'
@@ -254,7 +254,7 @@ export default function BulkPage() {
     queue, settings, setSettings,
     running, stopped, eta,
     addFiles, removeItem, clearAll,
-    runAll, stopAll, downloadAll,
+    runAll, stopAll, retryFailedAndRun, downloadAll,
   } = useBulk()
 
   const pending    = queue.filter((i) => i.status === 'pending').length
@@ -286,7 +286,7 @@ export default function BulkPage() {
         {running && (
           <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-info/10 border border-info/30 text-info text-sm">
             <Loader2 size={14} className="animate-spin shrink-0" aria-hidden="true" />
-            <span>Batch processing continues even if you navigate to another tab — come back any time to check progress.</span>
+            <span>Batch processing continues even if you navigate to another tab — come back any time to check progress. Pause anytime; retry failed items without clearing the batch.</span>
           </div>
         )}
 
@@ -317,11 +317,17 @@ export default function BulkPage() {
                   <span className="text-xs font-mono text-amber-400">{fmtEta(eta)} remaining</span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {done > 0 && (
                   <Button variant="secondary" size="sm" onClick={downloadAll}>
                     <Download size={14} aria-hidden="true" />
                     Download all
+                  </Button>
+                )}
+                {!running && errored > 0 && (
+                  <Button variant="secondary" size="sm" onClick={retryFailedAndRun} disabled={!isApiConfigured}>
+                    <RefreshCw size={14} aria-hidden="true" />
+                    Retry failed ({errored})
                   </Button>
                 )}
                 {!running && queue.some((i) => i.status === 'pending') && (
@@ -331,8 +337,8 @@ export default function BulkPage() {
                   </Button>
                 )}
                 {running ? (
-                  <Button variant="danger" size="sm" onClick={stopAll}>
-                    Stop
+                  <Button variant="danger" size="sm" onClick={stopAll} title="Pause after the current image finishes">
+                    Pause
                   </Button>
                 ) : (
                   <Button
@@ -388,7 +394,13 @@ export default function BulkPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
+                  {errored > 0 && (
+                    <Button variant="secondary" size="sm" onClick={retryFailedAndRun} disabled={!isApiConfigured}>
+                      <RefreshCw size={14} aria-hidden="true" />
+                      Retry failed
+                    </Button>
+                  )}
                   {done > 0 && (
                     <Button variant="primary" size="sm" onClick={downloadAll}>
                       <Download size={14} aria-hidden="true" />

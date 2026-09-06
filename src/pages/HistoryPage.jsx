@@ -10,7 +10,7 @@ import { getJobs, deleteJob } from '../lib/api'
 import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
 import { cvdSubtypeOf } from '../lib/processDefaults'
 import { isExpired } from '../components/ui/ExpiryCountdown'
-import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X, Download, ChevronDown } from 'lucide-react'
+import { Clock, LayoutDashboard, Trash2, CheckSquare, Square, X, Download, ChevronDown, ScanSearch, Layers } from 'lucide-react'
 
 const PAGE_SIZE = 12
 
@@ -341,11 +341,21 @@ export default function HistoryPage() {
           <Card className="flex flex-col items-center gap-4 py-16 text-center">
             <Clock size={40} className="text-text-disabled" aria-hidden="true" />
             <p className="font-medium text-text-secondary">No analysis history</p>
-            <p className="text-sm text-text-muted">Start by uploading an image on the Dashboard</p>
-            <Link to="/dashboard" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover mt-2 transition-colors">
-              <LayoutDashboard size={15} aria-hidden="true" />
-              Go to Dashboard
-            </Link>
+            <p className="text-sm text-text-muted">Start with a single image, a bulk batch, or a quick try on the Dashboard</p>
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+              <Link to="/single" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+                <ScanSearch size={15} aria-hidden="true" />
+                Single Analysis
+              </Link>
+              <Link to="/bulk" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+                <Layers size={15} aria-hidden="true" />
+                Bulk Processing
+              </Link>
+              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+                <LayoutDashboard size={15} aria-hidden="true" />
+                Dashboard
+              </Link>
+            </div>
           </Card>
         ) : filtered.length === 0 ? (
           <p className="text-text-muted text-sm text-center py-8">No results match the current filters.</p>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -6,20 +6,26 @@ import { UploadZone } from '../components/upload/UploadZone'
 import { CVDControls } from '../components/upload/CVDControls'
 import { ProcessingStatus } from '../components/upload/ProcessingStatus'
 import { FourPanelView } from '../components/results/FourPanelView'
+import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
-import { ExpiryCountdown } from '../components/ui/ExpiryCountdown'
+import { ResultMeta, MetricDeltaBanner } from '../components/results/ResultMeta'
+import { StickyResultActions } from '../components/results/StickyResultActions'
+import { ExpiryCountdown, ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { Modal } from '../components/ui/Modal'
+import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
-import { ScanSearch, RotateCcw, Trash2, AlertCircle } from 'lucide-react'
+import { ScanSearch, RefreshCw, Plus, Trash2, AlertCircle } from 'lucide-react'
 
 export default function SinglePage() {
   const toast = useToast()
+  const help = useShortcutsHelp()
   const {
     file, setFile, settings, setSettings,
-    processing, elapsed, error, result, reset, submit,
+    processing, elapsed, error, result, delta,
+    createAnother, rerun, submit,
   } = useImageAnalysis({
     onSuccess: () => toast('Analysis complete.', 'success'),
   })
@@ -38,7 +44,7 @@ export default function SinglePage() {
     try {
       await deleteJob(result.job_id)
       toast('Results deleted.', 'success')
-      reset()
+      createAnother()
     } catch {
       toast('Failed to delete.', 'error')
     } finally {
@@ -47,11 +53,24 @@ export default function SinglePage() {
     }
   }
 
+  useEffect(() => {
+    function onKey(e) {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
+      if (!result || processing) return
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rerun() }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); createAnother() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [result, processing, rerun, createAnother])
+
+  const cvdLabel = settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'
+
   return (
     <AppShell>
       <div className="max-w-5xl mx-auto flex flex-col gap-8">
 
-        {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="font-heading font-bold text-2xl text-text-primary flex items-center gap-2" tabIndex={-1}>
@@ -60,18 +79,36 @@ export default function SinglePage() {
             </h1>
             <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
             <p className="text-sm text-text-muted mt-1">
-              Process one image with CVD-optimised re-encoding
+              Focused workspace for one image — review panels, tweak CVD settings, re-run. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
             </p>
           </div>
           {result && (
-            <Button variant="secondary" size="sm" onClick={reset}>
-              <RotateCcw size={14} aria-hidden="true" />
-              Process another
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={rerun}
+                disabled={!file || !isApiConfigured || processing}
+                loading={processing}
+                title="Re-run analysis on the current image (R)"
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                Re-run Analysis
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={createAnother}
+                disabled={processing}
+                title="Upload a different image (N)"
+              >
+                <Plus size={14} aria-hidden="true" />
+                Create Another
+              </Button>
+            </div>
           )}
         </div>
 
-        {/* Upload panel */}
         {!result && (
           <Card className="p-6">
             <form onSubmit={handleSubmit} className="flex flex-col gap-6" aria-busy={processing}>
@@ -106,19 +143,15 @@ export default function SinglePage() {
           </Card>
         )}
 
-        {/* Results */}
         {result && (
           <div className="flex flex-col gap-8 animate-fade-in">
 
-            {/* Result header */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 flex-wrap">
                 {result?.expires_at && (
                   <ExpiryCountdown expiresAt={result.expires_at} />
                 )}
-                <span className="font-mono text-xs text-text-muted">
-                  {settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : `Deuteranomaly · ${settings.severity.toFixed(2)}`}
-                </span>
+                <ResultMeta fileName={file?.name} settings={settings} jobId={result.job_id} />
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <DownloadButton
@@ -133,17 +166,44 @@ export default function SinglePage() {
               </div>
             </div>
 
-            {/* Four-panel image view */}
-            <Card className="p-5">
+            <ExpiryWarningBanner
+              expiresAt={result.expires_at}
+              downloadUrl={result.corrected_url}
+              downloadName={`acra_${file?.name || 'corrected'}`}
+            />
+
+            {delta && <MetricDeltaBanner delta={delta} />}
+
+            {processing && <ProcessingStatus elapsed={elapsed} compact />}
+
+            <Card className={`p-5 ${processing ? 'opacity-60 pointer-events-none' : ''}`}>
               <FourPanelView
                 originalUrl={result.original_url}
                 correctedUrl={result.corrected_url}
                 boxes={result.boxes ?? []}
-                cvdLabel={settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'}
+                cvdLabel={cvdLabel}
               />
             </Card>
 
-            {/* Metrics */}
+            <Card className="p-5">
+              <CompareSlider
+                beforeSrc={result.original_url}
+                afterSrc={result.corrected_url}
+                cvdLabel={cvdLabel}
+              />
+            </Card>
+
+            <Card className="p-5">
+              <h2 className="font-heading font-semibold text-base text-text-primary mb-4">
+                Adjust & re-run
+              </h2>
+              <CVDControls
+                values={settings}
+                onChange={setSettings}
+                disabled={processing || !isApiConfigured}
+              />
+            </Card>
+
             <div className="flex flex-col gap-4">
               <h2 className="font-heading font-semibold text-lg text-text-primary">
                 Quality Metrics
@@ -151,27 +211,40 @@ export default function SinglePage() {
               <MetricsPanel metrics={result?.metrics} />
             </div>
 
-            {/* Bottom actions */}
-            <div className="flex flex-wrap gap-3 pb-4">
+            <StickyResultActions>
               <DownloadButton
                 correctedUrl={result?.corrected_url}
                 originalUrl={result?.original_url}
                 cvdType={result?.cvd_type ?? settings?.cvd_subtype ?? 'deutan'}
               />
-              <Button variant="secondary" onClick={reset}>
-                <RotateCcw size={15} aria-hidden="true" />
-                Process another image
+              <Button
+                variant="secondary"
+                onClick={rerun}
+                disabled={!file || !isApiConfigured || processing}
+                loading={processing}
+                title="Re-run analysis on the current image (R)"
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                Re-run Analysis
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={createAnother}
+                disabled={processing}
+                title="Upload a different image (N)"
+              >
+                <Plus size={15} aria-hidden="true" />
+                Create Another
               </Button>
               <Button variant="ghost" className="text-orange-400 hover:text-orange-300" onClick={() => setShowDelete(true)}>
                 <Trash2 size={15} aria-hidden="true" />
                 Delete results
               </Button>
-            </div>
+            </StickyResultActions>
           </div>
         )}
       </div>
 
-      {/* Delete modal */}
       <Modal open={showDelete} onClose={() => setShowDelete(false)} title="Delete results?">
         <p className="text-text-secondary text-sm mb-6">
           This will immediately delete the result images. This cannot be undone.
@@ -181,6 +254,8 @@ export default function SinglePage() {
           <Button variant="danger" loading={deleting} onClick={handleDelete}>Delete</Button>
         </div>
       </Modal>
+
+      <ShortcutsHelp open={help.open} onClose={help.close} />
     </AppShell>
   )
 }
