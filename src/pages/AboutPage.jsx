@@ -52,7 +52,10 @@ const TEAM = [
 function PersonCard({ name, role, email, photo }) {
   return (
     <li className="flex flex-col gap-3">
-      <div className="relative border border-border-strong/70 p-2">
+      {/* Capped rather than filling the grid cell: at full column width these
+          render ~230px, which is bigger than a headshot needs and makes the
+          section dominate the page. */}
+      <div className="relative w-full max-w-[150px] border border-border-strong/70 p-1.5">
         <img
           src={photo}
           alt={`Portrait of ${name}`}
