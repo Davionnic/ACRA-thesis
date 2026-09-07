@@ -6,7 +6,9 @@ import { useTheme } from '../../hooks/useTheme'
 import { SiteFooter } from './SiteFooter'
 
 // ── Ambient blobs + cursor glow ───────────────────────────────────────────
-function AmbientBackground() {
+// Exported so the public pages (About, Privacy, Terms) sit on the same ambient
+// background as the signed-in app instead of a flat colour.
+export function AmbientBackground() {
   const cursorRef = useRef(null)
 
   useEffect(() => {

@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
+import { AmbientBackground } from '../components/layout/AppShell'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FILL THESE IN. They are the only two facts in this file that are not already
@@ -23,10 +24,22 @@ const LAST_UPDATED = '8 September 2026'
 
 // Exported so the About page reuses this exact layout instead of a lookalike
 // copy. `updated` is optional -- a policy needs a date, an About page does not.
-export function Shell({ title, subtitle, updated, children }) {
+export function Shell({ title, subtitle, updated, wide, children }) {
   return (
-    <div className="min-h-dvh bg-bg-base text-text-secondary">
-      <div className="mx-auto w-full max-w-3xl px-5 py-10 sm:py-14">
+    <div
+      className="min-h-dvh text-text-secondary relative overflow-hidden"
+      style={{ background: 'rgb(var(--bg-base))' }}
+    >
+      {/* Same blobs + cursor glow the signed-in app uses, so a visitor does not
+          fall off the design the moment they click a footer link. */}
+      <AmbientBackground />
+
+      <div
+        className={
+          'relative z-10 mx-auto w-full px-5 py-10 sm:py-14 ' +
+          (wide ? 'max-w-5xl' : 'max-w-3xl')
+        }
+      >
         <Link
           to="/"
           className="inline-block text-sm text-primary hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"

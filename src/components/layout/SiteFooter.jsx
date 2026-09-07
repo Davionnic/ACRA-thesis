@@ -11,8 +11,6 @@ import { CONTACT_EMAIL } from '../../pages/LegalPages'
 // where people look for legal links, and a visitor deciding whether to sign up
 // has to be able to reach the terms before handing over an email address.
 export function SiteFooter({ className = '' }) {
-  const year = new Date().getFullYear()
-
   const link =
     'text-text-muted hover:text-text-secondary transition-colors rounded ' +
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-0'
@@ -24,8 +22,6 @@ export function SiteFooter({ className = '' }) {
       }
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p>© {year} ACRA. A student research project.</p>
-
         <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Legal">
           <Link to="/about" className={link}>About</Link>
           <Link to="/privacy" className={link}>Privacy</Link>
