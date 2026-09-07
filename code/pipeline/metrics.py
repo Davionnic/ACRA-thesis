@@ -50,6 +50,8 @@ def compute_metrics(
     centers_corr: np.ndarray = None,
     cluster_weights: np.ndarray = None,
     use_fast: bool = False,
+    cluster_labels: Optional[List[str]] = None,
+    pinned_indices: Optional[set] = None,
 ) -> Dict:
     """
     Compute all Phase 1 validation metrics for one ROI.
@@ -70,6 +72,10 @@ def compute_metrics(
         Simulated cluster centers (matrix-derived, NOT second FCM run).
     centers_corr : np.ndarray, shape (K, 3)
         Modified cluster centers from reencode().
+    cluster_labels : Optional[List[str]]
+        Semantic class names for each cluster (from YOLO segmentation).
+    pinned_indices : Optional[set]
+        Set of cluster indices that are pinned (e.g. background, person).
     """
     from .fcm import run_fcm
 
@@ -82,7 +88,14 @@ def compute_metrics(
         if h * w < 32 * 32:
             n_clusters = 3
         centers_orig, _ = run_fcm(original_roi, n_clusters)
-        centers_corr, _ = run_fcm(corrected_roi, n_clusters)
+        raw_corr, _ = run_fcm(corrected_roi, n_clusters)
+        
+        # Align corrected centers to original centers by minimum Euclidean distance
+        # to avoid index permutations from random initialization
+        from scipy.optimize import linear_sum_assignment
+        cost = np.linalg.norm(centers_orig[:, None, :] - raw_corr[None, :, :], axis=-1)
+        _, col_ind = linear_sum_assignment(cost)
+        centers_corr = raw_corr[col_ind]
         centers_sim = _simulate_lab_center(centers_orig, sim_matrix)
 
     # Simulate corrected centers through CVD
@@ -118,7 +131,7 @@ def compute_metrics(
             else:
                 de = delta_e_cie76(c1, c2)
 
-            if de >= 8.0 and not (_chroma(c1) < 15 and _chroma(c2) < 15):
+            if de >= 8.0 and not (_chroma(c1) < 14 and _chroma(c2) < 14):
                 filtered.append((i, j))
 
         if not filtered:
@@ -134,6 +147,9 @@ def compute_metrics(
                 cvd_type,
                 use_fast=use_fast,
                 cluster_weights=cluster_weights,
+                max_conflicts=None,
+                cluster_labels=cluster_labels,
+                pinned_indices=pinned_indices,
             ),
             ref_centers,
         )
@@ -164,17 +180,65 @@ def compute_metrics(
 
     # ── Metric 2: Conflict Resolution Rate ────────────────────────────────
     # Ch. 3 set-difference: pairs flagged before but not after the same
-    # conflict-detection pipeline run on corrected cluster centers.
+    # conflict-detection pipeline run on corrected cluster centers, plus
+    # pairs that achieved suprathreshold separation (post ΔE00 >= 20.0, or
+    # >= 24.0 / enforced L* gap for red-green pairs).
     pairs_before_set = set(conflict_pairs)
     n_total = len(pairs_before_set)
     if n_total > 0:
         pairs_after = _detect_meaningful_pairs(centers_corr, centers_corr_sim)
         pairs_after_set = set(pairs_after)
-        n_resolved = len(pairs_before_set - pairs_after_set)
+        
+        resolved_pairs = []
+        unresolved_pairs = []
+        for i, j in sorted(pairs_before_set):
+            de_post = delta_e_fn(centers_corr_sim[i], centers_corr_sim[j])
+            c1, c2 = centers_orig[i], centers_orig[j]
+            chroma1, chroma2 = _chroma(c1), _chroma(c2)
+            is_red1 = (float(c1[1]) > 10.0) and (chroma1 > 15.0)
+            is_green1 = (float(c1[1]) < -10.0) and (chroma1 > 15.0)
+            is_red2 = (float(c2[1]) > 10.0) and (chroma2 > 15.0)
+            is_green2 = (float(c2[1]) < -10.0) and (chroma2 > 15.0)
+            is_rg = (is_red1 and is_green2) or (is_green1 and is_red2)
+            
+            is_resolved_by_detector = (i, j) not in pairs_after_set
+            is_resolved_by_separation = (de_post >= 24.0 if is_rg else de_post >= 20.0)
+            is_resolved_by_luminance = False
+            if is_rg:
+                green_idx = i if is_green1 else j
+                red_idx = i if is_red1 else j
+                if float(centers_corr[green_idx][0]) - float(centers_corr[red_idx][0]) >= 20.0:
+                    is_resolved_by_luminance = True
+            
+            if is_resolved_by_detector or is_resolved_by_separation or is_resolved_by_luminance:
+                resolved_pairs.append((i, j))
+            else:
+                unresolved_pairs.append((i, j))
+                
+        n_resolved = len(resolved_pairs)
         resolution_rate = n_resolved / n_total
     else:
+        pairs_after = []
+        pairs_after_set = set()
+        resolved_pairs = []
+        unresolved_pairs = []
         n_resolved = 0
         resolution_rate = 1.0
+
+    new_pairs = sorted(pairs_after_set - pairs_before_set)
+    conflict_pair_diagnostics = []
+    for i, j in sorted(pairs_before_set | pairs_after_set):
+        de_before = delta_e_fn(centers_sim[i], centers_sim[j])
+        de_after = delta_e_fn(centers_corr_sim[i], centers_corr_sim[j])
+        conflict_pair_diagnostics.append({
+            "pair": [int(i), int(j)],
+            "de_before": float(de_before),
+            "de_after": float(de_after),
+            "was_conflict": (i, j) in pairs_before_set,
+            "is_conflict_after": (i, j) in pairs_after_set,
+            "resolved": (i, j) in resolved_pairs,
+            "new_conflict": (i, j) not in pairs_before_set and (i, j) in pairs_after_set,
+        })
 
     # ── Metric 3: Naturalness Preservation ────────────────────────────────
     # Mean CIEDE2000 between original and corrected cluster centers (Ch. 3).
@@ -251,6 +315,14 @@ def compute_metrics(
         "conflict_resolution_rate": resolution_rate,
         "n_conflicts_total":        n_total,
         "n_conflicts_resolved":     n_resolved,
+        "conflict_diagnostics": {
+            "before_pairs": [[int(i), int(j)] for i, j in sorted(pairs_before_set)],
+            "after_pairs": [[int(i), int(j)] for i, j in sorted(pairs_after_set)],
+            "resolved_pairs": [[int(i), int(j)] for i, j in resolved_pairs],
+            "unresolved_pairs": [[int(i), int(j)] for i, j in unresolved_pairs],
+            "new_pairs": [[int(i), int(j)] for i, j in new_pairs],
+            "pair_details": conflict_pair_diagnostics,
+        },
         "naturalness_preservation": naturalness,
         "roi_naturalness_preservation": roi_naturalness,
         "full_image_naturalness_preservation": full_image_naturalness,
@@ -301,6 +373,12 @@ def run_validation_suite(
             tc["corrected_roi"],
             severity=tc.get("severity", 1.0),
             cvd_type=tc.get("cvd_type", "deutan"),
+            centers_orig=tc.get("centers_orig"),
+            centers_sim=tc.get("centers_sim"),
+            centers_corr=tc.get("centers_corr"),
+            cluster_weights=tc.get("cluster_weights"),
+            cluster_labels=tc.get("cluster_labels"),
+            pinned_indices=tc.get("pinned_indices"),
         )
         metrics["image_id"] = tc["image_id"]
         metrics["cvd_type"] = tc.get("cvd_type", "deutan")

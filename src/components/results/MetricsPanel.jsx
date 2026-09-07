@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Card } from '../ui/Card'
 import { passesDeImprovement, passesResolution, passesNaturalness } from '../../lib/api'
 import { Badge } from '../ui/Badge'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, ChevronDown, ChevronUp } from 'lucide-react'
 
 function MetricCard({ label, value, target, pass, explanation, lowerIsBetter = false }) {
   return (
@@ -26,6 +26,7 @@ function MetricCard({ label, value, target, pass, explanation, lowerIsBetter = f
 }
 
 export function MetricsPanel({ metrics }) {
+  const [showDiagnostics, setShowDiagnostics] = useState(false)
   if (!metrics) return null
 
   const {
@@ -37,6 +38,7 @@ export function MetricsPanel({ metrics }) {
     auto_clusters,
     inference_ms,
   } = metrics
+  const diagnostics = metrics.conflict_diagnostics
 
   const noConflicts = conflicts_found === 0
 
@@ -90,6 +92,76 @@ export function MetricsPanel({ metrics }) {
           value={inference_ms != null ? `${inference_ms.toFixed(0)} ms` : '—'}
         />
       </div>
+
+      {diagnostics && (
+        <div className="border border-border-subtle rounded-lg overflow-hidden">
+          <button
+            type="button"
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface-raised transition-colors"
+            onClick={() => setShowDiagnostics((visible) => !visible)}
+            aria-expanded={showDiagnostics}
+          >
+            <span className="text-sm font-medium text-text-primary">Conflict diagnostics</span>
+            {showDiagnostics
+              ? <ChevronUp size={16} aria-hidden="true" />
+              : <ChevronDown size={16} aria-hidden="true" />}
+          </button>
+
+          {showDiagnostics && <ConflictDiagnostics diagnostics={diagnostics} />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ConflictDiagnostics({ diagnostics }) {
+  const details = diagnostics.pair_details ?? []
+  const formatPair = (pair) => pair?.length === 2 ? `(${pair[0]}, ${pair[1]})` : '—'
+
+  return (
+    <div className="border-t border-border-subtle px-4 py-4 flex flex-col gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <StatItem label="Detected" value={diagnostics.detected_conflicts ?? diagnostics.before_pairs?.length ?? 0} />
+        <StatItem label="Sent to re-encoding" value={diagnostics.sent_to_reencoding ?? diagnostics.before_pairs?.length ?? 0} />
+        <StatItem label="Resolved" value={diagnostics.resolved_pairs?.length ?? 0} />
+        <StatItem label="Unresolved" value={diagnostics.unresolved_pairs?.length ?? 0} />
+      </div>
+
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-text-secondary">
+        <span>Before: {diagnostics.before_pairs?.length ?? 0} pairs</span>
+        <span>After: {diagnostics.after_pairs?.length ?? 0} pairs</span>
+        <span>New: {diagnostics.new_pairs?.length ?? 0} pairs</span>
+        <span>40-pair cap: {diagnostics.conflict_cap_reached ? 'reached' : 'not reached'}</span>
+      </div>
+
+      {details.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="text-text-muted border-b border-border-subtle">
+              <tr>
+                <th className="py-2 pr-4 font-medium">Pair</th>
+                <th className="py-2 pr-4 font-medium">Before ΔE</th>
+                <th className="py-2 pr-4 font-medium">After ΔE</th>
+                <th className="py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {details.map((item) => (
+                <tr key={`${item.pair?.[0]}-${item.pair?.[1]}`} className="border-b border-border-subtle last:border-0">
+                  <td className="py-2 pr-4 font-mono text-text-primary">{formatPair(item.pair)}</td>
+                  <td className="py-2 pr-4 font-mono text-text-secondary">{item.de_before?.toFixed(2) ?? '—'}</td>
+                  <td className="py-2 pr-4 font-mono text-text-secondary">{item.de_after?.toFixed(2) ?? '—'}</td>
+                  <td className="py-2 text-text-secondary">
+                    {item.resolved ? 'Resolved' : item.new_conflict ? 'New conflict' : 'Unresolved'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-xs text-text-muted">No conflict pairs were recorded for this analysis.</p>
+      )}
     </div>
   )
 }

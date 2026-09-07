@@ -95,7 +95,7 @@ if (Test-AcraBackend $backendUrl) {
         Write-Host "[ACRA] Starting backend  ->  $backendUrl" -ForegroundColor Green
         Start-Process powershell -ArgumentList @(
             "-NoExit", "-Command",
-            "Set-Location '$root\code'; & '.\.venv\Scripts\python.exe' -m uvicorn main:app --reload --port 8000"
+            "Set-Location '$root\code'; & '.\.venv\Scripts\python.exe' -m uvicorn main:app --reload --reload-dir . --reload-include '*.py' --port 8000"
         )
         Start-Sleep -Seconds 3
         if (Test-AcraBackend $backendUrl) {
