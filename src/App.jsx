@@ -14,6 +14,7 @@ import BulkPage from './pages/BulkPage'
 import ResultsPage from './pages/ResultsPage'
 import HistoryPage from './pages/HistoryPage'
 import DemoPage from './pages/DemoPage'
+import { PrivacyPage, TermsPage } from './pages/LegalPages'
 
 function AuthGuard({ children }) {
   const { session, loading } = useAuth()
@@ -44,6 +45,10 @@ function AppRoutes() {
       {/* Both are public: a locked-out user has no session by definition. */}
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
+      {/* Public by necessity: someone deciding whether to sign up has to be
+          able to read these BEFORE handing over an email address. */}
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms"   element={<TermsPage />} />
       <Route path="/dashboard" element={<AuthGuard><DashboardPage /></AuthGuard>} />
       <Route path="/single"    element={<AuthGuard><SinglePage /></AuthGuard>} />
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
