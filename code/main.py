@@ -90,6 +90,21 @@ CORS_ORIGINS         = [
     ).split(",")
     if o.strip()
 ]
+# Security: a browser forbids allow-credentials with a wildcard origin, so the
+# old live config set CORS_ORIGINS="*" which FastAPI turns into "reflect any
+# origin" -- strictly worse, because it lets ANY site make authenticated calls
+# as a logged-in user. Refuse to run in that shape. If someone really wants an
+# open, credential-less API they must set ALLOW_CREDENTIALS=false explicitly.
+ALLOW_CREDENTIALS    = os.getenv("ALLOW_CREDENTIALS", "true").lower() == "true"
+if "*" in CORS_ORIGINS and ALLOW_CREDENTIALS:
+    raise RuntimeError(
+        "CORS_ORIGINS='*' with credentials enabled lets any website call this "
+        "API as a logged-in user. Set CORS_ORIGINS to your real frontend "
+        "origin(s), or set ALLOW_CREDENTIALS=false for a public, cookie-less API."
+    )
+# Hide interactive API docs in production -- they map the whole attack surface
+# for free. On by default only when EXPOSE_DOCS=true.
+EXPOSE_DOCS          = os.getenv("EXPOSE_DOCS", "false").lower() == "true"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 ALLOWED_MIMES = {
     "image/jpeg", "image/png", "image/webp", "image/gif",
@@ -277,15 +292,70 @@ async def lifespan(app: FastAPI):
 
 
 # ── App ────────────────────────────────────────────────────────────────────────
-app = FastAPI(title="ACRA", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="ACRA", version="1.0.0", lifespan=lifespan,
+    docs_url="/docs" if EXPOSE_DOCS else None,
+    redoc_url="/redoc" if EXPOSE_DOCS else None,
+    openapi_url="/openapi.json" if EXPOSE_DOCS else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=ALLOW_CREDENTIALS,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+# ── Security headers ────────────────────────────────────────────────────────────
+# Sent on every response. These tell the browser to stop guessing MIME types,
+# refuse to render the API inside an iframe (clickjacking), and not leak the
+# full URL in the Referer header. HSTS forces HTTPS for two years.
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ── Rate limiting ───────────────────────────────────────────────────────────────
+# A single logged-in account should not be able to fire hundreds of inference
+# jobs a minute -- each one burns CPU and, on password/email paths, project
+# quota. This is a plain in-process sliding window keyed by client IP.
+# ponytail: per-replica counter. HF Spaces can run more than one replica, so the
+# real global limit is (this number x replica count). Good enough to stop casual
+# abuse; swap for Redis if a determined attacker matters.
+import time as _time
+from collections import defaultdict, deque
+
+RATE_MAX      = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))   # requests
+RATE_WINDOW_S = 60
+_hits: dict[str, deque] = defaultdict(deque)
+_RATE_EXEMPT = {"/health"}
+
+@app.middleware("http")
+async def _rate_limit(request: Request, call_next):
+    if request.url.path in _RATE_EXEMPT or request.method == "OPTIONS":
+        return await call_next(request)
+    ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+          or (request.client.host if request.client else "unknown"))
+    now = _time.monotonic()
+    dq = _hits[ip]
+    while dq and dq[0] < now - RATE_WINDOW_S:
+        dq.popleft()
+    if len(dq) >= RATE_MAX:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            {"detail": "Too many requests. Slow down and try again shortly."},
+            status_code=429, headers={"Retry-After": str(RATE_WINDOW_S)},
+        )
+    dq.append(now)
+    return await call_next(request)
 
 if USE_LOCAL:
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
