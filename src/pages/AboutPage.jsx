@@ -44,25 +44,34 @@ const TEAM = [
   },
 ]
 
+// Laid out after the team poster: portrait inside a thin outlined square, then
+// the ROLE in small caps above the name, then the name. The poster lets the
+// head break out above the frame -- that needs cut-out portraits with a
+// transparent background, and these source photos have solid backdrops, so the
+// portrait sits inside the frame instead. Same structure, honest materials.
 function PersonCard({ name, role, email, photo }) {
   return (
-    <li className="flex items-start gap-4 rounded-lg border border-border-subtle bg-bg-surface/60 p-4">
-      <img
-        src={photo}
-        alt={`Portrait of ${name}`}
-        width={72}
-        height={72}
-        loading="lazy"
-        decoding="async"
-        className="h-18 w-18 shrink-0 rounded-full object-cover ring-1 ring-border-default"
-        style={{ height: '4.5rem', width: '4.5rem' }}
-      />
-      <div className="min-w-0 flex flex-col gap-1">
-        <p className="font-heading font-semibold text-text-primary leading-snug">{name}</p>
-        <p className="text-sm text-text-secondary leading-snug">{role}</p>
+    <li className="flex flex-col gap-3">
+      <div className="relative border border-border-strong/70 p-2">
+        <img
+          src={photo}
+          alt={`Portrait of ${name}`}
+          width={400}
+          height={400}
+          loading="lazy"
+          decoding="async"
+          className="w-full aspect-square object-cover"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <p className="font-heading text-xs font-bold uppercase tracking-wide text-primary leading-tight text-balance">
+          {role}
+        </p>
+        <p className="text-sm text-text-primary leading-snug">{name}</p>
         <a
           href={`mailto:${email}`}
-          className="text-sm text-primary hover:text-primary-hover underline underline-offset-2 break-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="text-xs text-text-muted hover:text-primary underline underline-offset-2 break-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {email}
         </a>
@@ -76,6 +85,7 @@ export default function AboutPage() {
     <Shell
       title="About ACRA"
       subtitle="Who built this, and what it is for."
+      wide
     >
       <Section heading="What ACRA does">
         <P>
@@ -102,11 +112,14 @@ export default function AboutPage() {
         </P>
       </Section>
 
-      <Section heading="The team">
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <section className="flex flex-col gap-5">
+        <h2 className="font-heading text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-text-primary">
+          Team ACRA
+        </h2>
+        <ul className="grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-4">
           {TEAM.map((p) => <PersonCard key={p.email} {...p} />)}
         </ul>
-      </Section>
+      </section>
 
       <Section heading="Contact">
         <P>
