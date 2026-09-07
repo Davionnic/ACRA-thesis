@@ -15,6 +15,7 @@ import ResultsPage from './pages/ResultsPage'
 import HistoryPage from './pages/HistoryPage'
 import DemoPage from './pages/DemoPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
+import AboutPage from './pages/AboutPage'
 
 function AuthGuard({ children }) {
   const { session, loading } = useAuth()
@@ -47,6 +48,7 @@ function AppRoutes() {
       <Route path="/reset-password"  element={<ResetPasswordPage />} />
       {/* Public by necessity: someone deciding whether to sign up has to be
           able to read these BEFORE handing over an email address. */}
+      <Route path="/about"   element={<AboutPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms"   element={<TermsPage />} />
       <Route path="/dashboard" element={<AuthGuard><DashboardPage /></AuthGuard>} />
