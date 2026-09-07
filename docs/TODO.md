@@ -34,9 +34,26 @@ One at a time, top to bottom. Nothing here is started unless it says so.
 
 ## Model
 
-7. **v23 next run.** ACRA-train-v23 Version #3 on 2x T4 finished successfully —
-   decide the follow-up run (candidate: the cleaned dataset
-   `acra-main-v11-clean` with perspective-only augmentation, as v24).
+7. **v24 — RUNNING** (pushed 2026-09-08, `johnandreimartinez/acra-train-v24`).
+   v23 result: mAP50 0.6646, and the production check PASSED — photo 0.7022 vs
+   scan 0.6589, a -0.043 gap, so the perspective fix worked and the model is no
+   longer paper-only. Two changes in v24:
+   - Dataset -> `acra-main-v11-clean` (drops the whole-image boxes that taught
+     it to emit full-frame rectangles on real photos).
+   - Stage-1 budget share 0.30 -> 0.55. v23 fitted 116 epochs in its 9 h budget
+     but scheduled only 74; stage1 peaked at epoch 33 OF 34, still climbing, and
+     still beat stage2. v24 runs stage1 60 epochs and uses 7.8 h of the 9.
+   Two changes at once, so if it improves, attribute with care.
+   Check: `kaggle kernels status johnandreimartinez/acra-train-v24`
+
+   Queued after it, one per run:
+   - `fliplr=0.0` (mirrored text never occurs at inference; still on at 0.5).
+   - Raise `OVERSAMPLE` for exclude-person — worst class at mAP50 0.529 and
+     recall 0.538, under the 0.60 floor.
+   - Work `label_suspects.csv`: 940 disagreements found, 885 "wrong/stray".
+     The diagnostics call labels the biggest remaining lever.
+
+   Note: `Kaggle/` is gitignored, so `kaggle_train.py` is NOT version-controlled.
 
 ## Legal and polish (deferred earlier, still open)
 
