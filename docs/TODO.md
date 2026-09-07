@@ -2,6 +2,28 @@
 
 One at a time, top to bottom. Nothing here is started unless it says so.
 
+## Running order (set by John, 2026-09-08)
+
+Finish the v23 bench sweep, then:
+
+1. Privacy Policy + Terms of Use (was item 8)
+2. Forgot password on the homepage (was 1)
+3. Delete account (was 2)
+4. "Account already exists" on sign-up (was 3)
+5. Password requirements (was 4)
+6. Edit the confirmation / reset emails (was 5)
+7. **About + Contact pages** — NEW. Build from `about-info/`: four photos
+   (andrei, dave, karylle, mary) and `ACRA CVs (7).pdf`.
+   Agreed titles: John Andrei Martinez — ML Engineer / Full-Stack Developer;
+   Dave Andrei Gallo — Backend Engineer / AI Systems Developer;
+   Karylle G. Torres — UI/UX Designer / Project Manager;
+   Mary Rose Balcarse — Frontend Developer / QA Engineer.
+   DO NOT publish the home addresses or the four personal mobile numbers from
+   the CVs -- other people's personal data, Data Privacy Act consent needed,
+   and it feeds scrapers. One shared project email only. LinkedIn is fine.
+   BLOCKED until John names the contact email.
+8. Remotion tutorial video (last)
+
 ## Done (2026-09-08)
 
 - [x] Deploy backend hardening to the HF Space — rate limiting, security
