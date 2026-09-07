@@ -10,7 +10,7 @@ Only conflict pairs are passed to Martinez's LCH optimization.
 """
 
 import numpy as np
-from typing import List, Tuple
+from typing import List, Tuple, Optional
 import math
 
 
@@ -139,7 +139,9 @@ def detect_conflicts(
     max_clusters: int = None,
     cluster_weights: np.ndarray = None,
     min_cluster_weight: float = 0.004,
-    max_conflicts: int = 80,
+    max_conflicts: Optional[int] = None,
+    cluster_labels: Optional[List[str]] = None,
+    pinned_indices: Optional[set] = None,
 ) -> List[Tuple[int, int]]:
     """
     Identify cluster pairs that perceptually collapse under CVD simulation.
@@ -158,9 +160,13 @@ def detect_conflicts(
         Red/green conflict threshold in simulated ΔE00 (default 35).
     rg_luminance_threshold : float
         Minimum simulated L* separation for red/green pairs to skip re-encoding
-        (default 15).
+        (default 25).
     use_fast : bool
         If True, use CIE76 instead of CIEDE2000 (for real-time Pi 5 updates).
+    cluster_labels : Optional[List[str]]
+        Semantic class names for each cluster (from YOLO segmentation).
+    pinned_indices : Optional[set]
+        Set of cluster indices that are pinned (e.g. background, person).
 
     Returns
     -------
@@ -194,12 +200,50 @@ def detect_conflicts(
             centers_sim = centers_sim[keep]
             cluster_weights = cluster_weights[keep]
             index_map = index_map[keep]
+            if cluster_labels is not None and len(cluster_labels) == n_total:
+                cluster_labels = [cluster_labels[idx] for idx in keep]
 
     n_clusters = centers_sim.shape[0]
     candidates = []
 
     for i in range(n_clusters):
+        # When semantic segmentation is used, background clusters outside ROIs are pinned
+        # to zero shift and are not color-encoding elements. Do not flag background as conflict.
+        if cluster_labels is not None and i < len(cluster_labels) and "background" in cluster_labels[i].lower():
+            continue
+
         for j in range(i + 1, n_clusters):
+            if cluster_labels is not None and j < len(cluster_labels) and "background" in cluster_labels[j].lower():
+                continue
+
+            # 1. Achromatic check: if BOTH clusters have low chroma (< 14.0), they are
+            # near-neutral ink/paper/gray. Achromatic elements do not confuse CVD viewers
+            # along the red-green / blue-yellow axes and must not be recolored.
+            if orig_chroma[i] < 14.0 and orig_chroma[j] < 14.0:
+                continue
+
+            # 2. Semantic label filtering:
+            if cluster_labels is not None:
+                lbl_i = cluster_labels[i].lower() if i < len(cluster_labels) else ""
+                lbl_j = cluster_labels[j].lower() if j < len(cluster_labels) else ""
+
+                # Print elements (text and paper) are near-achromatic structural glyphs/page
+                # elements isolated by segmentation.py and pinned by pipeline specification.
+                # They are not color-confusion targets.
+                is_print_i = ("text" in lbl_i) or ("paper" in lbl_i)
+                is_print_j = ("text" in lbl_j) or ("paper" in lbl_j)
+                if is_print_i or is_print_j:
+                    continue
+
+                # Both clusters are pinned non-targets (background, person, or exclude)
+                is_pinned_i = (i == 0) or ("person" in lbl_i) or ("exclude" in lbl_i) or (pinned_indices and i in pinned_indices)
+                is_pinned_j = (j == 0) or ("person" in lbl_j) or ("exclude" in lbl_j) or (pinned_indices and j in pinned_indices)
+                if is_pinned_i and is_pinned_j:
+                    continue
+            elif pinned_indices:
+                if i in pinned_indices and j in pinned_indices:
+                    continue
+
             ci_sim = centers_sim[i]
             cj_sim = centers_sim[j]
 

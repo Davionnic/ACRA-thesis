@@ -148,17 +148,17 @@ def run_full_pipeline(
     seg_soft: float = 3.5,
     seg_imgsz: Optional[int] = None,
     seg_clusters_per_roi: Optional[int] = None,
-    conflict_max_clusters: Optional[int] = 40,
+    conflict_max_clusters: Optional[int] = None,
     seg_require_red_green: bool = True,
     max_proc_pixels: int = 1_500_000,
-    fast_conflicts: bool = True,
+    fast_conflicts: bool = False,
     compute_validation_metrics: bool = True,
-    target_de: float = 28.0,
-    target_rg_l_gap: float = 30.0,
+    target_de: float = 30.0,
+    target_rg_l_gap: float = 32.0,
     allow_chroma_shift: bool = True,
     max_delta_l: float = 46.0,
     max_delta_chroma: float = 10.0,
-    refinement_passes: int = 2,
+    refinement_passes: int = 3,
 ) -> Tuple[np.ndarray, Dict]:
     """
     Full CVD re-encoding pipeline (float32 optimized).
@@ -293,6 +293,14 @@ def run_full_pipeline(
     cluster_weights /= max(float(cluster_weights.sum()), 1e-6)
     _lap("segmentation/clustering")
 
+    # Identify pinned clusters (background cluster 0, person/exclude classes)
+    pinned_indices = set()
+    if use_segmentation and seg_class_names is not None:
+        for i, name in enumerate(seg_class_names):
+            nl = name.lower()
+            if i == 0 or 'person' in nl or 'exclude' in nl:
+                pinned_indices.add(i)
+
     # Stage 5: conflict detection
     report(64, "Detecting color conflicts", "Checking which color clusters collapse under CVD simulation.")
     sim_matrix  = get_simulation_matrix(severity, cvd_type)
@@ -304,9 +312,12 @@ def run_full_pipeline(
         use_fast=fast_conflicts,
         max_clusters=conflict_max_clusters,
         cluster_weights=cluster_weights,
+        max_conflicts=None,
+        cluster_labels=seg_class_names,
+        pinned_indices=pinned_indices,
     )
-    if len(conflicts) > 40:
-        conflicts = conflicts[:40]
+    detected_conflicts_count = len(conflicts)
+    conflict_cap_reached = False
     _lap("conflict_detection")
 
     # Stage 6: re-encoding
@@ -323,6 +334,8 @@ def run_full_pipeline(
         max_delta_l=max_delta_l,
         max_delta_chroma=max_delta_chroma,
         refinement_passes=refinement_passes,
+        cluster_labels=seg_class_names,
+        pinned_indices=pinned_indices,
     )
     # Deterministic safety net — guarantee green reads lighter than red even
     # when the conflict-detection guards skipped the pair.
@@ -434,7 +447,15 @@ def run_full_pipeline(
             centers_orig=centers, centers_sim=sim_centers, centers_corr=mod_centers,
             cluster_weights=cluster_weights,
             use_fast=fast_conflicts,
+            cluster_labels=seg_class_names,
+            pinned_indices=pinned_indices,
         )
+        metrics.setdefault('conflict_diagnostics', {}).update({
+            'detected_conflicts': int(detected_conflicts_count),
+            'sent_to_reencoding': int(len(conflicts)),
+            'conflict_cap': None,
+            'conflict_cap_reached': False,
+        })
     else:
         metrics = {}
     _lap("metrics")

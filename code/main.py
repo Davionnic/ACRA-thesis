@@ -421,6 +421,7 @@ def _run_pipeline_sync(
         "pass_de_improvement":      bool(raw_metrics.get("pass_de_improvement", False)),
         "pass_resolution_rate":     bool(raw_metrics.get("pass_resolution_rate", False)),
         "pass_naturalness":         bool(raw_metrics.get("pass_naturalness", False)),
+        "conflict_diagnostics":     raw_metrics.get("conflict_diagnostics", {}),
     }
 
     return corrected_uint8, metrics, boxes

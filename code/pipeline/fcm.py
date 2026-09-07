@@ -93,7 +93,8 @@ def _compute_memberships(
 def _update_centers(
     data: np.ndarray,
     W: np.ndarray,
-    m: float = 2.0
+    m: float = 2.0,
+    previous_centers: np.ndarray = None,
 ) -> np.ndarray:
     """
     Center update rule:
@@ -103,7 +104,14 @@ def _update_centers(
     # centers = (Wm.T @ data) / Wm.T.sum(axis=1, keepdims=True)
     numerator = Wm.T @ data            # (K, 3)
     denominator = Wm.sum(axis=0)       # (K,)
-    centers = numerator / denominator[:, np.newaxis]
+    centers = np.empty_like(numerator, dtype=np.float64)
+    valid = denominator > 1e-12
+    centers[valid] = numerator[valid] / denominator[valid, np.newaxis]
+    if np.any(~valid):
+        if previous_centers is None:
+            centers[~valid] = data.mean(axis=0)
+        else:
+            centers[~valid] = previous_centers[~valid]
     return centers
 
 
@@ -181,7 +189,7 @@ def run_fcm(
     # ── Iterative optimization on sample ──────────────────────────────────
     for iteration in range(max_iter):
         W_prev = W.copy()
-        centers = _update_centers(sample, W, m)
+        centers = _update_centers(sample, W, m, previous_centers=centers)
         W = _compute_memberships(sample, centers, m)
         if np.max(np.abs(W - W_prev)) < eps:
             break
