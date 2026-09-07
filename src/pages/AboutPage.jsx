@@ -15,7 +15,15 @@ import karyllePhoto from '../assets/team/karylle.webp'
 // Deliberately NO phone numbers and NO home addresses, though the CVs carry
 // both. Three of these belong to other people, a public page is permanent once
 // indexed, and an email is enough to reach anyone here.
+// Order is deliberate and set by the team: project manager first, then the
+// engineering roles, then data. Do not re-sort this alphabetically.
 const TEAM = [
+  {
+    name: 'Karylle G. Torres',
+    role: 'Project Manager / Documentation Lead',
+    email: 'karyllegt@gmail.com',
+    photo: karyllePhoto,
+  },
   {
     name: 'John Andrei Martinez',
     role: 'Machine Learning Engineer / Full Stack Developer',
@@ -33,12 +41,6 @@ const TEAM = [
     role: 'Data Acquisition / Annotation Lead',
     email: 'marybalcarse13@gmail.com',
     photo: maryPhoto,
-  },
-  {
-    name: 'Karylle G. Torres',
-    role: 'Project Manager / Documentation Lead',
-    email: 'karyllegt@gmail.com',
-    photo: karyllePhoto,
   },
 ]
 
