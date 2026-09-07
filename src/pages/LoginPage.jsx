@@ -6,6 +6,7 @@ import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
 import { describeAuthError } from '../lib/authErrors'
+import { SiteFooter } from '../components/layout/SiteFooter'
 
 export default function LoginPage() {
   const { login, loginWithGoogle, session, resendConfirmation } = useAuth()
@@ -221,6 +222,7 @@ export default function LoginPage() {
           </p>
           </div>{/* end p-8 */}
         </div>{/* end glass card */}
+        <SiteFooter />
       </div>{/* end max-w-md */}
     </div>
   )

@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 // true of the running system, so they live here rather than being buried in the
 // prose. A policy that names no contact point fails the "right to be informed"
 // under the Data Privacy Act, so do not ship with the placeholder.
-export const CONTACT_EMAIL = 'REPLACE-ME@example.com'
+export const CONTACT_EMAIL = 'dnic55939@gmail.com'
 export const OPERATOR      = 'the ACRA project team'
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -134,9 +134,8 @@ export function PrivacyPage() {
         ]} />
         <P>
           Both operate servers outside the Philippines, so your data is processed
-          abroad. We also load fonts from Google Fonts, which means Google receives
-          your IP address when a page loads. We intend to host those fonts ourselves
-          to remove that.
+          abroad. Pages also load fonts from Google Fonts, which means Google sees
+          the IP address of the device requesting them.
         </P>
       </Section>
 

@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { LayoutDashboard, ScanSearch, Layers, Clock, LogOut, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
+import { SiteFooter } from './SiteFooter'
 
 // ── Ambient blobs + cursor glow ───────────────────────────────────────────
 function AmbientBackground() {
@@ -329,6 +330,7 @@ export function AppShell({ children }) {
             style={{ outline: 'none', paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
           >
             {children}
+            <SiteFooter />
             {/* Spacer so last content clears the fixed-feel of bottom tabs */}
             <div className="md:hidden h-2" aria-hidden="true" />
           </main>

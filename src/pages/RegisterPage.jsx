@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { SiteFooter } from '../components/layout/SiteFooter'
 import { useAuth } from '../hooks/useAuth'
 import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
@@ -194,6 +195,7 @@ export default function RegisterPage() {
           </p>
           </div>{/* end p-8 */}
         </div>{/* end glass card */}
+        <SiteFooter />
       </div>{/* end max-w-md */}
     </div>
   )
