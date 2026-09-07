@@ -327,11 +327,14 @@ export function AppShell({ children }) {
           <main
             id="main-content"
             ref={mainRef}
-            className="flex-1 overflow-y-auto p-4 md:p-8"
+            className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col"
             tabIndex={-1}
             style={{ outline: 'none', paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
           >
-            {children}
+            {/* flex-1 on the content pushes the footer to the bottom when a page
+                is short. Without it the footer sits directly under the content
+                and floats in the middle of an empty screen. */}
+            <div className="flex-1">{children}</div>
             <SiteFooter />
             {/* Spacer so last content clears the fixed-feel of bottom tabs */}
             <div className="md:hidden h-2" aria-hidden="true" />
