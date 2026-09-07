@@ -319,7 +319,14 @@ async def _security_headers(request: Request, call_next):
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     resp.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
-    resp.headers["Cache-Control"] = "no-store"
+    # no-store is right for JSON holding a user's data, but on generated images
+    # it forbids the browser cache, so every view re-downloads the file and
+    # re-spends rate-limit budget. Job images are already unguessable URLs, so
+    # let the BROWSER keep them ("private") while shared proxies still may not.
+    if request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "private, max-age=300"
+    else:
+        resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -333,14 +340,24 @@ async def _security_headers(request: Request, call_next):
 import time as _time
 from collections import defaultdict, deque
 
-RATE_MAX      = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))   # requests
+# 240, not 60: the results page polls job status about once a second and pulls
+# several panels per job, so a 60 budget locked out ordinary use. The point of
+# the limit is to stop someone queueing hundreds of INFERENCE jobs a minute,
+# which is the expensive path -- not to ration normal page loads.
+RATE_MAX      = int(os.getenv("RATE_LIMIT_PER_MIN", "240"))   # requests
 RATE_WINDOW_S = 60
 _hits: dict[str, deque] = defaultdict(deque)
 _RATE_EXEMPT = {"/health"}
+# Serving an already-generated image is a cheap disk read, not model compute.
+# Counting them was what broke image viewing: one results page can pull dozens
+# of files and trip the limiter before the user has done anything unusual.
+_RATE_EXEMPT_PREFIXES = ("/static/",)
 
 @app.middleware("http")
 async def _rate_limit(request: Request, call_next):
-    if request.url.path in _RATE_EXEMPT or request.method == "OPTIONS":
+    if (request.url.path in _RATE_EXEMPT
+            or request.url.path.startswith(_RATE_EXEMPT_PREFIXES)
+            or request.method == "OPTIONS"):
         return await call_next(request)
     ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
           or (request.client.host if request.client else "unknown"))
