@@ -21,7 +21,9 @@ export const OPERATOR      = 'the ACRA project team'
 // behaviour the software does not have is worse than no policy.
 const LAST_UPDATED = '8 September 2026'
 
-function Shell({ title, subtitle, children }) {
+// Exported so the About page reuses this exact layout instead of a lookalike
+// copy. `updated` is optional -- a policy needs a date, an About page does not.
+export function Shell({ title, subtitle, updated, children }) {
   return (
     <div className="min-h-dvh bg-bg-base text-text-secondary">
       <div className="mx-auto w-full max-w-3xl px-5 py-10 sm:py-14">
@@ -36,7 +38,7 @@ function Shell({ title, subtitle, children }) {
           {title}
         </h1>
         <p className="mt-2 text-sm text-text-muted">{subtitle}</p>
-        <p className="mt-1 text-sm text-text-muted">Last updated {LAST_UPDATED}.</p>
+        {updated && <p className="mt-1 text-sm text-text-muted">Last updated {updated}.</p>}
 
         <div className="mt-9 flex flex-col gap-8">{children}</div>
 
@@ -52,7 +54,7 @@ function Shell({ title, subtitle, children }) {
   )
 }
 
-function Section({ heading, children }) {
+export function Section({ heading, children }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-heading text-xl font-semibold text-text-primary text-balance">{heading}</h2>
@@ -63,7 +65,7 @@ function Section({ heading, children }) {
 
 // A plain paragraph. Kept short on purpose -- a policy nobody finishes reading
 // protects nobody.
-function P({ children }) {
+export function P({ children }) {
   return <p className="leading-relaxed">{children}</p>
 }
 
@@ -88,6 +90,7 @@ export function PrivacyPage() {
   return (
     <Shell
       title="Privacy Policy"
+      updated={LAST_UPDATED}
       subtitle="What ACRA collects, how long it keeps it, and how to get rid of it."
     >
       <Section heading="The short version">
@@ -188,6 +191,7 @@ export function TermsPage() {
   return (
     <Shell
       title="Terms of Use"
+      updated={LAST_UPDATED}
       subtitle="The rules for using ACRA, in plain language."
     >
       <Callout>

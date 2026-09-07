@@ -27,6 +27,7 @@ export function SiteFooter({ className = '' }) {
         <p>© {year} ACRA. A student research project.</p>
 
         <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Legal">
+          <Link to="/about" className={link}>About</Link>
           <Link to="/privacy" className={link}>Privacy</Link>
           <Link to="/terms" className={link}>Terms</Link>
           <a href={`mailto:${CONTACT_EMAIL}`} className={link}>Contact</a>
