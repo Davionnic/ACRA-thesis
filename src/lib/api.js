@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { supabase } from './supabase'
+import { supabase, SUPABASE_CONFIGURED } from './supabase'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 export const isApiConfigured =
@@ -106,14 +106,16 @@ const api = axios.create({
 })
 
 api.interceptors.request.use(async (config) => {
-  // Try Supabase session first, fall back to localStorage mock session
-  try {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (session?.access_token) {
-      config.headers.Authorization = `Bearer ${session.access_token}`
-      return config
-    }
-  } catch {}
+  // Real Supabase session only when configured; otherwise mock localStorage auth.
+  if (SUPABASE_CONFIGURED) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.access_token) {
+        config.headers.Authorization = `Bearer ${session.access_token}`
+        return config
+      }
+    } catch {}
+  }
 
   const raw = localStorage.getItem('acra_mock_session')
   if (raw) {
@@ -130,7 +132,9 @@ api.interceptors.response.use(
   async (error) => {
     if (error.response?.status === 401 && !window.location.search.includes('expired')) {
       localStorage.removeItem('acra_mock_session')
-      try { await supabase.auth.signOut() } catch {}
+      if (SUPABASE_CONFIGURED) {
+        try { await supabase.auth.signOut() } catch {}
+      }
       window.location.href = '/?expired=1'
     }
     return Promise.reject(error)

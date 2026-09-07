@@ -1,7 +1,7 @@
 import numpy as np
-from typing import List, Tuple
+from typing import List, Tuple, Optional
 
-from .conflict import delta_e_cie76, delta_e_ciede2000
+from .conflict import delta_e_cie76, delta_e_ciede2000, detect_conflicts
 from .cvd_simulation import get_simulation_matrix
 
 
@@ -131,6 +131,8 @@ def reencode(
     max_delta_l: float = 38.0,
     max_delta_chroma: float = 10.0,
     refinement_passes: int = 2,
+    cluster_labels: Optional[List[str]] = None,
+    pinned_indices: Optional[set] = None,
 ) -> np.ndarray:
     """
     Bounded candidate-search re-encoding.
@@ -150,14 +152,24 @@ def reencode(
 
     cumulative_drift = np.zeros(len(centers), dtype=np.float64)
 
-    # Protected clusters (text / ink / paper) are pinned — their centers must
-    # never move, so the chromatic partner carries the whole separation.
+    # Protected clusters (text / ink / paper / background / person) are pinned
+    # — their centers must never move, so the chromatic partner carries the separation.
     protected = np.array(
         [_is_neutral(c) for c in original_centers], dtype=bool
     )
+    if cluster_labels is not None:
+        for idx, lbl in enumerate(cluster_labels):
+            if idx < len(protected):
+                nl = lbl.lower()
+                if idx == 0 or "person" in nl or "exclude" in nl or "paper" in nl:
+                    protected[idx] = True
+    if pinned_indices is not None:
+        for idx in pinned_indices:
+            if idx < len(protected):
+                protected[idx] = True
 
-    dark_steps = np.array([0.0, -5.0, -8.0, -10.0, -12.0, -15.0])
-    light_steps = np.array([0.0, 5.0, 8.0, 10.0])
+    dark_steps = np.array([0.0, -4.0, -8.0, -12.0, -16.0])
+    light_steps = np.array([0.0, 4.0, 8.0, 12.0, 16.0])
     rg_dark_steps = np.array([0.0, -8.0, -14.0, -20.0, -26.0])
     rg_light_steps = np.array([-8.0, -4.0, 0.0, 6.0, 12.0, 18.0])
     neutral_chroma = [1.0]
@@ -165,16 +177,28 @@ def reencode(
     green_chroma = [1.0, 1.06] if allow_chroma_shift else neutral_chroma
     other_chroma = [1.0, 1.08] if allow_chroma_shift else neutral_chroma
 
+    def _pair_is_flagged(ci: int, cj: int) -> bool:
+        current_sim = _simulate_lab_center(modified_centers, sim_matrix)
+        flagged = detect_conflicts(
+            modified_centers,
+            current_sim,
+            cvd_type,
+            use_fast=use_fast,
+            max_conflicts=None,
+            cluster_labels=cluster_labels,
+            pinned_indices=pinned_indices,
+        )
+        return (ci, cj) in flagged or (cj, ci) in flagged
+
     for pass_idx in range(max(1, refinement_passes)):
         changed = False
-        pass_target_de = 20.0 if pass_idx == refinement_passes - 1 else target_de
 
         for ci, cj in conflict_pairs:
             current_de = delta_e_fn(
                 _simulate_lab_center(modified_centers[ci], sim_matrix),
                 _simulate_lab_center(modified_centers[cj], sim_matrix),
             )
-            if current_de >= pass_target_de:
+            if not _pair_is_flagged(ci, cj):
                 continue
 
             dark_idx, light_idx, is_rg_pair = _classify_pair(original_centers, ci, cj)
@@ -204,22 +228,19 @@ def reencode(
                 green_max_l = 72.0 + 4.0 * green_strength
                 rg_gap_target = target_rg_l_gap + 4.0 * min(red_strength, green_strength)
 
-            if is_rg_pair:
-                red_idx = ci if _is_red(original_centers[ci]) else cj
-                green_idx = ci if _is_green(original_centers[ci]) else cj
-                red_l = float(modified_centers[red_idx][0])
-                green_l = float(modified_centers[green_idx][0])
-                if green_l - red_l >= rg_gap_target and current_de >= 20.0:
-                    continue
-
             dark_base = modified_centers[dark_idx]
             light_base = modified_centers[light_idx]
             dark_is_red   = _is_red(original_centers[dark_idx])
             light_is_green = _is_green(original_centers[light_idx])
             pair_dark_steps = rg_dark_steps if is_rg_pair and dark_is_red else dark_steps
             pair_light_steps = rg_light_steps if is_rg_pair and light_is_green else light_steps
-            dark_l_budget = min(max_delta_l, 16.0 + 16.0 * red_strength) if is_rg_pair and dark_is_red else 10.0
-            light_l_budget = min(max_delta_l, 26.0 + 14.0 * green_strength) if is_rg_pair and light_is_green else 10.0
+            
+            # For non-RG pairs, allow up to 16.0 lightness shift (headroom is ample since naturalness is ~1.5 - 6.5).
+            # If one partner is protected (e.g. background/paper), grant up to 18.0 to the movable partner so it can
+            # single-handedly create the needed separation.
+            non_rg_budget = 18.0 if (protected[dark_idx] or protected[light_idx]) else 16.0
+            dark_l_budget = min(max_delta_l, 16.0 + 16.0 * red_strength) if is_rg_pair and dark_is_red else non_rg_budget
+            light_l_budget = min(max_delta_l, 26.0 + 14.0 * green_strength) if is_rg_pair and light_is_green else non_rg_budget
 
             dark_chroma_options  = red_chroma   if dark_is_red   else other_chroma
             light_chroma_options = green_chroma if light_is_green else other_chroma
@@ -326,11 +347,11 @@ def reencode(
                                     score -= (green_l - green_max_l) * 150.0
 
                             if not light_is_green:
-                                score -= max(0.0, float(cand_light[0]) - 73.0) * 120.0
+                                score -= max(0.0, float(cand_light[0]) - 77.0) * 80.0
                             if dark_is_red:
                                 score -= max(0.0, red_min_l - float(cand_dark[0])) * 55.0
                             else:
-                                score -= max(0.0, 35.0 - float(cand_dark[0])) * 40.0
+                                score -= max(0.0, 28.0 - float(cand_dark[0])) * 30.0
 
                             if score > best_score:
                                 best_score = score
@@ -348,6 +369,70 @@ def reencode(
             modified_centers[light_idx] = best_light
 
         if not changed:
+            break
+
+    # Give pairs that remain flagged a bounded, directional retry. This is
+    # intentionally detector-driven: it only moves a pair while the existing
+    # conflict rules still report it as unresolved.
+    for retry_round in range(2):
+        retry_changed = False
+        for ci, cj in conflict_pairs:
+            if not _pair_is_flagged(ci, cj):
+                continue
+
+            dark_idx, light_idx, is_rg_pair = _classify_pair(original_centers, ci, cj)
+            if protected[dark_idx] and protected[light_idx]:
+                continue
+
+            if is_rg_pair:
+                red_idx = ci if _is_red(original_centers[ci]) else cj
+                green_idx = ci if _is_green(original_centers[ci]) else cj
+                red_budget = min(max_delta_l, 16.0 + 16.0 * _red_strength(original_centers[red_idx]))
+                green_budget = min(max_delta_l, 26.0 + 14.0 * _green_strength(original_centers[green_idx]))
+                move_indices = (red_idx, green_idx)
+                move_budgets = (red_budget, green_budget)
+            else:
+                move_indices = (dark_idx, light_idx)
+                non_rg_retry_budget = 18.0 if (protected[dark_idx] or protected[light_idx]) else 16.0
+                move_budgets = (non_rg_retry_budget, non_rg_retry_budget)
+
+            for _ in range(8):
+                if not _pair_is_flagged(ci, cj):
+                    break
+
+                current_sim = _simulate_lab_center(modified_centers, sim_matrix)
+                current_de = delta_e_fn(current_sim[ci], current_sim[cj])
+                current_gap = float(modified_centers[move_indices[1]][0] - modified_centers[move_indices[0]][0])
+                candidates = []
+
+                for first_delta, second_delta in (
+                    (-4.0, 0.0), (0.0, 4.0), (-4.0, 4.0),
+                    (-6.0, 0.0), (0.0, 6.0), (-6.0, 6.0),
+                ):
+                    candidate = modified_centers.copy()
+                    for index, delta, budget in zip(move_indices, (first_delta, second_delta), move_budgets):
+                        if protected[index] or abs(float(candidate[index][0] + delta) - float(original_centers[index][0])) > budget:
+                            continue
+                        candidate[index][0] = np.clip(candidate[index][0] + delta, 5.0, 95.0)
+
+                    candidate_sim = _simulate_lab_center(candidate, sim_matrix)
+                    candidate_de = delta_e_fn(candidate_sim[ci], candidate_sim[cj])
+                    candidate_gap = float(candidate[move_indices[1]][0] - candidate[move_indices[0]][0])
+                    candidates.append((candidate_de, candidate_gap, candidate))
+
+                if not candidates:
+                    break
+
+                candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+                best_de, best_gap, best_candidate = candidates[0]
+                if best_de <= current_de + 1e-6 and best_gap <= current_gap + 1e-6:
+                    break
+
+                modified_centers = best_candidate
+                changed = True
+                retry_changed = True
+
+        if not retry_changed:
             break
 
     return modified_centers
