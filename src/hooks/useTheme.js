@@ -29,5 +29,7 @@ export function useTheme() {
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
   }
 
-  return { theme, toggle }
+  // setTheme is exposed for the account page, which offers dark/light as two
+  // explicit buttons rather than one toggle you have to guess the state of.
+  return { theme, toggle, setTheme }
 }

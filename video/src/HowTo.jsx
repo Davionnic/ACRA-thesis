@@ -8,6 +8,7 @@ import {
   SingleDrop,
   SingleResult,
   SingleSettings,
+  Storage,
   WhichOne,
 } from './howToScenes'
 
@@ -25,6 +26,7 @@ export const SCENES = [
   { Comp: SingleSettings, frames: 128 },
   { Comp: SingleResult, frames: 108 },
   { Comp: BulkQueue, frames: 155 },
+  { Comp: Storage, frames: 145 },
   { Comp: WhichOne, frames: 100 },
   { Comp: Outro, frames: 72 },
 ]
