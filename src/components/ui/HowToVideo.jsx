@@ -69,32 +69,43 @@ function Player({ onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="How to use ACRA"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="w-full max-w-4xl">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="font-heading font-semibold text-white text-sm">How to use ACRA</h2>
+      {/* One solid panel holding the title, the close button and the video.
+          They used to be loose children of the backdrop, so the title floated
+          on top of whatever dashboard card happened to be behind it and read
+          as part of the page rather than part of the dialog. */}
+      <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden
+                      rounded-xl border border-border-default bg-bg-surface shadow-2xl">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-border-subtle shrink-0">
+          <h2 className="font-heading font-semibold text-text-primary text-sm">How to use ACRA</h2>
           <button
             ref={closeRef}
             onClick={onClose}
             aria-label="Close video"
-            className="text-white/70 hover:text-white p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-text-muted hover:text-text-primary p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <X size={18} />
           </button>
         </div>
         {/* The video is narrated now, so autoplay is gone. A browser will only
             autoplay a muted video, and muting a walkthrough that talks you
-            through it is worse than asking for one click. */}
+            through it is worse than asking for one click.
+
+            max-h plus object-contain keeps a 16:9 video inside a short laptop
+            window. Without it the element takes its full aspect height, the
+            panel grows past the viewport, and the controls bar ends up below
+            the bottom of the screen with no way to reach it. */}
         <video
           ref={videoRef}
           src={SRC}
           poster={POSTER}
           controls
+          controlsList="nodownload"
           playsInline
           preload="metadata"
-          className="w-full rounded-xl border border-white/15 bg-black"
+          className="w-full min-h-0 max-h-[78dvh] object-contain bg-black"
         >
           Your browser cannot play this video.
         </video>

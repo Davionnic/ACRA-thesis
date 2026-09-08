@@ -26,8 +26,28 @@ COPY code/ code/
 # 2026-08-24 build. A model repo is public, has no 10 MiB git limit, and
 # swapping models later is one line.
 #
-# To ship a different model, change MODEL_FILE. acra_v17_1536.onnx is the 1536px
-# model: better on exclude-person, roughly 2x slower on cpu-basic.
+# To ship a different model, change MODEL_FILE.
+#
+# 2026-09-09: switched to acra_v27_640.onnx. It is the export from the Kaggle
+# run Kaggle marked FAILED -- training finished and the weights were fine, the
+# notebook file was too big to save afterwards, so the outputs zip came back
+# empty and the run looked dead. The weights were pulled from the kernel-output
+# API instead. MEASURED on the same 50-image bench as everything else:
+#
+#     model         imgsz  mAP50   precision  recall  2-thread
+#     acra_v27_640   640   0.8555  0.8891     0.7867  0.549 s
+#     acra_v17_1536 1536   0.8205  0.8132     0.7874  3.201 s
+#
+# Better AND ~6x faster, which is not the usual trade. Checked through the real
+# server pipeline on 20 test images: v27 finds MORE of every class, including
+# 8 exclude-person against v17's 6 -- and that is the class that stops a face
+# being recoloured, so more of it is the direction that matters.
+#
+# Both exports carry the canonical class order in their ONNX metadata
+# (exclude-person, roi-color, roi-object, roi-symbol, roi-text) and both take a
+# 640/1536 fixed input that segmentation.py reads off the model, so this swap
+# needs no code change. Verify with onnxruntime get_modelmeta() before shipping
+# any replacement -- see the CLASS NAMES note below for what goes wrong.
 #
 # 2026-09-08: switched to code-best on John's instruction, then switched back to
 # acra_v17_1536.onnx the same day. MEASURED on the 50-image local bench, so the
@@ -51,7 +71,7 @@ COPY code/ code/
 # without redoing that.
 #
 # To ship code-best again: set this to acra_codebest_640_fixednames.onnx.
-ARG MODEL_FILE=acra_v17_1536.onnx
+ARG MODEL_FILE=acra_v27_640.onnx
 RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
     -O code/acra_medium_v7_best.onnx \
     && test -s code/acra_medium_v7_best.onnx
