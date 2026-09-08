@@ -99,8 +99,9 @@ Opens at `http://localhost:5173`
 **Terminal 2 — Backend (FastAPI)**
 ```powershell
 cd code
-.venv\Scripts\python.exe -m uvicorn main:app --reload --reload-dir . --reload-include "*.py" --port 8000
+.\.venv\Scripts\python.exe server.py
 ```
+*(Press `Ctrl + C` anytime to stop)*
 
 ### 6. First login
 
