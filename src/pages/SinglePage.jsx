@@ -17,6 +17,7 @@ import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
+import { effectiveSeverity } from '../lib/processDefaults'
 import { ScanSearch, RefreshCw, Plus, Trash2, AlertCircle } from 'lucide-react'
 
 export default function SinglePage() {
@@ -162,7 +163,7 @@ export default function SinglePage() {
                   correctedUrl={result?.corrected_url}
                   originalUrl={result?.original_url}
                   cvdType={result?.cvd_type ?? settings?.cvd_type ?? 'deutan'}
-                  severity={settings.severity}
+                  severity={effectiveSeverity(settings)}
                 />
                 <Button variant="danger" size="sm" onClick={() => setShowDelete(true)}>
                   <Trash2 size={14} aria-hidden="true" />
@@ -188,7 +189,7 @@ export default function SinglePage() {
                 boxes={result.boxes ?? []}
                 cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                 cvdLabel={cvdLabel}
-                severity={settings.severity}
+                severity={effectiveSeverity(settings)}
               />
             </Card>
 
@@ -198,7 +199,7 @@ export default function SinglePage() {
                 afterSrc={result.corrected_url}
                 cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                 cvdLabel={cvdLabel}
-                severity={settings.severity}
+                severity={effectiveSeverity(settings)}
               />
             </Card>
 

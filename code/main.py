@@ -772,8 +772,15 @@ async def delete_job(job_id: str, request: Request):
     if not result.data:
         raise HTTPException(404, detail="Job not found.")
 
-    def _delete(jid=job_id):
-        _get_sb().table("jobs").delete().eq("job_id", jid).execute()
+    def _delete(jid=job_id, uid=user_id):
+        # The owner filter is repeated here deliberately. The lookup above
+        # already refuses to continue for someone else's job, so this is belt
+        # and braces -- but the backend talks to Supabase with the service-role
+        # key, which carries BYPASSRLS and skips every row level security
+        # policy. A delete statement with no owner filter therefore has NOTHING
+        # behind it: any future caller reaching this line deletes whatever id
+        # it was handed. Scope the statement itself, not just the path to it.
+        _get_sb().table("jobs").delete().eq("job_id", jid).eq("user_id", uid).execute()
 
     await _to_thread(_delete)
     await _to_thread(_delete_images, f"jobs/{job_id}")
@@ -1066,8 +1073,10 @@ async def delete_test_run(run_id: str, request: Request):
     if not result.data:
         raise HTTPException(404, detail="Test run not found.")
 
-    def _delete(rid=run_id):
-        _get_sb().table("test_runs").delete().eq("run_id", rid).execute()
+    def _delete(rid=run_id, uid=user_id):
+        # Same reasoning as delete_job: the service-role key ignores row level
+        # security, so this filter is the only thing scoping the statement.
+        _get_sb().table("test_runs").delete().eq("run_id", rid).eq("user_id", uid).execute()
 
     await _to_thread(_delete)
     await _to_thread(_delete_images, f"test-runs/{run_id}")
