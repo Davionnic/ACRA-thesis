@@ -1,23 +1,31 @@
 <!--
-  ACRA — Supabase template: "Reset Password"
-  Paste everything below into the Message body box. Subject: Reset your ACRA password
+  ACRA — Supabase "Confirm sign up" email.
+  Pushed by the CLI: supabase config push. Do not edit this in the dashboard,
+  it will be overwritten on the next push.
 
-  {{ .ConfirmationURL }} and {{ .SiteURL }} are Supabase variables, not
-  placeholders to fill in. Supabase swaps them at send time.
+  {{ .ConfirmationURL }}, {{ .Email }} and {{ .SiteURL }} are Supabase
+  variables. They are replaced at send time -- leave the spaces inside the
+  braces exactly as written.
 
-  Table layout and inline styles for the same reason as the signup template:
-  Outlook renders email with Word's engine and Gmail strips <style> blocks.
+  Tables and inline styles, not divs and a stylesheet: Outlook on Windows
+  renders email with Microsoft Word's engine, which ignores flexbox and grid
+  and drops padding on links, and Gmail strips <style> blocks.
 -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;padding:0;background-color:#eef2f5;">
   <tr>
     <td align="center" style="padding:32px 16px;">
 
+      <!-- Preheader: the grey line Gmail shows next to the subject in the inbox
+           list. Hidden in the email body itself. -->
       <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
-        A link to set a new ACRA password. Expires in 60 minutes.
+        One click and your ACRA account is ready.
       </div>
 
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
 
+        <!-- Spectrum bar. The same orange-teal-amber strip that sits on every
+             card in the app. Gradients fail in Outlook, so this is three solid
+             cells that add up to the same thing. -->
         <tr>
           <td>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -30,6 +38,7 @@
           </td>
         </tr>
 
+        <!-- Brand -->
         <tr>
           <td style="padding:38px 44px 0 44px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <div style="font-size:26px;font-weight:700;letter-spacing:0.10em;color:#0f172a;">ACRA</div>
@@ -37,19 +46,22 @@
           </td>
         </tr>
 
+        <!-- Message -->
         <tr>
           <td style="padding:30px 44px 0 44px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <h1 style="margin:0 0 14px 0;font-size:23px;line-height:1.35;font-weight:700;color:#0f172a;">
-              Set a new password
+              Confirm your email to finish signing up
             </h1>
             <p style="margin:0;font-size:15px;line-height:1.65;color:#334155;">
-              Someone asked to reset the password for
+              You are one click from an ACRA account for
               <strong style="color:#0f172a;">{{ .Email }}</strong>.
-              The link below works once and expires in 60 minutes.
+              This link works once and expires in 24 hours.
             </p>
           </td>
         </tr>
 
+        <!-- Bulletproof button: the padding lives on the <td>, not the <a>,
+             because Outlook throws away padding on a link. -->
         <tr>
           <td style="padding:28px 44px 0 44px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -57,7 +69,7 @@
                 <td align="center" bgcolor="#0694b9" style="border-radius:9px;">
                   <a href="{{ .ConfirmationURL }}"
                      style="display:inline-block;padding:15px 34px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:9px;">
-                    Choose a new password
+                    Confirm my email
                   </a>
                 </td>
               </tr>
@@ -65,6 +77,7 @@
           </td>
         </tr>
 
+        <!-- Plain link fallback, for the clients that strip buttons -->
         <tr>
           <td style="padding:26px 44px 0 44px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <p style="margin:0 0 7px 0;font-size:12px;color:#64748b;">
@@ -76,41 +89,29 @@
           </td>
         </tr>
 
-        <!-- Password rules, copied from src/lib/passwordRules.js so the email
-             and the form cannot tell people two different things. -->
+        <!-- What happens next -->
         <tr>
           <td style="padding:30px 44px 0 44px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;border-radius:10px;">
               <tr>
-                <td style="padding:18px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.8;color:#475569;">
-                  <strong style="color:#0f172a;">Your new password needs</strong>
-                  <br />
-                  at least 8 characters &nbsp;·&nbsp; one lower-case letter &nbsp;·&nbsp;
-                  one upper-case letter &nbsp;·&nbsp; one number
+                <td style="padding:18px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.7;color:#475569;">
+                  <strong style="color:#0f172a;">Once you are in:</strong> upload a chart, map or slide,
+                  choose the kind of colour blindness to correct for, and ACRA rebuilds
+                  the colours so the differences survive. Every image you upload is
+                  deleted automatically after 24 hours.
                 </td>
               </tr>
             </table>
           </td>
         </tr>
 
-        <!-- Security note. Amber rather than red: nothing has gone wrong yet,
-             and a red box on a routine reset just teaches people to panic. -->
-        <tr>
-          <td style="padding:16px 44px 0 44px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fffbeb;border:1px solid #fde68a;border-radius:10px;">
-              <tr>
-                <td style="padding:16px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.7;color:#78350f;">
-                  If this was not you, ignore this email. Your password stays as it
-                  is and nobody can change it without this link.
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-
+        <!-- Footer -->
         <tr>
           <td style="padding:28px 44px 38px 44px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
             <div style="border-top:1px solid #e2e8f0;padding-top:18px;font-size:12px;line-height:1.7;color:#94a3b8;">
+              Did not sign up? Ignore this email — no account is created without
+              this confirmation.
+              <br />
               <a href="{{ .SiteURL }}/privacy" style="color:#046a86;text-decoration:underline;">Privacy Policy</a>
               &nbsp;·&nbsp;
               <a href="{{ .SiteURL }}/terms" style="color:#046a86;text-decoration:underline;">Terms of Use</a>

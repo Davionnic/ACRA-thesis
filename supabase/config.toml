@@ -1,0 +1,45 @@
+# Supabase project config, pushed with the CLI instead of clicked in the
+# dashboard. Two reasons: settings stop being invisible tribal knowledge, and a
+# bad change shows up in `git diff` like any other bug.
+#
+# IMPORTANT: this file deliberately declares ONLY the settings we want to own.
+# `supabase config push` leaves anything not declared here alone -- but it also
+# happily overwrites anything that IS declared. `supabase init` writes a big
+# template full of defaults, which is exactly how people flatten a working
+# hosted setting by accident. That is why this file is short and hand-written.
+#
+# Deliberately NOT declared: site_url and additional_redirect_urls. The real
+# production URL is still unconfirmed (the repo disagrees with itself), and
+# getting those wrong sends every auth link to a dead address.
+
+project_id = "acra"
+
+[auth]
+# Passwords: the server side was accepting 6 characters with no character
+# rules, while the app's own forms demand 8 with a lower, an upper and a digit.
+# That gap matters -- anything hitting the API directly skipped our rules
+# entirely. Now the server enforces the same thing the UI promises.
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = true
+
+# THIS is the setting that stopped the confirmation email. With it false,
+# Supabase creates the account immediately and has nothing to confirm, so it
+# sends nothing -- which is exactly the symptom: password reset arrived, signup
+# did not. Same mail pipe, different decision to use it.
+enable_confirmations = true
+
+# Confirming a change of address on BOTH the old and the new one. Without it,
+# anyone who reaches an unlocked session can move the account to their own
+# address and lock the owner out permanently.
+secure_email_change_enabled = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your ACRA account"
+content_path = "./templates/confirm-signup.html"
+
+[auth.email.template.recovery]
+subject = "Reset your ACRA password"
+content_path = "./templates/reset-password.html"
