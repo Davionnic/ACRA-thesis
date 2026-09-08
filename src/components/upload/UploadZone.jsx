@@ -1,4 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { UploadCloud, X, FileImage, Camera, Loader2, ImageOff } from 'lucide-react'
 import { prepareImage } from '../../lib/prepareImage'
 import { isAllowedImage, ACCEPT_ATTR, ACCEPTED_LABEL } from '../../lib/fileTypes'
@@ -263,6 +264,21 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
           {error}
         </p>
       )}
+
+      {/* Upload-time notice. Consent to the policy is taken once at sign-up;
+          repeating a blocking checkbox on every upload trains people to tick
+          without reading. What is useful here is the reminder of what actually
+          happens to the file, right where they hand it over. */}
+      <p className="text-[11px] leading-relaxed text-text-disabled mt-3 text-center">
+        Your image is sent to our server to be processed and is deleted
+        automatically after 24 hours.{' '}
+        <Link
+          to="/privacy"
+          className="text-link underline underline-offset-2 hover:opacity-80 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   )
 }
