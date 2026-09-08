@@ -1,15 +1,15 @@
 <meta charset="utf-8"><title>ACRA email preview</title><body style="margin:0;padding:24px;background:#dfe6ea;"><p style="font:400 13px system-ui;color:#475569;max-width:620px;margin:0 auto 8px;">Preview only. The links are fake — Supabase fills in the real ones when it sends.</p><h2 style="font:600 15px system-ui;color:#0f172a;margin:34px 0 10px;">Confirm signup &nbsp;<span style="color:#94a3b8;font-weight:400;">confirm-signup.html</span></h2><!--
-  ACRA — Supabase template: "Confirm your signup"
-  Paste everything below into the Message body box. Subject: Confirm your ACRA account
+  ACRA — Supabase "Confirm sign up" email.
+  Pushed by the CLI: supabase config push. Do not edit this in the dashboard,
+  it will be overwritten on the next push.
 
-  https://acra.example.com/auth/v1/verify?token=SAMPLE-TOKEN-NOT-REAL&type=signup and https://acra.example.com are Supabase variables, not
-  placeholders to fill in. Supabase swaps them at send time. Leave the spaces
-  inside the braces exactly as written.
+  https://acra.example.com/auth/v1/verify?token=SAMPLE-TOKEN-NOT-REAL&type=signup, you@example.com and https://acra.example.com are Supabase
+  variables. They are replaced at send time -- leave the spaces inside the
+  braces exactly as written.
 
-  Why this is built out of <table> tags instead of divs: Outlook on Windows
-  renders email with Microsoft Word's engine, which ignores flexbox, grid, and
-  most padding on links. Tables are the one layout that every client agrees on.
-  Same reason every style is inline -- Gmail strips <style> blocks.
+  Tables and inline styles, not divs and a stylesheet: Outlook on Windows
+  renders email with Microsoft Word's engine, which ignores flexbox and grid
+  and drops padding on links, and Gmail strips <style> blocks.
 -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;padding:0;background-color:#eef2f5;">
   <tr>
@@ -127,14 +127,17 @@
   </tr>
 </table>
 <h2 style="font:600 15px system-ui;color:#0f172a;margin:34px 0 10px;">Reset password &nbsp;<span style="color:#94a3b8;font-weight:400;">reset-password.html</span></h2><!--
-  ACRA — Supabase template: "Reset Password"
-  Paste everything below into the Message body box. Subject: Reset your ACRA password
+  ACRA — Supabase "Reset password" email.
+  Pushed by the CLI: supabase config push. Do not edit this in the dashboard,
+  it will be overwritten on the next push.
 
-  https://acra.example.com/auth/v1/verify?token=SAMPLE-TOKEN-NOT-REAL&type=signup and https://acra.example.com are Supabase variables, not
-  placeholders to fill in. Supabase swaps them at send time.
+  https://acra.example.com/auth/v1/verify?token=SAMPLE-TOKEN-NOT-REAL&type=signup, you@example.com and https://acra.example.com are Supabase
+  variables. They are replaced at send time -- leave the spaces inside the
+  braces exactly as written.
 
-  Table layout and inline styles for the same reason as the signup template:
-  Outlook renders email with Word's engine and Gmail strips <style> blocks.
+  Tables and inline styles, not divs and a stylesheet: Outlook on Windows
+  renders email with Microsoft Word's engine, which ignores flexbox and grid
+  and drops padding on links, and Gmail strips <style> blocks.
 -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;padding:0;background-color:#eef2f5;">
   <tr>

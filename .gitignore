@@ -76,3 +76,5 @@ about-info/*.pdf
 docs/reviews/*.pdf
 
 video/out/
+
+.branches/

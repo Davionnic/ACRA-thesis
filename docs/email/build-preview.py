@@ -6,6 +6,8 @@ Run:  python docs/email/build-preview.py
 import pathlib
 
 HERE = pathlib.Path(__file__).parent
+# The templates live with the Supabase config now -- one copy, pushed by the CLI.
+TPL = HERE.parent.parent / "supabase" / "templates"
 SAMPLE = {
     "{{ .ConfirmationURL }}": "https://acra.example.com/auth/v1/verify?token=SAMPLE-TOKEN-NOT-REAL&type=signup",
     "{{ .SiteURL }}": "https://acra.example.com",
@@ -13,7 +15,7 @@ SAMPLE = {
 }
 
 def fill(name):
-    html = (HERE / name).read_text(encoding="utf-8")
+    html = (TPL / name).read_text(encoding="utf-8")
     for k, v in SAMPLE.items():
         html = html.replace(k, v)
     return html
