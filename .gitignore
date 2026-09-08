@@ -63,3 +63,11 @@ Kaggle/
 dataset/
 .vercel/
 .env*
+
+# Big binaries: Hugging Face rejects blobs over ~500KB in a plain git push,
+# and the Space repo shares this history. Models are fetched at build time
+# by the Dockerfile; the raw CV/photo sources stay local.
+code/*.onnx
+code/*.pt
+about-info/*.png
+about-info/*.pdf
