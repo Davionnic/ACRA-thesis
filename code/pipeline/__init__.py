@@ -337,38 +337,64 @@ def run_full_pipeline(
         cluster_labels=seg_class_names,
         pinned_indices=pinned_indices,
     )
-    # Deterministic safety net — guarantee green reads lighter than red even
-    # when the conflict-detection guards skipped the pair.
-    mod_centers = enforce_rg_separation(mod_centers, target_gap=target_rg_l_gap)
+    from .reencoding import _effective_target_gap
+    effective_rg_gap = _effective_target_gap(severity, cvd_type, target_rg_l_gap)
+
+    # Safety net — only enforce separation on active conflicts, respecting natural polarity
+    mod_centers = enforce_rg_separation(
+        mod_centers,
+        target_gap=effective_rg_gap,
+        conflict_pairs=conflicts,
+        cluster_labels=seg_class_names,
+        pinned_indices=pinned_indices,
+    )
     _lap("reencoding")
 
     # Stage 7: IDW-weighted shift reconstruction
     report(82, "Reconstructing image", "Blending modified cluster colors back into every pixel.")
     shifts     = (mod_centers - centers).astype(np.float32)
-    # Only apply the L* component of the shift to pixels.
-    # The re-encoding is designed as lightness-only correction; a*/b* deltas
-    # from chroma scaling or center drift create visible hue shifts on small
-    # regions (green checkmarks).  Retain a small fraction of the chromatic
-    # shift so intentional chroma boosts are not fully lost.
-    _CHROMA_SHIFT_RETAIN = 0.15   # keep 15% of a*/b* shift
+    if len(conflicts) == 0:
+        shifts = np.zeros_like(shifts)
+
+    # Retain a portion of chromatic shift so Tier 3 orthogonal blue-yellow exploration
+    # takes effect, while preserving natural hues.
+    _CHROMA_SHIFT_RETAIN = 0.30
     shifts[:, 1] *= _CHROMA_SHIFT_RETAIN
     shifts[:, 2] *= _CHROMA_SHIFT_RETAIN
-    # Pin background and person-class clusters — shifting them would alter
-    # non-target regions like skin, walls, and sky, creating visible artifacts
-    # even though the CNN did not flag those areas for correction.
+    # Pin background, person, paper, and text clusters — shifting them would alter
+    # non-target regions and destroy glyph legibility.
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
             nl = name.lower()
-            if i == 0 or 'person' in nl or 'exclude' in nl:
+            if i == 0 or 'person' in nl or 'exclude' in nl or 'background' in nl or 'paper' in nl or 'text' in nl:
                 shifts[i] = 0.0
     W_sharp    = W.astype(np.float32)
-    W_sharp    = W_sharp * W_sharp * W_sharp   # cube via multiply — faster than pow
+    W_sharp    = W_sharp * W_sharp              # square — gentler transition than cube
+
+    # Spatially smooth the membership weights before computing shifts.
+    # Unlike blurring the shift map directly (which causes halo outlines at
+    # sharp color edges), blurring the memberships is inherently edge-aware:
+    # the FCM weights already encode color-space proximity, so spatial
+    # smoothing produces gradual transitions that follow object boundaries.
+    from scipy.ndimage import uniform_filter
+    proc_h, proc_w = img_lab_clahe.shape[:2]
+    W_2d = W_sharp.reshape(proc_h, proc_w, -1)
+    for ch in range(W_2d.shape[2]):
+        W_2d[..., ch] = uniform_filter(W_2d[..., ch], size=3, mode='nearest')
+    W_sharp = W_2d.reshape(-1, W_2d.shape[2])
+
     W_sharp   /= W_sharp.sum(axis=1, keepdims=True).clip(1e-6, None)
     
     # Calculate pixel shifts at the processing resolution
     pixel_shifts_flat = W_sharp @ shifts
     proc_h, proc_w = img_lab_clahe.shape[:2]
     pixel_shifts = pixel_shifts_flat.reshape(proc_h, proc_w, 3)
+
+    # Light spatial blur on the shift map to smooth cluster-boundary transitions.
+    # sigma=(1.5, 1.5, 0) blurs spatially but NOT across L/a/b channels.
+    # Only the *corrections* are smoothed — the original image is untouched.
+    from scipy.ndimage import gaussian_filter
+    pixel_shifts = gaussian_filter(pixel_shifts, sigma=(1.5, 1.5, 0), mode='nearest')
 
     # ── Hard protection for exclude-person regions ────────────────────────────
     # Pinning the person CLUSTER above is not enough on its own. Every pixel

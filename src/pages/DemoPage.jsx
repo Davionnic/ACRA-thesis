@@ -31,7 +31,7 @@ const STAGES = [
     ],
   },
   {
-    id: 'norm', num: '1', title: 'Normalization', subtitle: 'sRGB → Linear RGB',
+    id: 'norm', num: '1A', title: 'Normalization', subtitle: 'sRGB → Linear RGB',
     author: 'Gallo, Dave Andre A.',
     desc: 'The sRGB gamma curve is removed before any color transforms are applied. Applying LMS matrices directly to gamma-encoded values produces mathematically incorrect CVD simulation.',
     bullets: [
@@ -39,6 +39,17 @@ const STAGES = [
       'Output: float32 [0, 1] — physically proportional to light intensity',
       'Shadows are expanded; highlights are compressed by the curve',
       'CRITICAL: must precede every LMS-space transform in the framework',
+    ],
+  },
+  {
+    id: 'clahe', num: '1B', title: 'CLAHE Contrast Enhancement', subtitle: 'CIELAB L* Preprocessing',
+    author: 'Gallo, Dave Andre A.',
+    desc: 'Applies Contrast Limited Adaptive Histogram Equalization (CLAHE) on the CIELAB L* channel before CVD simulation. Enhances local contrast in shadowed and low-contrast regions to improve subsequent color clustering and conflict detection without altering global color fidelity.',
+    bullets: [
+      'Operates strictly on L* (lightness) channel — a* and b* chromaticity channels are 100% preserved',
+      'Tile grid: 16×16 local contextual regions with bilinear interpolation across tile centers',
+      'Clip limit: 1.2 — limits histogram slopes to prevent over-amplifying background noise',
+      '25% blend: out = 0.75·L_orig + 0.25·L_clahe keeps adjustments subtle and metrics stable',
     ],
   },
   {
@@ -254,6 +265,299 @@ function NormVisual({ originalSrc }) {
           <p className="text-xs text-text-muted leading-relaxed">
             Gamma removal expands shadow detail and makes arithmetic on color channels physically meaningful.
           </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ClaheVisual({ originalSrc }) {
+  const [viewMode, setViewMode] = useState('lightness')
+  const [showGrid, setShowGrid] = useState(true)
+  const canvasRef = useRef(null)
+  const [processed, setProcessed] = useState(false)
+
+  useEffect(() => {
+    if (!originalSrc) return
+    let active = true
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (!active) return
+      try {
+        const canvas = canvasRef.current
+        if (!canvas) return
+        const maxDim = 320
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
+        const w = Math.max(16, Math.round(img.width * scale))
+        const h = Math.max(16, Math.round(img.height * scale))
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, w, h)
+        const imgData = ctx.getImageData(0, 0, w, h)
+        const d = imgData.data
+
+        // 1. Convert RGB to L* approximation (CIE 1976 Lightness)
+        const L = new Float32Array(w * h)
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255
+          const g = d[i + 1] / 255
+          const b = d[i + 2] / 255
+          const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+          L[i >> 2] = y > 0.008856 ? (116 * Math.cbrt(y) - 16) : (903.3 * y)
+        }
+
+        // 2. 16x16 tile grid CLAHE with clip limit 1.2 and 128 bins (matches clahe.py)
+        const gx = 16, gy = 16, nBins = 128
+        const clipLimit = 1.2
+        const luts = []
+
+        for (let ty = 0; ty < gy; ty++) {
+          const y0 = Math.floor((ty * h) / gy)
+          const y1 = Math.floor(((ty + 1) * h) / gy)
+          for (let tx = 0; tx < gx; tx++) {
+            const x0 = Math.floor((tx * w) / gx)
+            const x1 = Math.floor(((tx + 1) * w) / gx)
+            const hist = new Float32Array(nBins)
+            let count = 0
+            for (let py = y0; py < y1; py++) {
+              const row = py * w
+              for (let px = x0; px < x1; px++) {
+                const val = Math.max(0, Math.min(100, L[row + px]))
+                const bin = Math.min(nBins - 1, Math.floor((val / 100) * (nBins - 1)))
+                hist[bin]++
+                count++
+              }
+            }
+            const clipThresh = Math.max(1, clipLimit * (count / nBins))
+            let excess = 0
+            for (let b = 0; b < nBins; b++) {
+              if (hist[b] > clipThresh) {
+                excess += hist[b] - clipThresh
+                hist[b] = clipThresh
+              }
+            }
+            const bonus = excess / nBins
+            let cdf = 0
+            const lut = new Float32Array(nBins)
+            for (let b = 0; b < nBins; b++) {
+              hist[b] += bonus
+              cdf += hist[b]
+              lut[b] = count > 0 ? (cdf / count) * 100 : 0
+            }
+            luts.push(lut)
+          }
+        }
+
+        // 3. Bilinear tile interpolation & 25% blend (matches clahe.py)
+        const strength = 0.25
+        const out = new ImageData(w, h)
+        const od = out.data
+
+        for (let py = 0; py < h; py++) {
+          const ty = (py / h) * gy - 0.5
+          const ty0 = Math.max(0, Math.min(gy - 1, Math.floor(ty)))
+          const ty1 = Math.max(0, Math.min(gy - 1, ty0 + 1))
+          const fracY = Math.max(0, Math.min(1, ty - ty0))
+
+          for (let px = 0; px < w; px++) {
+            const idx = py * w + px
+            const origVal = L[idx]
+            const bin = Math.min(nBins - 2, Math.max(0, Math.floor((origVal / 100) * (nBins - 1))))
+            const binFrac = (origVal / 100) * (nBins - 1) - bin
+
+            const tx = (px / w) * gx - 0.5
+            const tx0 = Math.max(0, Math.min(gx - 1, Math.floor(tx)))
+            const tx1 = Math.max(0, Math.min(gx - 1, tx0 + 1))
+            const fracX = Math.max(0, Math.min(1, tx - tx0))
+
+            const getLutVal = (gX, gY) => {
+              const lut = luts[gY * gx + gX]
+              return lut[bin] * (1 - binFrac) + lut[bin + 1] * binFrac
+            }
+
+            const top = getLutVal(tx0, ty0) * (1 - fracX) + getLutVal(tx1, ty0) * fracX
+            const bot = getLutVal(tx0, ty1) * (1 - fracX) + getLutVal(tx1, ty1) * fracX
+            const claheVal = top * (1 - fracY) + bot * fracY
+            const blendedL = (1 - strength) * origVal + strength * claheVal
+
+            const p4 = idx * 4
+            if (viewMode === 'lightness') {
+              const byteL = Math.max(0, Math.min(255, Math.round(blendedL * 2.55)))
+              od[p4] = byteL
+              od[p4 + 1] = byteL
+              od[p4 + 2] = byteL
+              od[p4 + 3] = 255
+            } else {
+              const ratio = origVal > 1e-2 ? blendedL / origVal : 1
+              od[p4] = Math.max(0, Math.min(255, Math.round(d[p4] * ratio)))
+              od[p4 + 1] = Math.max(0, Math.min(255, Math.round(d[p4 + 1] * ratio)))
+              od[p4 + 2] = Math.max(0, Math.min(255, Math.round(d[p4 + 2] * ratio)))
+              od[p4 + 3] = 255
+            }
+          }
+        }
+        ctx.putImageData(out, 0, 0)
+        setProcessed(true)
+      } catch {
+        setProcessed(false)
+      }
+    }
+    img.src = originalSrc
+    return () => {
+      active = false
+    }
+  }, [originalSrc, viewMode])
+
+  if (!originalSrc) {
+    return (
+      <div className="flex-1 rounded-xl bg-bg-elevated border border-border-default flex items-center justify-center text-text-muted text-sm">
+        Upload an image first
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex-1 flex flex-col gap-3 min-h-0">
+      {/* Mode controls & grid toggle */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-text-muted">Display mode:</span>
+          <div className="flex rounded-lg border border-border-default overflow-hidden bg-bg-elevated">
+            <button
+              type="button"
+              onClick={() => setViewMode('lightness')}
+              className={`px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewMode === 'lightness' ? 'bg-primary/20 text-primary' : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              L* Lightness
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('color')}
+              className={`px-2.5 py-1 text-xs font-medium transition-colors border-l border-border-default ${
+                viewMode === 'color' ? 'bg-primary/20 text-primary' : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Full Color
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowGrid((v) => !v)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
+            showGrid
+              ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+              : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary'
+          }`}
+        >
+          {showGrid ? '16×16 Grid on' : '16×16 Grid off'}
+        </button>
+      </div>
+
+      {/* Side-by-side comparison */}
+      <div className="flex-1 flex flex-col sm:flex-row gap-3 min-h-0">
+        {/* Left: Pre-CLAHE */}
+        <div className="flex-1 flex flex-col gap-1.5 min-h-0">
+          <span className="text-xs font-mono text-text-muted shrink-0">
+            {viewMode === 'lightness' ? 'Input L* (Pre-equalization)' : 'Original sRGB'}
+          </span>
+          <div className="flex-1 relative rounded-xl overflow-hidden bg-bg-elevated border border-border-default min-h-0">
+            <img
+              src={originalSrc}
+              alt="Pre-CLAHE"
+              className="w-full h-full object-contain"
+              style={viewMode === 'lightness' ? { filter: 'grayscale(1)' } : undefined}
+            />
+          </div>
+        </div>
+
+        {/* Right: Post-CLAHE */}
+        <div className="flex-1 flex flex-col gap-1.5 min-h-0">
+          <div className="flex items-center justify-between shrink-0">
+            <span className="text-xs font-mono text-text-muted">
+              {viewMode === 'lightness' ? 'CLAHE Equalized L* (25% blend)' : 'CLAHE Preview (Enhanced L*)'}
+            </span>
+            <span className="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
+              clip 1.2 · 16×16
+            </span>
+          </div>
+          <div className="flex-1 relative rounded-xl overflow-hidden bg-bg-elevated border border-border-default min-h-0 flex items-center justify-center">
+            <canvas
+              ref={canvasRef}
+              className={`max-w-full max-h-full object-contain ${processed ? 'block' : 'hidden'}`}
+            />
+            {!processed && (
+              <img
+                src={originalSrc}
+                alt="CLAHE Enhanced Fallback"
+                className="w-full h-full object-contain"
+                style={
+                  viewMode === 'lightness'
+                    ? { filter: 'grayscale(1) contrast(1.2) brightness(1.03)' }
+                    : { filter: 'contrast(1.15) brightness(1.02)' }
+                }
+              />
+            )}
+            {showGrid && (
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                viewBox="0 0 16 16"
+                preserveAspectRatio="none"
+              >
+                {Array.from({ length: 15 }).map((_, i) => (
+                  <React.Fragment key={i}>
+                    <line
+                      x1={i + 1}
+                      y1={0}
+                      x2={i + 1}
+                      y2={16}
+                      stroke="rgb(56 189 248 / 0.35)"
+                      strokeWidth="0.05"
+                      strokeDasharray="0.2 0.2"
+                    />
+                    <line
+                      x1={0}
+                      y1={i + 1}
+                      x2={16}
+                      y2={i + 1}
+                      stroke="rgb(56 189 248 / 0.35)"
+                      strokeWidth="0.05"
+                      strokeDasharray="0.2 0.2"
+                    />
+                  </React.Fragment>
+                ))}
+              </svg>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Parameter indicators */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+        <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-default flex flex-col gap-0.5">
+          <span className="text-[10px] font-mono text-text-muted">Tile Grid</span>
+          <span className="text-xs font-semibold text-text-primary">16 × 16 (256 tiles)</span>
+          <span className="text-[10px] text-text-muted leading-tight">Local contextual equalization</span>
+        </div>
+        <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-default flex flex-col gap-0.5">
+          <span className="text-[10px] font-mono text-text-muted">Clip Limit</span>
+          <span className="text-xs font-semibold text-text-primary">1.2 × (N / 128)</span>
+          <span className="text-[10px] text-text-muted leading-tight">Prevents noise amplification</span>
+        </div>
+        <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-default flex flex-col gap-0.5">
+          <span className="text-[10px] font-mono text-text-muted">Blend Strength</span>
+          <span className="text-xs font-semibold text-text-primary">25% CLAHE + 75% Orig</span>
+          <span className="text-[10px] text-text-muted leading-tight">Protects naturalness metrics</span>
+        </div>
+        <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-default flex flex-col gap-0.5">
+          <span className="text-[10px] font-mono text-text-muted">Chroma Isolation</span>
+          <span className="text-xs font-semibold text-pass">Δa* = 0, Δb* = 0</span>
+          <span className="text-[10px] text-text-muted leading-tight">Zero hue or saturation skew</span>
         </div>
       </div>
     </div>
@@ -639,6 +943,8 @@ function StageVisual({ stageId, result, cvdType }) {
   switch (stageId) {
     case 'norm':
       return <NormVisual originalSrc={orig} />
+    case 'clahe':
+      return <ClaheVisual originalSrc={orig} />
     case 'cvd':
       return <ImagePair leftSrc={orig} rightSrc={orig} leftLabel="Original (normal vision)" rightLabel={`CVD simulation (${cvdType})`} rightFiltered cvdType={cvdType} />
     case 'cielab':
