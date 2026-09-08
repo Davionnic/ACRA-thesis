@@ -28,7 +28,20 @@ COPY code/ code/
 #
 # To ship a different model, change MODEL_FILE. acra_v17_1536.onnx is the 1536px
 # model: better on exclude-person, roughly 2x slower on cpu-basic.
-ARG MODEL_FILE=acra_v17_1536.onnx
+# 2026-09-08: switched to code-best on John's instruction after he identified it
+# as the model that behaved best in production.
+#
+# MEASURED, so nobody is surprised later: on the 50-image local bench this model
+# scores mAP50 0.2168 against acra_v17_1536.onnx's 0.8205. It is a yolov8n
+# (~3M parameters) at 640px where v17 is a yolov8m at 1536px.
+#
+# Its stored class ORDER also differs from the training labels
+# (roi-object, roi-text, roi-color, roi-symbol, exclude-person). That is safe
+# here only because main.py's _map_class() resolves classes by NAME rather than
+# by index -- do not "optimise" that into an index lookup.
+#
+# To go back: set this to acra_v17_1536.onnx and redeploy.
+ARG MODEL_FILE=acra_codebest_640.onnx
 RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
     -O code/acra_medium_v7_best.onnx \
     && test -s code/acra_medium_v7_best.onnx
