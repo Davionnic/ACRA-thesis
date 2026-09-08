@@ -28,7 +28,13 @@ COPY code/ code/
 #
 # To ship a different model, change MODEL_FILE.
 #
-# 2026-09-09: switched to acra_v27_640.onnx. It is the export from the Kaggle
+# 2026-09-09: acra_v27_640.onnx was tried in production and REVERTED the same
+# day -- the swap was not asked for. It stays uploaded to the model repo and the
+# numbers below stand, so shipping it later is one line and no re-upload. This
+# is a decision about when to change production, not about which model is
+# better.
+#
+# What v27 is: the export from the Kaggle
 # run Kaggle marked FAILED -- training finished and the weights were fine, the
 # notebook file was too big to save afterwards, so the outputs zip came back
 # empty and the run looked dead. The weights were pulled from the kernel-output
@@ -71,7 +77,7 @@ COPY code/ code/
 # without redoing that.
 #
 # To ship code-best again: set this to acra_codebest_640_fixednames.onnx.
-ARG MODEL_FILE=acra_v27_640.onnx
+ARG MODEL_FILE=acra_v17_1536.onnx
 RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
     -O code/acra_medium_v7_best.onnx \
     && test -s code/acra_medium_v7_best.onnx
