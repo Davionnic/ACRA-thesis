@@ -5,7 +5,7 @@ import { downloadFile } from '../../lib/downloadFile'
 import { VIEWS, saveView } from '../../lib/downloadViews'
 import { useToast } from '../ui/Toast'
 
-export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', disabled = false }) {
+export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', severity = 1.0, disabled = false }) {
   const [loading, setLoading] = useState(false)
   const [busyKey, setBusyKey] = useState(null)
   const [open, setOpen] = useState(false)
@@ -41,7 +41,7 @@ export function DownloadButton({ correctedUrl, originalUrl, cvdType = 'deutan', 
   async function handleView(view) {
     setBusyKey(view.key)
     try {
-      await saveView(view, { originalUrl, correctedUrl, cvdType })
+      await saveView(view, { originalUrl, correctedUrl, cvdType, severity })
       setOpen(false)
     } catch (err) {
       toast(err.message || 'Could not prepare that image.', 'error')

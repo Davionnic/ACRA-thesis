@@ -4,7 +4,7 @@ import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
 import { ImageViewer } from '../ui/ImageViewer'
 // Shared with the downloadable renders so screen and file always agree.
-import { CVD_FILTERS, parseMatrix } from '../../lib/cvdSimulation'
+import { CVD_FILTERS, getCvdMatrix, parseMatrix } from '../../lib/cvdSimulation'
 
 
 
@@ -154,6 +154,7 @@ export function FourPanelView({
   correctedUrl,
   cvdType = 'deutan',
   cvdLabel = 'Deuteranomaly',
+  severity,
   boxes = [],
 }) {
   const [showBoxes,   setShowBoxes]   = useState(true)
@@ -161,16 +162,17 @@ export function FourPanelView({
   const [showConf,    setShowConf]    = useState(false)
   const hasBoxes = boxes.length > 0
 
-  const filterId  = 'acra-cvd-sim'
-  const matrix    = cvdLabel === 'Deuteranopia' ? CVD_FILTERS.deuteranopia : CVD_FILTERS.deuteranomaly
+  const filterId = 'acra-cvd-sim'
+  const effectiveSeverity = severity !== undefined ? Number(severity) : (cvdLabel === 'Deuteranopia' ? 1.0 : 0.8)
+  const matrix = getCvdMatrix(effectiveSeverity, cvdType)
 
   return (
     <div className="flex flex-col gap-4">
 
-      {/* Shared CVD simulation filter — placed at root to avoid overflow:hidden clipping */}
+      {/* Shared CVD simulation filter — linearRGB applies matrix in linear light space */}
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
-          <filter id={filterId}>
+          <filter id={filterId} colorInterpolationFilters="linearRGB">
             <feColorMatrix type="matrix" values={matrix} />
           </filter>
         </defs>
