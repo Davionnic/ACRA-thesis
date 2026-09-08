@@ -37,6 +37,10 @@ export default {
           DEFAULT: 'rgb(var(--primary)      / <alpha-value>)',
           hover:   'rgb(var(--primary-hover)/ <alpha-value>)',
         },
+        // Text links only. --primary is 3.53:1 on white, under the 4.5:1 AA
+        // floor for body text, so light mode uses a darker shade. Buttons keep
+        // --primary; only running text uses this.
+        link: 'rgb(var(--link) / <alpha-value>)',
         accent:  'rgb(var(--accent)  / <alpha-value>)',
         pass:    'rgb(var(--pass)    / <alpha-value>)',
         fail:    'rgb(var(--fail)    / <alpha-value>)',
