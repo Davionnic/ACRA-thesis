@@ -2,8 +2,18 @@ export const DEFAULT_CVD_SETTINGS = { cvd_subtype: 'deuteranomaly', severity: 0.
 
 export const PROCESS_DEFAULTS = { conf_threshold: 0.30, seg_soft: 8.0 }
 
+// The severity the backend will actually be sent. Deuteranopia means "no green
+// cone at all", which is severity 1.0 by definition -- the subtype buttons are
+// a shortcut for the two ends of the same dial, not two separate conditions.
+//
+// Use this anywhere the UI draws a simulation, so the picture on screen is
+// computed at the same severity as the numbers beside it.
+export function effectiveSeverity(settings) {
+  return settings?.cvd_subtype === 'deuteranopia' ? 1.0 : settings?.severity
+}
+
 export function toProcessArgs(file, settings) {
-  const severity = settings.cvd_subtype === 'deuteranopia' ? 1.0 : settings.severity
+  const severity = effectiveSeverity(settings)
   return {
     file,
     cvd_type: 'deutan',
