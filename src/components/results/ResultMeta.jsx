@@ -1,8 +1,6 @@
-import React, { useState } from 'react'
-import { Link2, Check } from 'lucide-react'
-import { Button } from '../ui/Button'
+import React from 'react'
 
-export function ResultMeta({ fileName, settings, jobId }) {
+export function ResultMeta({ fileName, settings }) {
   const subtype = settings?.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'
   const sev = settings?.cvd_subtype === 'deuteranopia'
     ? null
@@ -20,31 +18,7 @@ export function ResultMeta({ fileName, settings, jobId }) {
       <span className="px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-primary">
         {subtype}{sev != null ? ` · ${sev}` : ''}
       </span>
-      {jobId && <CopyShareLink jobId={jobId} />}
     </div>
-  )
-}
-
-export function CopyShareLink({ jobId, size = 'sm' }) {
-  const [copied, setCopied] = useState(false)
-
-  async function copy() {
-    const url = `${window.location.origin}/results/${jobId}`
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch {
-      // fallback
-      window.prompt('Copy share link:', url)
-    }
-  }
-
-  return (
-    <Button variant="ghost" size={size} onClick={copy} title="Copy shareable result link">
-      {copied ? <Check size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />}
-      {copied ? 'Copied' : 'Copy link'}
-    </Button>
   )
 }
 
