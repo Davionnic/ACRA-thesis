@@ -1,4 +1,38 @@
-@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+/* Fonts are served from this site, not from Google.
+ *
+ * Loading them from fonts.googleapis.com meant Google received the IP address
+ * of every visitor, which had to be disclosed in the privacy policy, and it
+ * forced two extra hosts into the Content-Security-Policy. Self-hosting removes
+ * the third-party call, the disclosure and the CSP exceptions in one go.
+ *
+ * These are VARIABLE fonts: Google now ships one file covering a whole weight
+ * range, so figtree-400/500/600/700 were four byte-identical downloads. One
+ * file each, 104 KB total instead of 338 KB.
+ *
+ * `font-display: swap` shows the fallback immediately and swaps when the file
+ * lands, so text is never invisible while a font loads.
+ */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('./assets/fonts/figtree.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/inter.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fira Code';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./assets/fonts/fira-code.woff2') format('woff2');
+}
 
 @tailwind base;
 @tailwind components;
