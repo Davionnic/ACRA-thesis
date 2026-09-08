@@ -66,6 +66,10 @@
 
   --primary:        6  148 185;
   --primary-hover: 12  120 152;
+  /* Link colour for TEXT specifically. In dark mode --primary sits at 5.65:1
+     against --bg-base, which clears the 4.5:1 WCAG AA floor for normal text,
+     so links reuse it. Light mode cannot -- see the override below. */
+  --link:           6  148 185;
   --primary-glow:   6  148 185;
   --accent:        245 158  11;
 
@@ -94,6 +98,13 @@
   /* 100 116 139 measured 4.34:1 on --bg-elevated, just under AA. */
   --text-muted:     71  85 105;
   --text-disabled: 100 116 139;
+
+  /* MEASURED: --primary (6 148 185) on white is 3.53:1 -- fine for a button or
+     an icon (3:1 UI floor) but BELOW the 4.5:1 AA floor for normal-size text.
+     Every link on the About and legal pages uses it, so light mode needed a
+     darker shade. 4 106 134 measures 6.16:1 on white. --primary itself is left
+     alone so buttons keep the brand colour. */
+  --link:            4 106 134;
 
   /* THE light-mode legibility bug. The auth cards hardcoded the dark gradient
      inline, so switching to light flipped the text to near-black while the card
