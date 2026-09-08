@@ -5,6 +5,8 @@ import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
 import { describeAuthError } from '../lib/authErrors'
+import { PasswordChecklist } from '../components/ui/PasswordChecklist'
+import { passwordError } from '../lib/passwordRules'
 import { supabase, SUPABASE_CONFIGURED } from '../lib/supabase'
 
 // Step 2 of password recovery. The email link lands here carrying a short-lived
@@ -46,7 +48,13 @@ export default function ResetPasswordPage() {
   function validate() {
     const e = {}
     if (!password) e.password = 'Password is required'
-    else if (password.length < 8) e.password = 'Use at least 8 characters'
+    else {
+      // Same rule set as sign-up and account settings. This page used to carry
+      // its own bare 8-character check, which let people set a password here
+      // that the sign-up form would have rejected.
+      const pwErr = passwordError(password)
+      if (pwErr) e.password = pwErr
+    }
     if (confirm !== password) e.confirm = 'Passwords do not match'
     return e
   }
@@ -113,9 +121,10 @@ export default function ResetPasswordPage() {
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setErrors({}) }}
                     error={errors.password}
-                    placeholder="••••••••"
+                    placeholder="Min. 8 characters"
                     required
                   />
+                  <PasswordChecklist value={password} />
                   <Input
                     label="Confirm new password"
                     type="password"
