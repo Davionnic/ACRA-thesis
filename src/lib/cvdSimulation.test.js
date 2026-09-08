@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CVD_FILTERS, parseMatrix, applyMatrixToImageData } from './cvdSimulation'
+import { CVD_FILTERS, getCvdMatrix, parseMatrix, applyMatrixToImageData } from './cvdSimulation'
 
 // The downloadable CVD views are rendered by applying these matrices on a
 // canvas, while the on-screen panels are rendered by the browser's SVG filter
@@ -12,6 +12,40 @@ describe('cvdSimulation', () => {
       expect(m, name).toHaveLength(20)
       expect(m.every(Number.isFinite), name).toBe(true)
     }
+  })
+
+  it('severity 0.0 produces the identity transform', () => {
+    for (const type of ['deutan', 'protan']) {
+      const m = parseMatrix(getCvdMatrix(0.0, type))
+      // Identity 4x5
+      expect(m[0]).toBeCloseTo(1.0, 4)
+      expect(m[1]).toBeCloseTo(0.0, 4)
+      expect(m[6]).toBeCloseTo(1.0, 4)
+      expect(m[12]).toBeCloseTo(1.0, 4)
+      expect(m[18]).toBeCloseTo(1.0, 4)
+    }
+  })
+
+  it('under full deuteranopia (severity 1.0), row 0 and row 1 match backend Machado model', () => {
+    const m = parseMatrix(getCvdMatrix(1.0, 'deutan'))
+    // Row 0 and Row 1 must match (R_sim == G_sim)
+    expect(m[0]).toBeCloseTo(m[5], 4) // R weight
+    expect(m[1]).toBeCloseTo(m[6], 4) // G weight
+    expect(m[2]).toBeCloseTo(0.0, 4)  // zero blue leakage in R
+    expect(m[7]).toBeCloseTo(0.0, 4)  // zero blue leakage in G
+    // Check specific Machado coefficients
+    expect(m[0]).toBeCloseTo(0.33066, 4)
+    expect(m[1]).toBeCloseTo(0.66934, 4)
+  })
+
+  it('under full protanopia (severity 1.0), row 0 and row 1 match backend Machado model', () => {
+    const m = parseMatrix(getCvdMatrix(1.0, 'protan'))
+    expect(m[0]).toBeCloseTo(m[5], 4)
+    expect(m[1]).toBeCloseTo(m[6], 4)
+    expect(m[2]).toBeCloseTo(0.0, 4)
+    expect(m[7]).toBeCloseTo(0.0, 4)
+    expect(m[0]).toBeCloseTo(0.17056, 4)
+    expect(m[1]).toBeCloseTo(0.82944, 4)
   })
 
   it('collapses red and green toward each other for deutan', () => {
@@ -43,6 +77,17 @@ describe('cvdSimulation', () => {
     expect(Math.abs(px[2] - 128)).toBeLessThanOrEqual(2)
   })
 
+  it('preserves pure white [255, 255, 255]', () => {
+    for (const sev of [0.0, 0.5, 1.0]) {
+      const m = parseMatrix(getCvdMatrix(sev, 'deutan'))
+      const px = new Uint8ClampedArray([255, 255, 255, 255])
+      applyMatrixToImageData(px, m)
+      expect(px[0]).toBe(255)
+      expect(px[1]).toBe(255)
+      expect(px[2]).toBe(255)
+    }
+  })
+
   it('clamps instead of wrapping', () => {
     const m = parseMatrix(CVD_FILTERS.deuteranomaly)
     const px = new Uint8ClampedArray([255, 255, 255, 255])
@@ -53,3 +98,4 @@ describe('cvdSimulation', () => {
     }
   })
 })
+

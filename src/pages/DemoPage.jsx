@@ -11,10 +11,12 @@ import { useToast } from '../components/ui/Toast'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { processImage, isApiConfigured } from '../lib/api'
 import { PROCESS_DEFAULTS } from '../lib/processDefaults'
+import { getCvdMatrix } from '../lib/cvdSimulation'
 
 // ── CVD filter matrices ────────────────────────────────────────────────────────
 const CVD_MATRIX = {
-  deutan: '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
+  deutan: getCvdMatrix(1.0, 'deutan'),
+  protan: getCvdMatrix(1.0, 'protan'),
 }
 
 // ── Framework stage definitions ─────────────────────────────────────────────────
@@ -200,7 +202,7 @@ function ImagePair({ leftSrc, rightSrc, leftLabel, rightLabel, cvdType, rightFil
     <div className="flex-1 flex flex-col sm:flex-row gap-3 min-h-0">
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <defs>
-          <filter id="demo-cvd">
+          <filter id="demo-cvd" colorInterpolationFilters="linearRGB">
             <feColorMatrix type="matrix" values={matrix} />
           </filter>
         </defs>
