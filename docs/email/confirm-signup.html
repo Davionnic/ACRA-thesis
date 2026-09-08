@@ -1,0 +1,39 @@
+<!-- Supabase template: "Confirm signup"
+     Paste this whole file into the Message body box.
+     {{ .ConfirmationURL }} is the only variable this template needs -- Supabase
+     swaps it for the real one-time link when it sends the mail. Do not rename it.
+     Inline styles only: Gmail and Outlook strip <style> blocks. -->
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:32px 0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e3e8ec;border-radius:12px;overflow:hidden">
+      <tr><td style="height:4px;background:linear-gradient(90deg,#f97316,#0694b9,#f59e0b)"></td></tr>
+      <tr><td style="padding:32px">
+        <p style="margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#0f1c22">ACRA</p>
+        <p style="margin:0 0 24px;font-size:13px;color:#6b7a83">Color accessibility for everyone.</p>
+
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#28363d">
+          Confirm this email address to finish creating your ACRA account.
+        </p>
+
+        <p style="margin:0 0 24px">
+          <a href="{{ .ConfirmationURL }}"
+             style="display:inline-block;background:#0694b9;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px">
+            Confirm my email
+          </a>
+        </p>
+
+        <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#6b7a83">
+          If the button does not work, paste this into your browser:
+        </p>
+        <p style="margin:0 0 24px;font-size:12px;line-height:1.5;word-break:break-all;color:#0694b9">
+          {{ .ConfirmationURL }}
+        </p>
+
+        <p style="margin:0;font-size:12px;line-height:1.6;color:#8b979e;border-top:1px solid #eef2f4;padding-top:16px">
+          Did not sign up? Ignore this email and nothing is created.
+          ACRA is a student research project and is not a medical device.
+        </p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
