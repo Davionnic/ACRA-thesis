@@ -173,7 +173,14 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         onClick={() => !disabled && inputRef.current?.click()}
-        onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !disabled) inputRef.current?.click() }}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !disabled) {
+            // Space on a real <button> does not scroll; on a div with
+            // role="button" it still does unless we stop it.
+            e.preventDefault()
+            inputRef.current?.click()
+          }
+        }}
         className={[
           'relative flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-lg px-6 cursor-pointer transition-colors duration-150',
           grow ? 'flex-1 min-h-[180px]' : 'py-12',
