@@ -38,6 +38,21 @@ One at a time, top to bottom. Nothing here is started unless it says so.
 
 ## Model
 
+**Production already runs v17** -- the best model on the bench. The health
+endpoint's `acra_medium_v7_best.onnx` is a misleading destination filename;
+the Dockerfile downloads `acra_v17_1536.onnx` into it. No swap was needed.
+Full analysis of why v23 regressed: `docs/MODEL-REGRESSION.md`.
+
+New model tasks, in order:
+- [ ] **Decisive experiment:** train the current config on `acra-drei-v3` alone.
+      Same code, same budget, Andrei-only labels. ~0.82 confirms the andrei+mary
+      merge is the regression; ~0.63 means the labels were always this noisy.
+- [ ] **Reconcile the two annotators' rules** before merging datasets again.
+      v11 has 3x the images and scores 0.19 mAP50 lower, because label
+      disagreements per image went 0.33 -> 2.10.
+- [ ] Rename the deployed model file to say what it is -- but only together
+      with the path `main.py` opens, or the service boots with no model.
+
 **v24 is RUNNING** (`johnandreimartinez/acra-train-v24`, pushed 2026-09-08).
 Check with `kaggle kernels status johnandreimartinez/acra-train-v24`.
 
