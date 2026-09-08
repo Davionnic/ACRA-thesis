@@ -1,14 +1,14 @@
 """
 fcm.py
 ------
-Gallo, Dave Andre A. — Track A, Stage 4
+Gallo, Dave Andre A. - Track A, Stage 4
 
 Fuzzy C-Means clustering of ROI pixels in CIELAB space.
-Soft membership enables smooth reconstruction — edge pixels
+Soft membership enables smooth reconstruction - edge pixels
 belong partially to multiple clusters for seamless blending.
 
 Parameters:
-    m = 2       (fuzziness — standard value)
+    m = 2       (fuzziness - standard value)
     ε = 0.001   (convergence threshold)
     max_iter = 100
     n_clusters = 5 (normal ROI), 3 (small ROI < 32x32)
@@ -24,7 +24,7 @@ def _kmeans_plus_plus_init_fast(
     rng: np.random.Generator
 ) -> np.ndarray:
     """
-    Vectorized k-means++ — faster for large pixel arrays.
+    Vectorized k-means++ - faster for large pixel arrays.
     """
     n_points = data.shape[0]
     idx = rng.integers(0, n_points)
@@ -52,13 +52,13 @@ def _compute_memberships(
     m: float = 2.0
 ) -> np.ndarray:
     """
-    Membership update rule (fully vectorized — no per-pixel Python loop):
+    Membership update rule (fully vectorized - no per-pixel Python loop):
         w_ij = 1 / Σ_k (||x_i - c_j|| / ||x_i - c_k||)^(2/(m-1))
 
     Returns membership matrix W, shape (N, n_clusters), rows sum to 1.
     """
     # Squared pairwise distances via the expansion ||x-c||² = ||x||² - 2x·c + ||c||²
-    # — a single BLAS matmul instead of an (N, K, 3) broadcast, and no sqrt,
+    # - a single BLAS matmul instead of an (N, K, 3) broadcast, and no sqrt,
     # since w_ij ∝ d^(-2/(m-1)) can be computed from d² directly.
     d32 = data.astype(np.float32, copy=False)
     c32 = centers.astype(np.float32, copy=False)
@@ -75,7 +75,7 @@ def _compute_memberships(
 
     safe_sq = np.maximum(sq_dists, 1e-10)
     if m == 2.0:
-        inv_dists = 1.0 / safe_sq               # d^-2 — fast path, no pow
+        inv_dists = 1.0 / safe_sq               # d^-2 - fast path, no pow
     else:
         inv_dists = safe_sq ** (-1.0 / (m - 1.0))
     W = inv_dists / inv_dists.sum(axis=1, keepdims=True)

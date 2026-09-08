@@ -43,11 +43,11 @@ export function MetricsPanel({ metrics }) {
   const cards = [
     {
       label: 'Color Separation Gain',
-      value: noConflicts ? 'None' : (delta_e_improvement?.toFixed(1) ?? '—'),
+      value: noConflicts ? 'None' : (delta_e_improvement?.toFixed(1) ?? '-'),
       target: '> 15 improvement, or post ≥ 20, or no conflicts',
       pass: passesDeImprovement(metrics),
       explanation: noConflicts
-        ? 'No conflicting color pairs detected — image is already CVD-safe.'
+        ? 'No conflicting color pairs detected - image is already CVD-safe.'
         : 'Simulated color-distance gain after re-encoding. Passes if improvement > 15 or mean post-encoding ΔE₀₀ ≥ 20.',
     },
     {
@@ -56,19 +56,19 @@ export function MetricsPanel({ metrics }) {
         ? 'None'
         : conflict_resolution_rate != null
           ? `${(conflict_resolution_rate * 100).toFixed(1)}%`
-          : '—',
+          : '-',
       target: 'Target: > 80%',
       pass: passesResolution(metrics),
       explanation: noConflicts
-        ? 'No conflicting color pairs detected — image is already CVD-safe.'
+        ? 'No conflicting color pairs detected - image is already CVD-safe.'
         : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
     },
     {
       label: 'Naturalness (ΔE₀₀)',
-      value: naturalness_preservation?.toFixed(1) ?? '—',
+      value: naturalness_preservation?.toFixed(1) ?? '-',
       target: 'Target: < 12',
       pass: passesNaturalness(metrics),
-      explanation: 'Mean CIEDE2000 drift between original and corrected cluster centers — lower means more natural output for normal-vision viewers.',
+      explanation: 'Mean CIEDE2000 drift between original and corrected cluster centers - lower means more natural output for normal-vision viewers.',
       lowerIsBetter: true,
     },
   ]
@@ -82,12 +82,12 @@ export function MetricsPanel({ metrics }) {
       </div>
 
       <div className="flex flex-wrap gap-6 px-1">
-        <StatItem label="Regions Detected" value={boxes_detected ?? '—'} />
-        <StatItem label="Conflicts Found" value={noConflicts ? 'None' : (conflicts_found ?? '—')} />
-        <StatItem label="Clusters Used" value={auto_clusters ?? '—'} />
+        <StatItem label="Regions Detected" value={boxes_detected ?? '-'} />
+        <StatItem label="Conflicts Found" value={noConflicts ? 'None' : (conflicts_found ?? '-')} />
+        <StatItem label="Clusters Used" value={auto_clusters ?? '-'} />
         <StatItem
           label="Inference Time"
-          value={inference_ms != null ? `${inference_ms.toFixed(0)} ms` : '—'}
+          value={inference_ms != null ? `${inference_ms.toFixed(0)} ms` : '-'}
         />
       </div>
     </div>

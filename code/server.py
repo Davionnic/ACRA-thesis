@@ -1,5 +1,5 @@
 """
-server.py — Simple local test runner for ACRA backend.
+server.py - Simple local test runner for ACRA backend.
 
 Automatically runs inside the local .venv virtualenv, frees port 8000,
 and starts Uvicorn cleanly.

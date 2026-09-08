@@ -34,7 +34,7 @@ export default function LoginPage() {
     if (params.get('expired') === '1') {
       toast('Session expired. Please sign in again.', 'warning')
     }
-  }, []) // intentionally empty — only on mount
+  }, []) // intentionally empty - only on mount
 
   function validate() {
     const e = {}
@@ -96,7 +96,7 @@ export default function LoginPage() {
       className="min-h-dvh flex items-center justify-center p-4 relative overflow-hidden"
       style={{ background: 'rgb(var(--bg-base))' }}
     >
-      {/* Ambient glow — decorative only */}
+      {/* Ambient glow - decorative only */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -108,7 +108,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md relative">
         {/* Brand mark */}
         <div className="text-center mb-8 flex flex-col items-center gap-2">
-          {/* Spectral dots — CVD channels ACRA works with (decorative) */}
+          {/* Spectral dots - CVD channels ACRA works with (decorative) */}
           <div aria-hidden="true" className="flex items-center gap-1.5 mb-2">
             <span className="w-3 h-3 rounded-full" style={{ background: 'rgba(249,115,22,0.85)', filter: 'blur(0.5px)' }} />
             <span className="w-3.5 h-3.5 rounded-full" style={{ background: 'rgba(6,148,185,0.9)' }} />

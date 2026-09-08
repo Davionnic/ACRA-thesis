@@ -187,11 +187,11 @@ Page
 
 3.7 YOLOv8m Architecture Components and Their Roles in ACRA . . . . . . . . . . . . . . . 69
 
-3.8 CNN Training Configuration — Training Stage 1 and Training Stage 2 . . . . . . . . 71
+3.8 CNN Training Configuration - Training Stage 1 and Training Stage 2 . . . . . . . . 71
 
 3.9 ISO/IEC 25010 Quality Characteristics and Evaluation Instruments for ACRA 81
 
-3.10 CNN Evaluation Metrics — Thresholds and Interpretation . . . . . . . . . . . . . . . . . . . . . 84
+3.10 CNN Evaluation Metrics - Thresholds and Interpretation . . . . . . . . . . . . . . . . . . . . . 84
 
 3.11 Evaluation Conditions for ∆E Improvement per Conflict Pair . . . . . . . . . . . . . . . . . . 85
 
@@ -271,7 +271,7 @@ The importance of public infrastructure in supporting efficient transportation, 
 
 ing disaster readiness, and ensuring quick evacuations during emergencies cannot be
 
-overstated—and all rely heavily on color-coded regulatory signage such as transportation
+overstated-and all rely heavily on color-coded regulatory signage such as transportation
 
 maps, disaster readiness posters, and emergency exit signs. Despite the abundance of
 
@@ -283,7 +283,7 @@ ity in real-world situations. Failure to properly contrast brightness in color c
 
 can cause what is known as a "perceptual collapse" for people with color vision deficiency
 
-(CVD) — meaning they will not be able to distinguish important safety information. This
+(CVD) - meaning they will not be able to distinguish important safety information. This
 
 risk is further exacerbated by variable outdoor lighting conditions that obscure signage
 
@@ -335,7 +335,7 @@ Neural Network (CNN) for semantic region detection, Fuzzy C-Means (FCM) clusteri
 
 smooth color segmentation, and the Machado et al. (2009) continuous simulation model.
 
-The primary objective of this study is to develop a computational tool—ACRA—that uti-
+The primary objective of this study is to develop a computational tool-ACRA-that uti-
 
 lizes YOLOv8 object detection alongside a hybrid, two-pass color evaluation system. To
 
@@ -345,7 +345,7 @@ ple CIE76 metric.
 
 It then applies the more sophisticated CIEDE2000 metric to confirm
 
-whether a genuine conflict exists — that is, whether two colors would appear indistin-
+whether a genuine conflict exists - that is, whether two colors would appear indistin-
 
 guishable to someone with Deutan-type color vision deficiency. If a clash is detected for
 
@@ -361,15 +361,15 @@ Project Context
 
 The Adaptive Color Re-Encoding Algorithm (ACRA) framework is set up to function
 
-within the regulatory landscape of the Philippines — where color-coded systems are
+within the regulatory landscape of the Philippines - where color-coded systems are
 
 required for public safety, institutional compliance and urban way-finding. Even though
 
 standard signage is the main focus of attention, the scope of the system extends to com-
 
-plicated public visual materials — including infographics, evacuation maps and safety
+plicated public visual materials - including infographics, evacuation maps and safety
 
-posters — where color-only encoding quite often doesn’t meet accessibility requirements
+posters - where color-only encoding quite often doesn’t meet accessibility requirements
 
 for people with color vision deficiency (CVD).
 
@@ -383,7 +383,7 @@ Yellow bins are for infectious and pathological waste. Orange bins are for radio
 
 waste. Red bins are for sharps and other hazardous materials. The correct colors must
 
-be used in other areas of healthcare facilities as well—including medical infographics,
+be used in other areas of healthcare facilities as well-including medical infographics,
 
 hospital maps, and emergency safety signs. Using these colors incorrectly can lead to
 
@@ -393,11 +393,11 @@ cussions.
 
 Disaster Preparedness and Public Safety (PAGASA & LGUs): National rainfall warnings
 
-rely upon a tri-color alert arrangement — Yellow (awareness), Orange (preparation), and
+rely upon a tri-color alert arrangement - Yellow (awareness), Orange (preparation), and
 
 Red (emergency). Adaptive Color Re-Encoding Algorithm (ACRA) explores how these
 
-alerts are converted into community-based materials — disaster preparedness posters,
+alerts are converted into community-based materials - disaster preparedness posters,
 
 evacuation maps and barangay hall announcements. To people with Deuteranomaly and
 
@@ -405,17 +405,17 @@ Deuteranopia, transitions between these alert colors themselves are going to bec
 
 3
 
-very hard to see — particularly if red hues appear as lessened variants of nearby colors.
+very hard to see - particularly if red hues appear as lessened variants of nearby colors.
 
 Transportation and Urban Wayfinding (DPWH & Metro Rail): Philippine public infrastruc-
 
-ture relies upon standardized colors for regulatory requirements — traffic signs, warning
+ture relies upon standardized colors for regulatory requirements - traffic signs, warning
 
-signs — and also for navigational aids like railway maps, road safety infographics and
+signs - and also for navigational aids like railway maps, road safety infographics and
 
 pedestrian navigation systems. Such materials are very susceptible to environmental de-
 
-terioration — where street lights and glare lead to reduced contrast necessary to help
+terioration - where street lights and glare lead to reduced contrast necessary to help
 
 individuals with color vision deficiencies get really essential details.
 
@@ -423,7 +423,7 @@ Local Government and Public Service Graphics: The project context includes a bro
 
 range of Philippine regulatory graphics found in community centers and government of-
 
-fices — fire exit diagrams, safety infographics, and public service announcements that rely
+fices - fire exit diagrams, safety infographics, and public service announcements that rely
 
 on color distinctions falling within the spectral overlap of deficient retinal cone response.
 
@@ -439,7 +439,7 @@ real-world photographs and institution-sourced digital materials of Philippine p
 
 materials across diverse environmental conditions and source types. These images are
 
-used exclusively to build and annotate a labeled dataset for training YOLOv8m — the
+used exclusively to build and annotate a labeled dataset for training YOLOv8m - the
 
 CNN responsible for identifying color-critical regions of interest. Model training, server-
 
@@ -515,7 +515,7 @@ of public spaces.
 
 Institutions. Government agencies, hospitals, and organizations visible to the public can
 
-identify color conflicts in their existing materials and apply targeted corrections — support-
+identify color conflicts in their existing materials and apply targeted corrections - support-
 
 ing accessibility compliance without requiring completely new designs of existing visual
 
@@ -757,7 +757,7 @@ ulation (2009), CIEDE2000 (∆E00) and CIE76 (∆E∗
 
 mathematically accurate and perceptually effective color enhancement, while the core
 
-contribution — Adaptive Color Re-Encoding — applies luminance within LCH color space
+contribution - Adaptive Color Re-Encoding - applies luminance within LCH color space
 
 to increase perceptual distinguishability between conflicting color pairs while preserving
 
@@ -769,7 +769,7 @@ Users submit images of real-world public visual materials directly through the b
 
 based interface. All CNN inference, CVD simulation, re-encoding, and metric computation
 
-are executed server-side. Outputs — re-encoded images and ∆E metrics — are stored
+are executed server-side. Outputs - re-encoded images and ∆E metrics - are stored
 
 in Supabase Storage and PostgreSQL, accessible to registered users through a browser-
 
@@ -789,9 +789,9 @@ load via the React web interface, serving as the submission method for general u
 
 institutions. All submitted images route through the same server-side ACRA framework,
 
-which produces ACRA output — corrected images and Computational Color Conflict Met-
+which produces ACRA output - corrected images and Computational Color Conflict Met-
 
-rics — for every uploaded image. Both single and bulk image uploads are supported by
+rics - for every uploaded image. Both single and bulk image uploads are supported by
 
 the system web interface; bulk sessions are restricted to 50 photos with a maximum file
 
@@ -905,11 +905,11 @@ Human Visual Perception and Color Vision Deficiency (Daltonism)
 
 The human eye really sees color through three kinds of photoreceptive cells in the
 
-retina known as cone cells — each one responding to a very specific range of light wave-
+retina known as cone cells - each one responding to a very specific range of light wave-
 
 lengths themselves. They’re divided into long-wavelength (L), medium-wavelength (M),
 
-and short-wavelength (S) cones — with peak sensitivities right around 560 nm, 530 nm,
+and short-wavelength (S) cones - with peak sensitivities right around 560 nm, 530 nm,
 
 and 425 nm respectively (Zhang et al., 2024). This three-channel system is the physio-
 
@@ -917,7 +917,7 @@ logical base for what is generally called the trichromatic theory of color visio
 
 first proposed by Thomas Young in 1802 and then further developed by Hermann von
 
-Helmholtz — which shows that the actual perception of color comes from the brain’s in-
+Helmholtz - which shows that the actual perception of color comes from the brain’s in-
 
 terpretation of the total ratio of signals produced by the three cone types themselves
 
@@ -933,9 +933,9 @@ Color can be represented computationally in a variety of ways and the choice of 
 
 model has quite specific implications for how well it truly reflects the human visual ex-
 
-perience. The RGB model — which constructs color by combining the red, green, and
+perience. The RGB model - which constructs color by combining the red, green, and
 
-blue channel values — is widely used in display technology and digital imaging but was
+blue channel values - is widely used in display technology and digital imaging but was
 
 14
 
@@ -953,15 +953,15 @@ to roughly equal subjective color differences perceived by an observer with typi
 
 vision (ITOHI, 2024).
 
-In this space, the L axis stands for lightness — ranging from the
+In this space, the L axis stands for lightness - ranging from the
 
-absolute black of 0 to the perfect white of 100 — whilst the a and b axes capture the
+absolute black of 0 to the perfect white of 100 - whilst the a and b axes capture the
 
 red-green and blue-yellow hue dimensions. For accessibility the L axis is of the highest
 
 importance: research is continually showing that for individuals who really struggle to dis-
 
-tinguish certain hues the difference in brightness — or luminance contrast — between
+tinguish certain hues the difference in brightness - or luminance contrast - between
 
 adjacent colors remains their most reliable visual cue (W3C WAI, 2023).
 
@@ -969,7 +969,7 @@ Color Vision Deficiency (CVD), also well-known as color blindness or Daltonism, 
 
 curs when the three cone types are either absent, damaged or function with shifted spec-
 
-tral sensitivities. Daltonism is broadly categorized into Protan and Deutan subtypes —
+tral sensitivities. Daltonism is broadly categorized into Protan and Deutan subtypes -
 
 both affecting the red-green channel itself. Protanopia occurs when there are no L cones,
 
@@ -995,13 +995,13 @@ ital color vision deficiency (CVD) cases (Almustanyir, 2025). A critical epidemi
 
 15
 
-distinction should be noted — among all red-green deficiencies, deuteranomaly is the
+distinction should be noted - among all red-green deficiencies, deuteranomaly is the
 
 most prevalent subtype, followed by deuteranopia, protanomaly, and protanopia in that
 
 order (Almustanyir, 2025; VisionCenter, 2025). Almustanyir (2025) confirms that deu-
 
-tan deficiencies — collectively comprising deuteranomaly and deuteranopia — are more
+tan deficiencies - collectively comprising deuteranomaly and deuteranopia - are more
 
 common than their protan counterparts across all documented global populations, with
 
@@ -1019,9 +1019,9 @@ less than 0.5% females ones have estimated levels of CVD at around 300 million p
 
 all over (VisionCenter, 2025).
 
-In the Philippines specifically, an estimated 2.83% of the population — approximately
+In the Philippines specifically, an estimated 2.83% of the population - approximately
 
-3 million Filipinos — are considered to be color blind (ColorblindGuide, 2024). Nationally,
+3 million Filipinos - are considered to be color blind (ColorblindGuide, 2024). Nationally,
 
 no established screening program for color vision deficiency currently exists in the Philip-
 
@@ -1033,7 +1033,7 @@ lence figure originates from Cruz et al.
 
 (2010), who reported a color vision deficiency
 
-(CVD) rate of 5.17% among male high school students in Manila — a figure itself that has
+(CVD) rate of 5.17% among male high school students in Manila - a figure itself that has
 
 never been updated by a subsequent population-level study, illustrating how profoundly
 
@@ -1051,7 +1051,7 @@ barriers in how individuals with color vision deficiency (CVD) perceived and int
 
 16
 
-visual materials in everyday Metro Manila locations — underscoring that the accessibility
+visual materials in everyday Metro Manila locations - underscoring that the accessibility
 
 problem is not theoretical, but is an active, documented issue experienced by Filipinos
 
@@ -1099,17 +1099,17 @@ nication materials should be accessible to almost all users without needing spec
 
 justments or having completely different designs for each individual (NCDA, 2024). When
 
-this principle is applied to public visual materials — especially safety signs, transit maps,
+this principle is applied to public visual materials - especially safety signs, transit maps,
 
 17
 
-disaster preparedness posters and institutional charts — it means that color should never
+disaster preparedness posters and institutional charts - it means that color should never
 
 represent the sole means of communicating information itself.
 
 International guidelines
 
-have long recognized this imperative — though such guidelines exist, a very poor color
+have long recognized this imperative - though such guidelines exist, a very poor color
 
 contrast constitutes the single most common accessibility failure in digital design - iden-
 
@@ -1147,7 +1147,7 @@ In the Philippines, the main legislative tool for actual physical accessibility 
 
 Pambansa Bilang 344 (BP 344), often called the Accessibility Law. It requires that both
 
-public and private spaces - from buildings to transport systems — be created so that they
+public and private spaces - from buildings to transport systems - be created so that they
 
 may be used by people with disabilities (NCDA, n. d.). By 2024, the law’s Implement-
 
@@ -1163,7 +1163,7 @@ come necessities for building plan approval and occupancy certification (NCDA, 2
 
 Among the very significant changes brought in is the requirement that transparent glass
 
-panels will maintain at least 30% luminance contrast against surrounding surfaces — a
+panels will maintain at least 30% luminance contrast against surrounding surfaces - a
 
 provision that signals a shift in regulatory direction in the Philippines to brightness-based
 
@@ -1177,13 +1177,13 @@ give particular guidance on color accessibility for individuals with Color Visio
 
 nor do they establish computational methods for evaluating color conflicts in actually de-
 
-ployed materials — such as healthcare graphics, disaster preparedness posters or mass
+ployed materials - such as healthcare graphics, disaster preparedness posters or mass
 
 transit maps. This legislative gap is really quite crucial in a country where color-coded
 
-systems are ordered across all government agencies — from the Department of Health’s
+systems are ordered across all government agencies - from the Department of Health’s
 
-color scheme for segregating waste to PAGASA’s three-color rainfall alert gradient — yet
+color scheme for segregating waste to PAGASA’s three-color rainfall alert gradient - yet
 
 where there is no one standardized frame of reference for testing out whether these color
 
@@ -1245,15 +1245,15 @@ actually cause harm.
 
 Color Visibility for Deutan Color Vision Deficiency
 
-Among all red-green color vision deficiencies, Deutan subtypes — deuteranomaly and
+Among all red-green color vision deficiencies, Deutan subtypes - deuteranomaly and
 
-deuteranopia — are particularly important for seeing public visual material, because the
+deuteranopia - are particularly important for seeing public visual material, because the
 
 specific hue confusions they create are quite different from those linked to Protan condi-
 
 tions. While protanopia basically reduces the light response to long-wavelength (red) light
 
-— causing reds to look untypically dark — deuteranopia results from the absence of M
+- causing reds to look untypically dark - deuteranopia results from the absence of M
 
 cones and does not really change our overall perception of lightness; instead, it causes
 
@@ -1267,7 +1267,7 @@ CIELAB color space will be very compressed: colors that a trichromat sees as sha
 
 different in hue - such as a highly colored red safety sign on a green background, or a
 
-yellow danger marker on a green field — will be rendered percievably identical or virtually
+yellow danger marker on a green field - will be rendered percievably identical or virtually
 
 so, depending on the degree of M-cone shift (Almustanyir, 2025). This hue compression
 
@@ -1281,17 +1281,17 @@ Implications of this perceptual pattern for color re-encoding are very significa
 
 Deutan vision retain its luminance sensitivity while losing red-green hue discrimination,
 
-interventions based purely on hue rotation — shifting reds towards orange or greens to-
+interventions based purely on hue rotation - shifting reds towards orange or greens to-
 
-wards blue — will give visible but semantically deceptive results when not accompanied
+wards blue - will give visible but semantically deceptive results when not accompanied
 
 by a luminance contrast adjustment (Machado et al., 2009; Muratbekova et al., 2025).
 
 Research in perceptual color modelling has shown that an increase in the luminance dif-
 
-ference between colors situated within the Deutan confusion zone — specifically along the
+ference between colors situated within the Deutan confusion zone - specifically along the
 
-protan and deutan confusion lines defined in the CIE xy chromaticity diagram — makes
+protan and deutan confusion lines defined in the CIE xy chromaticity diagram - makes
 
 for much improved distinguishability for Deutan observers without demanding an entirely
 
@@ -1587,7 +1587,7 @@ fore. For this particular stage, ACRA takes a lighter route toward the same goal
 
 Varghese & Sambath, 2024) followed by Fuzzy C-Means clustering (Bezdek, 1981) to
 
-break down color structure within each region — separating color-communicative regions
+break down color structure within each region - separating color-communicative regions
 
 from non-informational ones without full pixel-level segmentation (Rigos et al., 2020).
 
@@ -1693,9 +1693,9 @@ real-time IoT-integrated compliance monitoring, identify mAP50 as the standard b
 
 metric for coarse localization assessment. For ACRA’s five-class custom dataset of ap-
 
-proximately 2,000 images derived from Filipino institutional materials—a domain without
+proximately 2,000 images derived from Filipino institutional materials-a domain without
 
-an existing labeled benchmark—a pass floor of 0.50 and a performance target of 0.70 are
+an existing labeled benchmark-a pass floor of 0.50 and a performance target of 0.70 are
 
 calibrated as defensible thresholds. Values below 0.50 indicate that the model fails to de-
 
@@ -2201,11 +2201,11 @@ ColorblindGuide, 2024). This physiological asymmetry is compounded by the near-t
 
 absence of CVD-aware design in Philippine public visual materials: the color-coded sys-
 
-tems mandated across government agencies — PAGASA’s tri-color rainfall alert gradient,
+tems mandated across government agencies - PAGASA’s tri-color rainfall alert gradient,
 
 the Department of Health’s waste segregation scheme, and DPWH and metro rail nav-
 
-igational signage — each rely on color distinctions that fall directly within the Deutan
+igational signage - each rely on color distinctions that fall directly within the Deutan
 
 confusion zone (Apostol et al., 2022; Engeset et al., 2022). The 2024 revised Implement-
 
@@ -2279,7 +2279,7 @@ A second gap lies in the near-total absence of semantic awareness in existing co
 
 accessibility tools. As Jamil and Denes (2024) demonstrated, universal high-contrast
 
-operating system modes — the most widely deployed current intervention — frequently
+operating system modes - the most widely deployed current intervention - frequently
 
 destroy meaningful visual cues by applying indiscriminate contrast transformations across
 
@@ -2347,7 +2347,7 @@ but will only target those areas that contain valuable information. Perceptually
 
 tent regional segmentation is made possible by Fuzzy C-Means clustering in the CIELAB
 
-space. Third, the system deploys entirely on a cloud-based FastAPI architecture — a
+space. Third, the system deploys entirely on a cloud-based FastAPI architecture - a
 
 separation of client-side image submission from server-side inference validated by Jouini
 
@@ -2399,9 +2399,9 @@ whereby an instrument aligned with ISO/IEC 25010, described later on in the chap
 
 used for this purpose and contains a Likert scale. The objective tier comprises CNN de-
 
-tection performance — Precision, Recall, F1-Score, mAP50, and mAP50-95 — together
+tection performance - Precision, Recall, F1-Score, mAP50, and mAP50-95 - together
 
-with re-encoding performance metrics — ∆E00 color-difference improvement, conflict res-
+with re-encoding performance metrics - ∆E00 color-difference improvement, conflict res-
 
 olution rate, and naturalness preservation. The objective tier is set up and documented in
 
@@ -2419,9 +2419,9 @@ velopment Lifecycle (SDLC), which is aligned with Agile principles. This model w
 
 42
 
-lected for ACRA because its two principal components — the YOLOv8m convolutional
+lected for ACRA because its two principal components - the YOLOv8m convolutional
 
-neural network and the adaptive re-encoding framework — were developed in parallel
+neural network and the adaptive re-encoding framework - were developed in parallel
 
 and closely interdependent, necessitating a lifecycle structure capable of managing over-
 
@@ -2443,7 +2443,7 @@ prior to the technical documentation in subsequent sections.
 
 The development process is governed by an Iterative and Incremental Software De-
 
-velopment Life Cycle (SDLC) — a model in which the system is developed and delivered
+velopment Life Cycle (SDLC) - a model in which the system is developed and delivered
 
 through successive cycles, each producing a working, assessable version refined on the
 
@@ -2496,9 +2496,9 @@ ACRA is scoped to develop single still-frame images from the Philippine public v
 
 44
 
-material — especially traffic and road signs, institutional brochures, food packaging, infor-
+material - especially traffic and road signs, institutional brochures, food packaging, infor-
 
-mative maps and color-coded public announcements — for Deutan-type color vision defi-
+mative maps and color-coded public announcements - for Deutan-type color vision defi-
 
 ciency, encompassing both deuteranopia and deuteranomaly itself. The system does not
 
@@ -2645,7 +2645,7 @@ The core problem ACRA addresses is the failure of existing public visual materia
 
 remain informative under color vision deficiency (CVD). Deuteranomaly and Deuteranopia
 
-— the two most prevalent forms of CVD — cause red-green confusion, a color pair that ap-
+- the two most prevalent forms of CVD - cause red-green confusion, a color pair that ap-
 
 pears throughout critical real-world information systems: traffic signage, pharmaceutical
 
@@ -2819,13 +2819,13 @@ tional graphics and institutional materials in annotation classes. The number of
 
 in the pre-augmentation dataset is 1,274, with a total of 33,774 annotations for all five
 
-detection classes. Post-augmentation via Roboflow — applying horizontal flip, ±15° rota-
+detection classes. Post-augmentation via Roboflow - applying horizontal flip, ±15° rota-
 
 tion, ±5° horizontal and vertical shear, hue shift of ±10°, ±15% saturation and brightness
 
 variation, ±10% exposure adjustment, up to 2.5px Gaussian blur, and up to 0.1% pixel
 
-noise, with three augmented outputs generated per training example — the final dataset
+noise, with three augmented outputs generated per training example - the final dataset
 
 expands to 3,312 images, split into a training set of 2,650 images (80%), a validation set
 
@@ -2867,7 +2867,7 @@ chronously executable in a scalable cloud environment.
 
 Theoretical Framework
 
-The CNN stage of ACRA is built on YOLOv8m — the medium variant of the YOLOv8
+The CNN stage of ACRA is built on YOLOv8m - the medium variant of the YOLOv8
 
 single-stage object detection architecture developed by Ultralytics (Jocher et al., 2023).
 
@@ -2889,7 +2889,7 @@ straints.
 
 YOLOv8m consists of three structural components that work together to produce bound-
 
-ing box predictions. The backbone — a CSPDarknet convolutional network — performs
+ing box predictions. The backbone - a CSPDarknet convolutional network - performs
 
 hierarchical feature extraction, learning to identify edges, textures, shapes, and semantic
 
@@ -2899,7 +2899,7 @@ implemented as a C2f Feature Pyramid Network, combines these multi-scale feature
 
 maps to ensure consistent detection quality regardless of whether a region of interest
 
-appears large or small within the frame — a property critical for detecting both close-up
+appears large or small within the frame - a property critical for detecting both close-up
 
 signs and distant signage within the same image. Specifically trained for the five-class
 
@@ -3263,9 +3263,9 @@ in open-access network repositories. This combination was a deliberate methodolo
 
 choice. Field-captured images expose the model to the full, uncontrolled variability of
 
-real-world conditions — differences in sensor characteristics, focal behavior, lighting, and
+real-world conditions - differences in sensor characteristics, focal behavior, lighting, and
 
-color rendering across devices — while institution-sourced and online softcopy materials
+color rendering across devices - while institution-sourced and online softcopy materials
 
 expand class coverage and introduce visual characteristics that are difficult to reproduce
 
@@ -3289,7 +3289,7 @@ Data Sources and Capture Conditions
 
 Figure 3.3: Sample Data Collection Photos
 
-The bulk of the images came from direct field capture using smartphones — the
+The bulk of the images came from direct field capture using smartphones - the
 
 researchers brought these devices to road intersections, public buildings, institutional
 
@@ -3297,9 +3297,9 @@ premises, and commercial areas where the kinds of materials the system is design
 
 to process actually show up in daily life. Using multiple capture devices also introduced a
 
-useful layer of sensor-level variation — differences in color rendering, compression han-
+useful layer of sensor-level variation - differences in color rendering, compression han-
 
-dling, and dynamic range — that helps the model hold up across inputs from a range of
+dling, and dynamic range - that helps the model hold up across inputs from a range of
 
 devices rather than a single source.
 
@@ -3307,7 +3307,7 @@ No attempt was made to standardize or control lighting during field collection. 
 
 model is expected to operate across the full range of conditions encountered in real pub-
 
-lic environments — bright outdoor sunlight, overcast sky, indoor fluorescent lighting, and
+lic environments - bright outdoor sunlight, overcast sky, indoor fluorescent lighting, and
 
 shaded or mixed-light settings were all captured and retained. The focal distance was
 
@@ -3325,15 +3325,15 @@ surface glare were retained intentionally, on the basis that a model trained on 
 
 images is better equipped to handle imperfect real-world inputs. Only images that were
 
-entirely unreadable — where no recognizable visual content could be extracted — were
+entirely unreadable - where no recognizable visual content could be extracted - were
 
 removed from the set.
 
 The second source was softcopy public visual materials formally provided by partner
 
-institutions — Our Lady of Fatima University (OLFU), Quezon City government offices,
+institutions - Our Lady of Fatima University (OLFU), Quezon City government offices,
 
-select Barangay offices, and other institutions — supplemented by materials obtained
+select Barangay offices, and other institutions - supplemented by materials obtained
 
 from publicly available online repositories. These contributed institutional brochures, pub-
 
@@ -3343,9 +3343,9 @@ to track down through field collection alone, either because they are not posted
 
 or because consistent access to them in physical environments could not be guaranteed.
 
-The origin of each image — whether it was field-captured or obtained as softcopy from
+The origin of each image - whether it was field-captured or obtained as softcopy from
 
-an institution or online source — is kept on record so that the makeup of the training data
+an institution or online source - is kept on record so that the makeup of the training data
 
 can be traced back at any point.
 
@@ -3353,9 +3353,9 @@ Recognizing that certain material categories were difficult to encounter through
 
 planned field collection alone, the dataset was further supplemented through a controlled
 
-physical capture process. Specific traffic signs and standardized warning symbols — cat-
+physical capture process. Specific traffic signs and standardized warning symbols - cat-
 
-egories with lower natural encounter frequency in the field — were freshly printed on var-
+egories with lower natural encounter frequency in the field - were freshly printed on var-
 
 ious physical media, including A4 sheets and cardstock, and subsequently photographed
 
@@ -3444,14 +3444,14 @@ phanumeric content visible in the
 frame, provided the text appears in
 color
 Regions where color itself is the entire
-message — colored panels, bands,
+message - colored panels, bands,
 and zones where color carries mean-
 ing independent of text or symbol
 icons, pictograms, graphic sym-
 All
 bols, and government icons where the
 symbol carries meaning, provided the
-symbol appears in color — hazard tri-
+symbol appears in color - hazard tri-
 angles, medical crosses, emergency
 exit pictograms, government seals, of-
 ficial insignia, and any symbol regard-
@@ -3477,7 +3477,7 @@ color is purely decorative; no
 color to correct; black or white or
 fully achromatic symbols
 
-exclude-person Any real human visible in the frame —
+exclude-person Any real human visible in the frame -
 
 full body, partial body, face, or hand
 
@@ -3534,7 +3534,7 @@ notated by the researchers. These images were uploaded in batches that followed 
 
 order of the subject categories. Before the labeling, there were only five confirmed class
 
-names, written in lowercase letters with a hyphen included in each name — otherwise
+names, written in lowercase letters with a hyphen included in each name - otherwise
 
 any difference in capitalization might lead to the creation of a new class by Roboflow
 
@@ -3587,15 +3587,15 @@ One tight box around the seal
 
 One tight box around the text
 region
-Two separate boxes — one
+Two separate boxes - one
 per subject
-One tight box — graphic sym-
+One tight box - graphic sym-
 bol, not a person
-One tight box — illustrated
+One tight box - illustrated
 figure is a symbol
 Box over visible portion only
-— do not skip
-Never label — always back-
+- do not skip
+Never label - always back-
 ground
 Delete the image from the
 dataset
@@ -3624,7 +3624,7 @@ N/A
 
 Six rules govern all annotation work regardless of annotator. Boxes must be drawn
 
-tightly, with edges nearly touching the boundary of the object — loose boxes with large
+tightly, with edges nearly touching the boundary of the object - loose boxes with large
 
 margins teach the model incorrect object extents and directly degrade localization ac-
 
@@ -3640,9 +3640,9 @@ separate roi-object boxes are required; also, one front label box together with 
 
 warning label box should be used for such a product. Partial regions visible at image
 
-edges are labeled over their visible portion and not skipped. Background elements —
+edges are labeled over their visible portion and not skipped. Background elements -
 
-sky, road, wall, floor, grass — are never labeled under any class. The exclude-person
+sky, road, wall, floor, grass - are never labeled under any class. The exclude-person
 
 class is always applied when any part of a real person is visible, regardless of whether
 
@@ -3706,7 +3706,7 @@ tions applied across the five defined ACRA classes. A roi-object annotation (pur
 
 marks a no-U-turn regulatory sign mounted on a post, while a roi-color annotation (or-
 
-ange) captures a decorative green "SPEN" lettering installation along the roadside —
+ange) captures a decorative green "SPEN" lettering installation along the roadside -
 
 where color itself serves as the primary visual signal. The readable text region has been
 
@@ -3718,7 +3718,7 @@ and the arrow icons are annotated apart from everything else due to their differ
 
 mantic roles. The people and tricycle in the lower-left corner were each tagged under
 
-the exclude-person class — partial figures included — so they get screened out before
+the exclude-person class - partial figures included - so they get screened out before
 
 ACRA begins its analysis. This image alone captures nearly all five annotation classes
 
@@ -3807,7 +3807,7 @@ tained for both large close-up regions
 and small distant regions in the same
 frame
 Trained from scratch for ACRA’s 5-
-class task — output layer is incompat-
+class task - output layer is incompat-
 ible with pretrained weights and must
 be retrained
 
@@ -3863,16 +3863,16 @@ Training consisted of two stages:
 
 70
 
-Table 3.8: CNN Training Configuration — Training Stage 1 and Training Stage 2
+Table 3.8: CNN Training Configuration - Training Stage 1 and Training Stage 2
 
 Parameter
 
 Training Stage
 Frozen Backbone
 
-1 —
+1 -
 
-Training Stage 2 — Full
+Training Stage 2 - Full
 Fine-tuning
 
 Starting weights
@@ -3896,13 +3896,13 @@ Purpose
 16
 ∼1.5 hours
 Train detection head only
-— protects backbone fea-
+- protects backbone fea-
 tures from early noisy gra-
 dients
 
 Stage 1 best.pt
 
-None — entire network
+None - entire network
 trains
 30
 0.001
@@ -4182,7 +4182,7 @@ standardized framework for determining both the quality of a product and its use
 
 features. Adopting this framework ensures that the assessment of ACRA will have its
 
-basis in a well-known international standard — rather than in ad-hoc criteria.
+basis in a well-known international standard - rather than in ad-hoc criteria.
 
 The quality characteristics of relevance to ACRA comprise Functional Suitability, Per-
 
@@ -4295,7 +4295,7 @@ captured
 through a 4-point Likert survey admin-
 four respondent groups
 istered to all
-— IT Experts, Licensed Optometrists,
+- IT Experts, Licensed Optometrists,
 Graphic Designers, and Deutan-type
 Color Vision Deficiency (CVD) Respon-
 dents
@@ -4366,7 +4366,7 @@ tive color function exists. The precision should not be less than 0.60. Recall m
 
 the fraction of all real regions of interest in the test images that the model successfully
 
-detects—missed detections correspond directly to color vision deficiency (CVD) inacces-
+detects-missed detections correspond directly to color vision deficiency (CVD) inacces-
 
 82
 
@@ -4402,7 +4402,7 @@ mum (0.55) is 0.57, which is the minimum F1-Score ACRA requires.
 
 83
 
-Table 3.10: CNN Evaluation Metrics — Thresholds and Interpretation
+Table 3.10: CNN Evaluation Metrics - Thresholds and Interpretation
 
 Minimum (Pass)
 
@@ -4447,7 +4447,7 @@ tection quality across all 5
 classes jointly
 Stricter localization metric av-
 eraged across IoU 0.50–0.95
-— confirms predicted boxes
+- confirms predicted boxes
 are spatially tight, not
 just
 overlapping
@@ -4456,17 +4456,17 @@ tion that are genuine ROIs
 fraction
 real ROIs,
 Of all
-the model finds — low re-
+the model finds - low re-
 call means missed enhance-
 ments
 Harmonic mean of Precision
-and Recall — flags imbalance
+and Recall - flags imbalance
 between false positives and
 missed detections
 
 If mAP50 falls below 0.40 after Training Stage 1, training is halted and annotation qual-
 
-ity is reviewed before proceeding — at that performance level the bottleneck is labeling
+ity is reviewed before proceeding - at that performance level the bottleneck is labeling
 
 consistency rather than model capacity. If a specific class shows consistently low recall,
 
@@ -4804,9 +4804,9 @@ expert respondent groups in system evaluation studies.
 
 IT experts evaluate the system across all five ISO/IEC 25010 quality characteristics
 
-assigned to their group — Functional Suitability, Performance Efficiency, Interaction Ca-
+assigned to their group - Functional Suitability, Performance Efficiency, Interaction Ca-
 
-pability, Reliability, and Security — from a technical standpoint, assessing correctness
+pability, Reliability, and Security - from a technical standpoint, assessing correctness
 
 of system behavior, processing speed, interface quality, system stability, and data secu-
 
@@ -4826,11 +4826,11 @@ in actual graphic objects and re-encode them while preserving the semantic and a
 
 thetic integrity of the original design. As practitioners who regularly work with color-coded
 
-materials — including informational posters, safety signage, wayfinding systems, and in-
+materials - including informational posters, safety signage, wayfinding systems, and in-
 
 90
 
-stitutional brochures — graphic designers are positioned to validate the system against
+stitutional brochures - graphic designers are positioned to validate the system against
 
 the same categories of public visual materials it is designed to process. Their inclusion
 
@@ -4930,7 +4930,7 @@ characteristics over numerical representation (Memon et al., 2024). Usability re
 
 has shown that studies involving small, carefully selected samples can provide valid re-
 
-sults—indeed, Nielsen and Landauer (1993) have established that five users are sufficient
+sults-indeed, Nielsen and Landauer (1993) have established that five users are sufficient
 
 to identify most usability problems. Since the study employs purely descriptive statistics
 
@@ -4950,7 +4950,7 @@ lier in the previous section, this measuring instrument was selectively given to
 
 categories of respondents based on an evaluation of their expertise. IT experts, as do-
 
-main specialists, respond to items covering all five quality characteristics — Functional
+main specialists, respond to items covering all five quality characteristics - Functional
 
 Suitability, Performance Efficiency, Interaction Capability, Reliability, and Security. Li-
 
@@ -4968,9 +4968,9 @@ tics most directly measure the accessibility of the interface and the consistenc
 
 enhancement from the perspective of the system’s primary intended beneficiaries.
 
-For the objectives of this study — evaluating the developed system using ISO/IEC
+For the objectives of this study - evaluating the developed system using ISO/IEC
 
-25010 — structured Likert-scale instruments are employed to capture respondent percep-
+25010 - structured Likert-scale instruments are employed to capture respondent percep-
 
 tions of the system’s Functional Suitability, Performance Efficiency, Interaction Capability,
 
@@ -5317,7 +5317,7 @@ respondent group, considering only the ISO/IEC 25010 quality characteristics tha
 
 group is assigned, and not combining all of them into one total. This is necessary because
 
-the four respondent groups evaluate different subsets of the five quality characteristics —
+the four respondent groups evaluate different subsets of the five quality characteristics -
 
 IT experts evaluate all five (Functional Suitability, Performance Efficiency, Interaction Ca-
 
@@ -5327,7 +5327,7 @@ ability, Performance Efficiency, and Interaction Capability), graphic designers 
 
 two (Functional Suitability and Interaction Capability), and Deutan-type color vision defi-
 
-ciency (CVD) respondents evaluate two (Interaction Capability and Reliability) — making
+ciency (CVD) respondents evaluate two (Interaction Capability and Reliability) - making
 
 a unified cross-group grand mean methodologically unsound without this clarification. A
 
@@ -5345,7 +5345,7 @@ dent group perceives the system’s performance across the defined ISO/IEC 25010
 
 characteristics. Any characteristic-level or system-level weighted mean falling at or above
 
-2.51 — corresponding to the Agree interpretation — is considered a passing threshold
+2.51 - corresponding to the Agree interpretation - is considered a passing threshold
 
 indicating that the system satisfactorily meets the evaluated quality criterion from the per-
 
@@ -5353,7 +5353,7 @@ spective of the corresponding respondent group.
 
 Research Ethics
 
-All data from government-produced visual materials that are distributed publicly —
+All data from government-produced visual materials that are distributed publicly -
 
 such as traffic signs made by the Department of Public Works and Highways (DPWH),
 
@@ -5363,7 +5363,7 @@ Services Administration (PAGASA) and the Philippine Institute of Volcanology and
 
 mology (PHIVOLCS), and color-coded charts from Quezon City government offices and
 
-barangay units—are regarded as part of the public domain under Philippine legislation,
+barangay units-are regarded as part of the public domain under Philippine legislation,
 
 and thus were employed accordingly. The study did not collect or use any private, pro-
 
@@ -5409,13 +5409,13 @@ eligible participants. Participation is voluntary, and informed consent will be 
 
 each respondent prior to any evaluation activity. No personally identifiable data beyond
 
-professional credentials — used solely to verify inclusion eligibility — will be collected or
+professional credentials - used solely to verify inclusion eligibility - will be collected or
 
 retained beyond the evaluation period.
 
 The distinction between development and evaluation phases underpins the ethical
 
-classification within this study—with the former being regarded as non-human-subject
+classification within this study-with the former being regarded as non-human-subject
 
 research and the latter involving human respondents; therefore, the latter is conducted
 
@@ -5423,9 +5423,9 @@ under a structured, consent-based protocol.
 
 Images captured in public institutional settings may incidentally include people in the
 
-background. The exclude-person class — one of the five annotation classes in the CNN
+background. The exclude-person class - one of the five annotation classes in the CNN
 
-— ensures that no color enhancement is ever applied to any person found in an image,
+- ensures that no color enhancement is ever applied to any person found in an image,
 
 including their skin, hair, or clothing. Images showing recognizable individuals were not
 
@@ -5437,7 +5437,7 @@ All uploaded user images are stored in Supabase Storage with per-user path isola
 
 101
 
-tion enforced through Row Level Security — users can only access their own uploaded
+tion enforced through Row Level Security - users can only access their own uploaded
 
 images and results. Uploaded images are automatically and permanently deleted after
 
@@ -5457,7 +5457,7 @@ It is a
 
 computational tool created to improve the perceptual distinguishability of color in public
 
-visual materials for individuals with Daltonism — particularly the Deutan subtype. It does
+visual materials for individuals with Daltonism - particularly the Deutan subtype. It does
 
 not constitute a medical treatment, a clinical intervention, or a biological cure for any form
 

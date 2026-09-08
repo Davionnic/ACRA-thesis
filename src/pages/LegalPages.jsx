@@ -117,7 +117,7 @@ export function PrivacyPage() {
 
       <Section heading="What is collected">
         <List items={[
-          'Your email address and a password, so you can sign in. The password is stored by our authentication provider as a cryptographic hash — a scrambled form that cannot be turned back into your password. Nobody on the team can read it.',
+          'Your email address and a password, so you can sign in. The password is stored by our authentication provider as a cryptographic hash - a scrambled form that cannot be turned back into your password. Nobody on the team can read it.',
           'The images you upload, plus the processed versions ACRA generates from them.',
           'Basic technical records that any web server keeps, such as the time of a request, so the service can be kept running and abuse can be stopped.',
         ]} />
@@ -145,12 +145,12 @@ export function PrivacyPage() {
           site can function:
         </P>
         <List items={[
-          'Supabase — handles sign-in and stores your images.',
-          'Hugging Face — runs the server that processes your images.',
+          'Supabase - handles sign-in and stores your images.',
+          'Hugging Face - runs the server that processes your images.',
         ]} />
         <P>
           Both operate servers outside the Philippines, so your data is processed
-          abroad. Nothing else is loaded from a third party — the fonts and every
+          abroad. Nothing else is loaded from a third party - the fonts and every
           other asset are served from this site, so no outside company sees your
           visit.
         </P>
@@ -261,7 +261,7 @@ export function TermsPage() {
           The service may be slow, unavailable, or discontinued without notice. It
           runs on free hosting that sleeps when unused, so the first request after a
           quiet period can take a while. Do not rely on ACRA as your only copy of
-          anything — uploads are deleted automatically.
+          anything - uploads are deleted automatically.
         </P>
       </Section>
 

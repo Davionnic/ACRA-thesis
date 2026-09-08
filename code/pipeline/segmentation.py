@@ -1,18 +1,18 @@
 """
 segmentation.py
 ---------------
-Gallo, Dave Andre A. — YOLOv8 Semantic Segmentation + Per-ROI FCM
+Gallo, Dave Andre A. - YOLOv8 Semantic Segmentation + Per-ROI FCM
 
 Pipeline:
   1. YOLOv8 detects semantic regions (roi-symbol, roi-color, etc.)
   2. FCM runs *within* each detected region to find color sub-clusters
   3. Sub-clusters feed into the existing conflict-detection and LCH
-     re-encoding stages — only targeted poster regions are corrected
+     re-encoding stages - only targeted poster regions are corrected
 
 Color ROI fallback (HSV red/green thresholding) activates automatically
 when YOLO finds nothing, ensuring check/X marks are always captured.
 
-Uses onnxruntime directly — no ultralytics / PyTorch dependency.
+Uses onnxruntime directly - no ultralytics / PyTorch dependency.
 """
 
 import numpy as np
@@ -83,7 +83,7 @@ def _get_class_names(session) -> dict:
         import ast
         meta = session.get_modelmeta().custom_metadata_map
         # ultralytics exports names as a Python dict repr ({0: 'roi-color', ...}),
-        # which is not valid JSON — parse with literal_eval
+        # which is not valid JSON - parse with literal_eval
         parsed = ast.literal_eval(meta["names"])
         return {int(k): v for k, v in parsed.items()}
     except Exception:
@@ -125,7 +125,7 @@ def _preprocess(img_uint8: np.ndarray, input_size: int = 640):
 
 
 def _nms(boxes_xyxy: np.ndarray, scores: np.ndarray, iou_threshold: float = 0.45):
-    """Greedy NMS — returns indices of kept boxes."""
+    """Greedy NMS - returns indices of kept boxes."""
     if len(boxes_xyxy) == 0:
         return []
     x1, y1, x2, y2 = boxes_xyxy[:, 0], boxes_xyxy[:, 1], boxes_xyxy[:, 2], boxes_xyxy[:, 3]
@@ -233,7 +233,7 @@ def _bbox_to_color_mask(
     inside the box get cluster memberships and can be visibly recolored. This
     keeps only red/green foreground pixels inside the detected box.
 
-    Pass a precomputed `color_mask` when masking many boxes — the full-image
+    Pass a precomputed `color_mask` when masking many boxes - the full-image
     HSV analysis is by far the dominant cost and is identical for every box.
     """
     h, w = img_uint8.shape[:2]
@@ -361,7 +361,7 @@ def _hsv_rg_masks(
     green_sat_min: float = 0.10,
     val_min: float = 0.10,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """HSV red/green masks with no size filter. The expensive pass — call once per image."""
+    """HSV red/green masks with no size filter. The expensive pass - call once per image."""
     h, w = img_uint8.shape[:2]
     img_f = img_uint8.astype(np.float32) / 255.0
     r, g, b = img_f[..., 0], img_f[..., 1], img_f[..., 2]
@@ -475,14 +475,14 @@ def _get_yolo_masks(
         color_mask_all = np.clip(red_hsv + green_hsv, 0.0, 1.0)
         # Merge boxes of the same class into one mask. Detection-dense images
         # (infographics) can yield 50+ boxes; per-box ROIs each pay their own
-        # FCM run and weight column. Same-class regions share one FCM — the
+        # FCM run and weight column. Same-class regions share one FCM - the
         # dominant colors are the same and identical icons recolor uniformly.
         class_masks: Dict[str, np.ndarray] = {}
         for box_xyxy, class_name in zip(det_boxes, det_names):
             mask_f = _bbox_to_color_mask(box_xyxy, img_uint8, color_mask_all)
             if mask_f.sum() <= 0:
                 continue
-            # Feather only the box's local crop — the mask is zero elsewhere,
+            # Feather only the box's local crop - the mask is zero elsewhere,
             # so blurring the full image per box is wasted work.
             pad = int(round(soft_edge_radius * 4 + 2))
             cx1 = max(0, int(box_xyxy[0]) - pad)
@@ -601,7 +601,7 @@ def run_yolo_segmentation(
 
         # Split ROI pixels into chromatic (the colored cell) and neutral
         # (black/white text, ink, paper). The split only decides which pixels
-        # define each cluster *center* — text pixels must not contaminate the
+        # define each cluster *center* - text pixels must not contaminate the
         # colored center, and neutral centers stay near-zero-chroma so
         # reencoding._is_neutral() pins them. Per-pixel memberships are still
         # computed softly against ALL centers further below, so the text/
@@ -615,7 +615,7 @@ def run_yolo_segmentation(
         centers_out: List[np.ndarray] = []
         names_out: List[str] = []
 
-        # ── Chromatic sub-clusters — centers from chromatic pixels only ──────
+        # ── Chromatic sub-clusters - centers from chromatic pixels only ──────
         if clusters_per_roi is None:
             chrom_pixels = lab_flat[chrom_idx] if len(chrom_idx) else lab_flat[:0]
             target_k = estimate_n_clusters(chrom_pixels, k_min=2, k_max=8)
@@ -635,7 +635,7 @@ def run_yolo_segmentation(
                     f"{name} #{j + 1}" for j in range(len(roi_centers))
                 )
             except Exception:
-                # FCM failed — fall back to one mean center over all pixels.
+                # FCM failed - fall back to one mean center over all pixels.
                 chrom_idx = pixel_idx
                 neut_idx = pixel_idx[:0]
 
@@ -643,7 +643,7 @@ def run_yolo_segmentation(
             centers_out.append(lab_flat[chrom_idx].mean(axis=0)[None])
             names_out.append(name)
 
-        # ── Neutral clusters — text/ink (dark) and paper (light), kept apart ─
+        # ── Neutral clusters - text/ink (dark) and paper (light), kept apart ─
         if len(neut_idx):
             neut_L = lab_flat[neut_idx, 0]
             for sel, suffix in ((neut_L < 55.0, "text"), (neut_L >= 55.0, "paper")):
@@ -676,14 +676,14 @@ def run_yolo_segmentation(
     all_weights: List[np.ndarray] = []
     final_names: List[str] = []
 
-    # Background is always index 0 — single cluster, no FCM
+    # Background is always index 0 - single cluster, no FCM
     bg_mask_flat = masks_list[0].reshape(n_pixels).astype(np.float64)
     bg_center = (lab_flat * bg_mask_flat[:, None]).sum(axis=0) / max(bg_mask_flat.sum(), 1e-6)
     all_centers.append(bg_center[None])
     all_weights.append(bg_mask_flat[:, None])
     final_names.append(raw_names[0])
 
-    # ROIs: each FCM run is independent — process in parallel
+    # ROIs: each FCM run is independent - process in parallel
     _t_fcm = _time.perf_counter()
     roi_pairs = list(zip(masks_list[1:], raw_names[1:]))
     if roi_pairs:

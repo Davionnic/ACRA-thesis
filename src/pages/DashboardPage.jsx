@@ -67,13 +67,13 @@ function StatsPanel({ jobs, passRate, avgDe }) {
         <StatItem label="Total Analyses" value={jobs.length} accentColor="rgba(6,148,185,0.7)" />
         <StatItem
           label="Pass Rate"
-          value={passRate != null ? `${(passRate * 100).toFixed(0)}%` : '—'}
+          value={passRate != null ? `${(passRate * 100).toFixed(0)}%` : '-'}
           sub="conflict resolution"
           accentColor="rgba(56,189,248,0.7)"
         />
         <StatItem
           label="Avg ΔE Gain"
-          value={avgDe != null ? avgDe.toFixed(1) : '—'}
+          value={avgDe != null ? avgDe.toFixed(1) : '-'}
           sub="higher is better"
           accentColor="rgba(52,211,153,0.7)"
         />
@@ -162,11 +162,11 @@ function CVDBreakdown({ jobs }) {
         <div className="flex gap-4 text-xs text-text-muted">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'rgba(249,115,22,0.85)' }} />
-            Deuteranomaly — {anomaly}
+            Deuteranomaly - {anomaly}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-            Deuteranopia — {anopia}
+            Deuteranopia - {anopia}
           </span>
         </div>
       </div>
@@ -254,7 +254,7 @@ export default function DashboardPage() {
               <Card className="p-6 flex flex-col flex-1">
                 <SectionHeading
                   title="Quick analyze"
-                  sub="Try one image here — open Single Analysis for a focused workspace"
+                  sub="Try one image here - open Single Analysis for a focused workspace"
                 />
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>

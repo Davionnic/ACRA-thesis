@@ -53,7 +53,7 @@ export function CameraCapture({ open, onClose, onCapture }) {
         }
         setReady(true)
       } catch (err) {
-        // Name the actual problem — "camera failed" tells nobody what to do.
+        // Name the actual problem - "camera failed" tells nobody what to do.
         const map = {
           NotAllowedError: 'Camera permission was blocked. Allow it in your browser’s address bar, then try again.',
           NotFoundError: 'No camera found on this device.',

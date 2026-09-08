@@ -22,13 +22,13 @@ const CVD_MATRIX = {
 // ── Framework stage definitions ─────────────────────────────────────────────────
 const STAGES = [
   {
-    id: 'yolo', num: 'CNN', title: 'YOLOv8 Region Detection', subtitle: 'Neural Network — First Pass',
+    id: 'yolo', num: 'CNN', title: 'YOLOv8 Region Detection', subtitle: 'Neural Network - First Pass',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Before any color math runs, the neural network scans the image to identify meaningful regions. This tells the framework WHERE to apply corrections — protecting people, isolating symbols, and targeting color-critical areas.',
+    desc: 'Before any color math runs, the neural network scans the image to identify meaningful regions. This tells the framework WHERE to apply corrections - protecting people, isolating symbols, and targeting color-critical areas.',
     bullets: [
-      'Model: acra_medium_v7_best.pt — custom-trained on poster/infographic data',
+      'Model: acra_medium_v7_best.pt - custom-trained on poster/infographic data',
       'Classes: roi-color, roi-object, roi-text, roi-symbol, exclude-person',
-      'exclude-person regions are masked out — skin tones are never re-encoded',
+      'exclude-person regions are masked out - skin tones are never re-encoded',
       'If no regions found: HSV color fallback isolates red/green automatically',
     ],
   },
@@ -38,7 +38,7 @@ const STAGES = [
     desc: 'The sRGB gamma curve is removed before any color transforms are applied. Applying LMS matrices directly to gamma-encoded values produces mathematically incorrect CVD simulation.',
     bullets: [
       'Piecewise formula: C/12.92 if C ≤ 0.04045, else ((C+0.055)/1.055)^2.4',
-      'Output: float32 [0, 1] — physically proportional to light intensity',
+      'Output: float32 [0, 1] - physically proportional to light intensity',
       'Shadows are expanded; highlights are compressed by the curve',
       'CRITICAL: must precede every LMS-space transform in the framework',
     ],
@@ -48,9 +48,9 @@ const STAGES = [
     author: 'Gallo, Dave Andre A.',
     desc: 'Applies Contrast Limited Adaptive Histogram Equalization (CLAHE) on the CIELAB L* channel before CVD simulation. Enhances local contrast in shadowed and low-contrast regions to improve subsequent color clustering and conflict detection without altering global color fidelity.',
     bullets: [
-      'Operates strictly on L* (lightness) channel — a* and b* chromaticity channels are 100% preserved',
+      'Operates strictly on L* (lightness) channel - a* and b* chromaticity channels are 100% preserved',
       'Tile grid: 16×16 local contextual regions with bilinear interpolation across tile centers',
-      'Clip limit: 1.2 — limits histogram slopes to prevent over-amplifying background noise',
+      'Clip limit: 1.2 - limits histogram slopes to prevent over-amplifying background noise',
       '25% blend: out = 0.75·L_orig + 0.25·L_clahe keeps adjustments subtle and metrics stable',
     ],
   },
@@ -67,7 +67,7 @@ const STAGES = [
   {
     id: 'cielab', num: '3', title: 'CIELAB Conversion', subtitle: 'Perceptual Color Space',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Converts the image into CIELAB — a perceptually uniform space where equal numerical distances correspond to equal perceived color differences.',
+    desc: 'Converts the image into CIELAB - a perceptually uniform space where equal numerical distances correspond to equal perceived color differences.',
     bullets: [
       'Linear RGB → XYZ (sRGB primaries D65) → L*a*b* (D65 white point)',
       'L* = Lightness [0–100],  a* = Red(+)/Green(−),  b* = Yellow(+)/Blue(−)',
@@ -78,18 +78,18 @@ const STAGES = [
   {
     id: 'autok', num: '4A', title: 'Auto Cluster Count', subtitle: 'Silhouette Analysis',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Automatically determines the optimal number of FCM clusters via a three-phase analysis of the image\'s color complexity — no manual input required.',
+    desc: 'Automatically determines the optimal number of FCM clusters via a three-phase analysis of the image\'s color complexity - no manual input required.',
     bullets: [
       'Phase 1: 3D LAB histogram (12×12×12) → count occupied bins → lower bound',
       'Phase 2: Mini-batch k-means silhouette scan on 50k-pixel subsample',
-      'Phase 3: Red/green chroma bonus — enforce k≥4 if >5% pixels are RG-active',
+      'Phase 3: Red/green chroma bonus - enforce k≥4 if >5% pixels are RG-active',
       'Resolution-aware: k_max scales with √pixels / 8',
     ],
   },
   {
     id: 'fcm', num: '4B', title: 'Fuzzy C-Means (FCM)', subtitle: 'Soft Color Clustering',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Groups pixels into color clusters with partial (fuzzy) membership — every pixel belongs to every cluster to some degree, enabling seamless blending during reconstruction.',
+    desc: 'Groups pixels into color clusters with partial (fuzzy) membership - every pixel belongs to every cluster to some degree, enabling seamless blending during reconstruction.',
     bullets: [
       'Fuzziness m=2.0, convergence ε=0.001, max 100 iterations',
       'k-means++ seeding for stable initialization across runs',
@@ -111,7 +111,7 @@ const STAGES = [
   {
     id: 'conflict', num: '5', title: 'Conflict Detection', subtitle: 'CIEDE2000',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Identifies cluster pairs that collapse under CVD simulation — colors distinguishable to normal viewers that become identical to CVD viewers.',
+    desc: 'Identifies cluster pairs that collapse under CVD simulation - colors distinguishable to normal viewers that become identical to CVD viewers.',
     bullets: [
       'Primary: CIEDE2000 ΔE between simulated centers < 20 → conflict',
       'Secondary: ΔE_original < 12 → skip (already similar to everyone)',
@@ -122,7 +122,7 @@ const STAGES = [
   {
     id: 'reencode', num: '6', title: 'LCH Re-Encoding', subtitle: 'Guarded Lightness Push',
     author: 'Martinez, John Andrei M.',
-    desc: 'Resolves conflicts by adjusting L* (lightness) only — hue and chroma are untouched. Red-ish clusters go darker; green-ish clusters go lighter.',
+    desc: 'Resolves conflicts by adjusting L* (lightness) only - hue and chroma are untouched. Red-ish clusters go darker; green-ish clusters go lighter.',
     bullets: [
       'Red (a*>10, chroma>15) → darker;  Green (a*<−10) → lighter',
       'Floor: neutral max(L_orig−15, 15);  chromatic max(L_orig−25, 5)',
@@ -137,8 +137,8 @@ const STAGES = [
     bullets: [
       "pixel'_lab = pixel_lab + Σ_j  w_ij × (c'_j − c_j)",
       'Equivalent matrix form: corrected = data + W @ shifts',
-      'Fuzzy weights prevent posterization — no hard color boundaries',
-      'Reconstruction is one matrix multiply — O(N·K) time',
+      'Fuzzy weights prevent posterization - no hard color boundaries',
+      'Reconstruction is one matrix multiply - O(N·K) time',
     ],
   },
   {
@@ -194,7 +194,7 @@ function ImagePair({ leftSrc, rightSrc, leftLabel, rightLabel, cvdType, rightFil
 
   if (!leftSrc) return (
     <div className="flex-1 rounded-xl bg-bg-elevated border border-border-default flex items-center justify-center text-text-muted text-sm">
-      No image — run the framework first
+      No image - run the framework first
     </div>
   )
 
@@ -247,7 +247,7 @@ function NormVisual({ originalSrc }) {
         </div>
       </div>
       <div className="flex-1 flex flex-col gap-1.5">
-        <span className="text-xs font-mono text-text-muted">sRGB gamma curve (γ = 2.4) — removed before processing</span>
+        <span className="text-xs font-mono text-text-muted">sRGB gamma curve (γ = 2.4) - removed before processing</span>
         <div className="flex-1 rounded-xl bg-bg-elevated border border-border-default p-4 flex flex-col gap-3 justify-center">
           <svg viewBox="0 0 200 210" className="w-full max-h-48">
             {[0,50,100,150,200].map(v => (
@@ -578,7 +578,7 @@ function CielabVisual({ originalSrc }) {
         </div>
       </div>
       <div className="flex-1 flex flex-col gap-1.5 min-h-0">
-        <span className="text-xs font-mono text-text-muted">L* channel (lightness only — hue &amp; chroma stripped)</span>
+        <span className="text-xs font-mono text-text-muted">L* channel (lightness only - hue &amp; chroma stripped)</span>
         <div className="flex-1 rounded-xl overflow-hidden bg-bg-elevated border border-border-default min-h-0">
           {originalSrc
             ? <img src={originalSrc} alt="L* channel" className="w-full h-full object-contain" style={{ filter: 'grayscale(1) brightness(1.05)' }} />
@@ -622,7 +622,7 @@ function AutoKVisual({ clusters }) {
     <div className="flex-1 flex flex-col items-center justify-center gap-6">
       <div className="text-center">
         <div className="text-8xl font-bold font-heading text-primary tabular-nums">
-          {clusters ? displayed : '—'}
+          {clusters ? displayed : '-'}
         </div>
         <div className="text-text-muted text-lg mt-2">clusters detected</div>
       </div>
@@ -695,7 +695,7 @@ function YoloVisual({ originalSrc, boxes }) {
       {/* Status + toggles */}
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-xs font-mono text-text-muted">
-          YOLOv8 — {hasBoxes ? `${boxes.length} region${boxes.length !== 1 ? 's' : ''} detected` : 'no objects found → Color ROI fallback active'}
+          YOLOv8 - {hasBoxes ? `${boxes.length} region${boxes.length !== 1 ? 's' : ''} detected` : 'no objects found → Color ROI fallback active'}
         </span>
         {hasBoxes && (
           <>
@@ -817,7 +817,7 @@ function SoftVisual({ originalSrc }) {
   return (
     <div className="flex-1 flex flex-col sm:flex-row gap-3 min-h-0">
       <div className="flex-1 flex flex-col gap-1.5 min-h-0">
-        <span className="text-xs font-mono text-text-muted">Image — boundary edges where softness applies</span>
+        <span className="text-xs font-mono text-text-muted">Image - boundary edges where softness applies</span>
         <div className="flex-1 rounded-xl overflow-hidden bg-bg-elevated border border-border-default min-h-0">
           <img src={originalSrc} alt="Original" className="w-full h-full object-contain" />
         </div>
@@ -858,7 +858,7 @@ function ConflictVisual({ conflicts, metrics }) {
         </div>
       ) : (
         <div className="px-4 py-2 rounded-lg bg-pass/10 border border-pass/30 text-pass text-sm">
-          No conflicts — image is already CVD-accessible
+          No conflicts - image is already CVD-accessible
         </div>
       )}
       <p className="text-xs text-text-muted text-center max-w-sm">
@@ -1069,7 +1069,7 @@ export default function DemoPage() {
             <UploadZone file={file} onFile={setFile} disabled={running || !isApiConfigured} />
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-text-muted font-medium">Severity — {severity.toFixed(1)}</label>
+              <label className="text-xs text-text-muted font-medium">Severity - {severity.toFixed(1)}</label>
               <input
                 type="range" min={0} max={1} step={0.1}
                 value={severity}
@@ -1139,7 +1139,7 @@ export default function DemoPage() {
           </div>
         </div>
 
-        {/* Main area — single column scroll on mobile; nested panes from md */}
+        {/* Main area - single column scroll on mobile; nested panes from md */}
         <div className="flex flex-1 min-h-0 md:overflow-hidden">
 
           {/* Stage list sidebar */}
@@ -1214,7 +1214,7 @@ export default function DemoPage() {
                 Previous
               </Button>
 
-              {/* Mobile stage dots — enlarged hit targets */}
+              {/* Mobile stage dots - enlarged hit targets */}
               <div className="flex gap-0.5 flex-wrap justify-center lg:hidden">
                 {STAGES.map((_, i) => (
                   <button
