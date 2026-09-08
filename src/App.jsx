@@ -16,6 +16,7 @@ import HistoryPage from './pages/HistoryPage'
 import DemoPage from './pages/DemoPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import AboutPage from './pages/AboutPage'
+import AccountPage from './pages/AccountPage'
 
 function AuthGuard({ children }) {
   const { session, loading } = useAuth()
@@ -57,6 +58,7 @@ function AppRoutes() {
       <Route path="/results/:jobId" element={<AuthGuard><ResultsPage /></AuthGuard>} />
       <Route path="/history"   element={<AuthGuard><HistoryPage /></AuthGuard>} />
       <Route path="/demo"      element={<AuthGuard><DemoPage /></AuthGuard>} />
+      <Route path="/account"   element={<AuthGuard><AccountPage /></AuthGuard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

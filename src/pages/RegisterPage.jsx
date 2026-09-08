@@ -7,6 +7,8 @@ import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
 import { CheckCircle } from 'lucide-react'
 import { describeAuthError } from '../lib/authErrors'
+import { PasswordChecklist } from '../components/ui/PasswordChecklist'
+import { passwordError } from '../lib/passwordRules'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -19,15 +21,19 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [agreed, setAgreed] = useState(false)
 
   function validate() {
     const e = {}
     if (!email) e.email = 'Email is required'
     else if (!/\S+@\S+\.\S+/.test(email)) e.email = 'Enter a valid email address'
-    if (!password) e.password = 'Password is required'
-    else if (password.length < 8) e.password = 'Password must be at least 8 characters'
+    const pwErr = passwordError(password)
+    if (pwErr) e.password = pwErr
     if (!confirm) e.confirm = 'Please confirm your password'
     else if (confirm !== password) e.confirm = 'Passwords do not match'
+    // Consent is recorded by refusing to proceed without it -- an unticked box
+    // that still lets you sign up is not consent, it is decoration.
+    if (!agreed) e.agreed = 'Please accept the Terms and Privacy Policy to continue'
     return e
   }
 
@@ -161,13 +167,14 @@ export default function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               onBlur={() => {
                 if (!password) setErrors((p) => ({ ...p, password: 'Password is required' }))
-                else if (password.length < 8) setErrors((p) => ({ ...p, password: 'Must be at least 8 characters' }))
+                else if (passwordError(password)) setErrors((p) => ({ ...p, password: passwordError(password) }))
                 else setErrors((p) => { const n = { ...p }; delete n.password; return n })
               }}
               error={errors.password}
               placeholder="Min. 8 characters"
               required
             />
+            <PasswordChecklist value={password} />
             <Input
               label="Confirm password"
               type="password"
@@ -182,6 +189,29 @@ export default function RegisterPage() {
               placeholder="••••••••"
               required
             />
+            <div className="flex flex-col gap-1">
+              <label className="flex items-start gap-2.5 text-sm text-text-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked)
+                    if (e.target.checked) setErrors((p) => { const n = { ...p }; delete n.agreed; return n })
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--primary))] focus-visible:ring-2 focus-visible:ring-primary"
+                  aria-describedby={errors.agreed ? 'agree-err' : undefined}
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link to="/terms" className="text-primary hover:text-primary-hover underline underline-offset-2">Terms of Use</Link>
+                  {' '}and the{' '}
+                  <Link to="/privacy" className="text-primary hover:text-primary-hover underline underline-offset-2">Privacy Policy</Link>,
+                  and I understand ACRA is not a medical device.
+                </span>
+              </label>
+              {errors.agreed && <p id="agree-err" className="text-xs text-fail ml-6">{errors.agreed}</p>}
+            </div>
+
             <Button type="submit" variant="primary" fullWidth loading={loading} disabled={loading}>
               {loading ? 'Creating account…' : 'Create account'}
             </Button>
