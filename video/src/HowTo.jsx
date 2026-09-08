@@ -1,5 +1,5 @@
 import React from 'react'
-import { AbsoluteFill, Sequence, interpolate, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import { C } from './theme'
 import { Outro } from './scenes'
 import {
@@ -11,6 +11,7 @@ import {
   Storage,
   WhichOne,
 } from './howToScenes'
+import timing from './timing.json'
 
 export const FPS = 30
 
@@ -19,21 +20,34 @@ export const FPS = 30
 // half a second) is what makes it feel like one continuous piece.
 const OVERLAP = 12
 
-// Durations in FRAMES. 30 = one second.
+// Silence after each narration line before the next scene begins, so sentences
+// do not run into each other.
+const TAIL = 0.65
+
+// The voice starts a few frames in, once the cross-fade has finished. Starting
+// it at frame 0 means the first word plays over the tail of the previous scene.
+const AUDIO_IN = 10
+
+// Every scene names its narration file. The LENGTH comes from timing.json,
+// which narrate.py writes by measuring the finished MP3 -- so a scene is
+// exactly as long as the sentence it has to say, plus a breath. Type a length
+// in by hand and the first rewrite of a line clips the audio mid-word.
 export const SCENES = [
-  { Comp: ColdOpen, frames: 95 },
-  { Comp: SingleDrop, frames: 80 },
-  { Comp: SingleSettings, frames: 128 },
-  { Comp: SingleResult, frames: 108 },
-  { Comp: BulkQueue, frames: 155 },
-  { Comp: Storage, frames: 145 },
-  { Comp: WhichOne, frames: 100 },
-  { Comp: Outro, frames: 72 },
-]
+  { Comp: ColdOpen,       audio: '01-cold-open' },
+  { Comp: SingleDrop,     audio: '02-drop' },
+  { Comp: SingleSettings, audio: '03-settings' },
+  { Comp: SingleResult,   audio: '04-result' },
+  { Comp: BulkQueue,      audio: '05-bulk' },
+  { Comp: Storage,        audio: '06-storage' },
+  { Comp: WhichOne,       audio: '07-which' },
+  { Comp: Outro,          audio: '08-outro' },
+].map((s) => ({
+  ...s,
+  frames: Math.ceil((timing[s.audio] + TAIL) * FPS) + AUDIO_IN,
+}))
 
 // Each scene after the first starts OVERLAP frames early, so the total is the
-// sum minus one overlap per join. Derived, never typed twice -- hardcode a
-// total and the video cuts off the first time a scene grows.
+// sum minus one overlap per join. Derived, never typed twice.
 export const TOTAL_FRAMES =
   SCENES.reduce((n, s) => n + s.frames, 0) - OVERLAP * (SCENES.length - 1)
 
@@ -51,7 +65,7 @@ export function HowTo() {
   let at = 0
   return (
     <AbsoluteFill style={{ backgroundColor: C.bg }}>
-      {SCENES.map(({ Comp, frames }, i) => {
+      {SCENES.map(({ Comp, frames, audio }, i) => {
         const from = at
         at += frames - OVERLAP
         return (
@@ -59,6 +73,12 @@ export function HowTo() {
             <Dissolve frames={frames}>
               <Comp />
             </Dissolve>
+            {/* staticFile() resolves against video/public, which is where
+                narrate.py writes. The nested Sequence is what delays the
+                voice past the cross-fade. */}
+            <Sequence from={AUDIO_IN}>
+              <Audio src={staticFile(`narration/${audio}.mp3`)} />
+            </Sequence>
           </Sequence>
         )
       })}

@@ -11,6 +11,7 @@ of wording changes, you re-render rather than re-record.
 cd video
 npm install          # once
 npm start            # Remotion Studio, live preview at http://localhost:3000
+python narrate.py    # regenerate the voice-over (only when wording changes)
 npm run render       # the overview -> out/acra-tutorial.mp4
 npm run render:howto # the hands-on one -> out/acra-howto.mp4
 ```
@@ -18,7 +19,7 @@ npm run render:howto # the hands-on one -> out/acra-howto.mp4
 | Composition | Length | What it is |
 |---|---|---|
 | `Tutorial` | 41 s | What ACRA is, four steps, sign-up to privacy. |
-| `HowTo` | 22 s | How to actually use Single and Bulk, with a cursor driving the UI. Opens by showing red and green collapsing into the same colour. |
+| `HowTo` | 93 s | How to actually use Single and Bulk, **narrated**, with a cursor driving the UI. Opens by showing red and green collapsing into the same colour. |
 
 `npm start` opens a studio with a timeline scrubber. Edits to `src/scenes.jsx`
 show up instantly — that is where you edit the wording.
@@ -33,7 +34,37 @@ show up instantly — that is where you edit the wording.
 | `src/Tutorial.jsx` | Overview scene order and durations, in seconds. |
 | `src/motion.jsx` | `In`, `Pop`, the fake `Cursor`, the progress `Bar`. Shared motion parts. |
 | `src/howToScenes.jsx` | The how-to scenes. |
-| `src/HowTo.jsx` | How-to scene order, durations in frames, and the 12-frame cross-fade between scenes. |
+| `src/HowTo.jsx` | How-to scene order, the 12-frame cross-fade, and the audio wiring. |
+| `narrate.py` | The narration script itself. Edit the wording here. |
+| `src/timing.json` | Written by `narrate.py`. Do not edit by hand. |
+| `public/narration/` | The generated MP3s. Also written, also not edited by hand. |
+
+## The voice
+
+`narrate.py` turns the written lines into speech using **edge-tts** — Microsoft's
+neural text-to-speech, free, no API key, no account. It needs internet.
+
+```bash
+python -m pip install edge-tts mutagen   # once
+cd video && python narrate.py
+```
+
+Change a line in `narrate.py`, re-run it, re-render. Nothing is ever recorded,
+so there is no microphone, no retakes and no room noise.
+
+**Scene length comes from the audio, not the other way round.** `narrate.py`
+measures each finished MP3 and writes `src/timing.json`; `HowTo.jsx` sets each
+scene to that length plus a breath. Type a scene length in by hand and the first
+time you lengthen a sentence it gets clipped mid-word.
+
+Two traps found the hard way:
+
+- **edge-tts word-boundary events never fire** in 7.2.8 — `SubMaker` hands back
+  an empty string, so the first run reported `0.00s` for every line while
+  writing perfectly good audio. The duration is read from the finished MP3 with
+  `mutagen` instead, which cannot drift when that API moves again.
+- **Do not autoplay it in the app.** Browsers only autoplay muted video, and a
+  muted narrated walkthrough is worse than asking for one click.
 
 ## The cursor
 

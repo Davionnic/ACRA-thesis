@@ -38,7 +38,7 @@ export function HowToVideoCard() {
             Not sure where to start?
           </span>
           <span className="block text-xs text-text-muted mt-1">
-            Watch a short walkthrough of the whole thing.
+            A 90-second narrated walkthrough. Turn your sound on.
           </span>
         </span>
       </button>
@@ -84,17 +84,16 @@ function Player({ onClose }) {
             <X size={18} />
           </button>
         </div>
-        {/* `controls` so it can be paused and scrubbed; no autoplay-with-sound,
-            which browsers block anyway. The video has no narration, so there is
-            nothing to miss with the sound off. */}
+        {/* The video is narrated now, so autoplay is gone. A browser will only
+            autoplay a muted video, and muting a walkthrough that talks you
+            through it is worse than asking for one click. */}
         <video
           ref={videoRef}
           src={SRC}
           poster={POSTER}
           controls
-          autoPlay
-          muted
           playsInline
+          preload="metadata"
           className="w-full rounded-xl border border-white/15 bg-black"
         >
           Your browser cannot play this video.
