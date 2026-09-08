@@ -51,7 +51,10 @@ export function ChangePasswordForm({ onDone, compact = false }) {
       return
     }
     try {
-      await updatePassword({ password: next })
+      // Sending the old password too satisfies "Require current password when
+      // updating" if that project setting is ever switched on, and is ignored
+      // when it is off.
+      await updatePassword({ password: next, currentPassword: current })
       setDone(true)
       setCurrent(''); setNext(''); setConfirm('')
       onDone?.()
