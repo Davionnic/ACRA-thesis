@@ -79,3 +79,56 @@ Authentication → Logs   (filter for the address)
 A `200` on the mail send plus the styled email in your inbox is the proof. The
 old stock template says "Follow this link to confirm your user" — if you still
 see that sentence, the paste did not save.
+
+---
+
+## If a link in the email dies (`sendibt2.com` timing out)
+
+Happened on 2026-09-08 with the reset link. The URL in the email was not ours
+at all — it started `https://bcaccehd.r.af.d.sendibt2.com/tr/cl/...`.
+
+`sendib` is Sendinblue, Brevo's old name. Brevo **rewrites every link in every
+email it sends** so it can count clicks: the real Supabase link is buried inside
+that wrapper, and the recipient's browser has to fetch Brevo's tracker first,
+which then redirects. Think of it as posting a letter and having the courier
+open it, stamp it, and re-post it — fine until the courier is unreachable.
+
+Two ways that breaks:
+
+1. **Ad and tracker blockers eat the wrapper.** Opera ships one on by default,
+   and `sendibt2.com` is a known tracking domain. The browser cannot reach it,
+   so you get "took too long to respond" — the link itself was never the
+   problem. uBlock Origin and most DNS blockers do the same thing.
+2. **Supabase's own docs warn about it.** The email-templates page says email
+   tracking from external providers "can overwrite template links" and
+   recommends disabling it. Auth links are single-use, so a tracker that
+   pre-fetches them can burn the token before the person clicks.
+
+### What you cannot do
+
+Turn Brevo's click tracking off for SMTP mail. Brevo's own community threads say
+there is no toggle for transactional email and they will not add one — they
+argue link tracking is how they police fraudulent sending. **Settings →
+Automations → Transactional emails → Tracking → Anonymous email tracking → Yes**
+only stops them tying clicks to a person; the wrapper URL stays.
+
+### What actually fixes it
+
+Move to an SMTP provider that does not rewrite links. Resend is the usual pick
+for Supabase — 100 emails a day free, well past the 2/hour you were escaping —
+and it does not wrap links unless you ask it to.
+
+In the Supabase dashboard: **Project Settings → Authentication → SMTP Settings**,
+swap the four fields (host, port, username, password) for the new provider's,
+leave **Sender email address** and **Sender name** as they are, and press
+**Save changes**.
+
+Trap: the sender address has to be on a domain you have verified with the new
+provider, or mail is silently rejected. `martinezjandrei8425@gmail.com` will not
+verify — Gmail will not let another service sign as you.
+
+### Meanwhile, to test the current setup
+
+Open the link in a browser with no blocker (Chrome guest window, or Edge), or
+paste it into a private window. If it works there, the diagnosis above is
+confirmed and the email itself is fine.
