@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, KeyRound, LogOut, Trash2, UserCog } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import { Modal } from '../ui/Modal'
+import { ChangePasswordForm } from '../account/ChangePasswordForm'
 
 // The signed-in menu behind the email in the top bar.
 //
@@ -9,11 +11,10 @@ import { useAuth } from '../../hooks/useAuth'
 // where anyone looks for them -- every other app on the planet puts them under
 // your own name in the corner.
 export function UserMenu({ email, initial, compact = false }) {
-  const { logout, requestPasswordReset } = useAuth()
+  const { logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [sent, setSent] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
   const wrapRef = useRef(null)
   const btnRef = useRef(null)
 
@@ -35,21 +36,6 @@ export function UserMenu({ email, initial, compact = false }) {
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-
-  async function handleReset() {
-    if (!email || sending) return
-    setSending(true)
-    try {
-      await requestPasswordReset({ email })
-      setSent(true)
-    } catch {
-      // Deliberately quiet: the reset endpoint is rate limited and the useful
-      // outcome either way is "go and check your inbox".
-      setSent(true)
-    } finally {
-      setSending(false)
-    }
-  }
 
   const item =
     'w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm text-text-secondary ' +
@@ -101,14 +87,12 @@ export function UserMenu({ email, initial, compact = false }) {
             Account settings
           </button>
 
-          <button role="menuitem" className={item} onClick={handleReset} disabled={sending}>
+          {/* Opens a form right here. Emailing yourself a reset link to change
+              a password you already know is a detour through your inbox for no
+              reason -- that flow exists for people who are locked OUT. */}
+          <button role="menuitem" className={item} onClick={() => { setOpen(false); setPwOpen(true) }}>
             <KeyRound size={15} aria-hidden="true" />
-            <span className="flex flex-col">
-              <span>{sent ? 'Reset link sent' : 'Change password'}</span>
-              {sent && (
-                <span className="text-[11px] text-text-disabled">Check your inbox</span>
-              )}
-            </span>
+            Change password
           </button>
 
           <button
@@ -128,6 +112,10 @@ export function UserMenu({ email, initial, compact = false }) {
           </div>
         </div>
       )}
+
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Change password">
+        <ChangePasswordForm compact onDone={() => setTimeout(() => setPwOpen(false), 1600)} />
+      </Modal>
     </div>
   )
 }
