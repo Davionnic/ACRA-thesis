@@ -4,6 +4,7 @@ import { LayoutDashboard, ScanSearch, Layers, Clock, LogOut, FlaskConical, Sun, 
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { SiteFooter } from './SiteFooter'
+import { UserMenu } from './UserMenu'
 
 // ── Ambient blobs + cursor glow ───────────────────────────────────────────
 // Exported so the public pages (About, Privacy, Terms) sit on the same ambient
@@ -163,7 +164,7 @@ function TabItem({ to, icon: Icon, short }) {
 }
 
 export function AppShell({ children }) {
-  const { logout, session } = useAuth()
+  const { session } = useAuth()   // sign-out moved into UserMenu
   const { theme, toggle }   = useTheme()
   const mainRef             = useRef(null)
   const location            = useLocation()
@@ -224,16 +225,7 @@ export function AppShell({ children }) {
             border: '1px solid rgba(255,255,255,0.07)',
           }}
         >
-          <div
-            className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center text-[10px] font-bold text-white select-none"
-            style={{ background: 'linear-gradient(135deg, rgb(var(--primary)) 0%, rgb(14,120,152) 100%)' }}
-            aria-hidden="true"
-          >
-            {userInitial}
-          </div>
-          <p className="text-xs text-text-muted truncate max-w-[160px]">
-            {userEmail || 'Signed in'}
-          </p>
+          <UserMenu email={userEmail} initial={userInitial} />
           <div
             className="flex items-center gap-0.5 ml-0.5 pl-2 border-l"
             style={{ borderColor: 'rgba(255,255,255,0.1)' }}
@@ -246,13 +238,6 @@ export function AppShell({ children }) {
               {theme === 'dark'
                 ? <Sun  size={13} aria-hidden="true" />
                 : <Moon size={13} aria-hidden="true" />}
-            </button>
-            <button
-              onClick={logout}
-              aria-label="Logout"
-              className="p-1 rounded-md text-text-disabled hover:text-text-primary hover:bg-bg-elevated transition-colors"
-            >
-              <LogOut size={13} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -313,13 +298,7 @@ export function AppShell({ children }) {
               >
                 {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
               </button>
-              <button
-                onClick={logout}
-                aria-label="Logout"
-                className="p-2 rounded-lg text-text-muted hover:text-text-primary transition-colors"
-              >
-                <LogOut size={16} aria-hidden="true" />
-              </button>
+              <UserMenu email={userEmail} initial={userInitial} compact />
             </div>
           </header>
 
