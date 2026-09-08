@@ -24,22 +24,29 @@ export function SiteFooter({ className = '' }) {
         'mt-12 border-t border-border-subtle pt-5 text-xs text-text-muted ' + className
       }
     >
-      {/* Links left, disclaimer right, both on one line. It wraps to two rows
-          below `sm` rather than squeezing the sentence into a column. */}
+      {/* Disclaimer left, links right, both on one line. It wraps to two rows
+          below `sm` rather than squeezing the sentence into a column.
+
+          The disclaimer keeps its place in the DOM ahead of the links, so a
+          screen reader and the keyboard tab order still meet it first; only the
+          visual order swaps. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Legal">
+        {/* The one disclaimer worth repeating on every page rather than
+            burying in the terms: this is not a diagnostic tool. */}
+        <p>
+          ACRA adjusts image colours for readability — not a medical device, and it
+          does not diagnose colour blindness.
+        </p>
+
+        <nav
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end sm:shrink-0"
+          aria-label="Legal"
+        >
           <Link to="/about" className={link}>About</Link>
           <Link to="/privacy" className={link}>Privacy</Link>
           <Link to="/terms" className={link}>Terms</Link>
           <a href={`mailto:${CONTACT_EMAIL}`} className={link}>Contact</a>
         </nav>
-
-        {/* The one disclaimer worth repeating on every page rather than
-            burying in the terms: this is not a diagnostic tool. */}
-        <p className="sm:text-right">
-          ACRA adjusts image colours for readability — not a medical device, and it
-          does not diagnose colour blindness.
-        </p>
       </div>
     </footer>
   )
