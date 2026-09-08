@@ -35,10 +35,10 @@ export function HowToVideoCard() {
         </span>
         <span className="min-w-0">
           <span className="block font-heading font-semibold text-sm text-text-primary">
-            New here? Watch the 27-second walkthrough
+            Not sure where to start?
           </span>
           <span className="block text-xs text-text-muted mt-1">
-            What ACRA fixes, how Single and Bulk differ, and where your images go.
+            Watch a short walkthrough of the whole thing.
           </span>
         </span>
       </button>

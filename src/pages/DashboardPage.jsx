@@ -355,11 +355,12 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-col gap-4">
-            {/* First thing in this column, and StatsPanel renders nothing until
-                you have a job -- so on a brand-new account the walkthrough is
-                the top of the sidebar. */}
-            <HowToVideoCard />
+            {/* Stats first: a returning user wants their numbers, and the
+                walkthrough is only interesting once. On a brand-new account
+                StatsPanel renders nothing, so the video is the top of the
+                column exactly when it is useful. */}
             {!jobsLoading && <StatsPanel jobs={jobs} passRate={passRate} avgDe={avgDe} />}
+            <HowToVideoCard />
             <QuickActionsCard />
           </div>
         </div>
