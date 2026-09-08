@@ -759,6 +759,67 @@ async def delete_job(job_id: str, request: Request):
     return {"deleted": job_id}
 
 
+@app.delete("/account")
+async def delete_account(request: Request):
+    """Erase everything belonging to the caller, then the login itself.
+
+    The privacy policy promises erasure in writing, so this has to actually
+    erase: the stored image FILES first, then the rows, then the auth user.
+    Order matters -- delete the rows first and the job ids are gone, leaving
+    orphaned images in the bucket that nothing points at and nobody will ever
+    clean up.
+
+    Deleting the auth user last means a failure part-way through leaves the
+    account still usable and the request repeatable, rather than locking
+    someone out of data that is still sitting there.
+    """
+    user_id = _extract_user_id(request)
+
+    if USE_LOCAL:
+        for row in await _to_thread(local_store.list_jobs, DB_PATH, user_id):
+            await _to_thread(_delete_images, f"jobs/{row['job_id']}")
+            await _to_thread(local_store.delete_job, DB_PATH, row["job_id"])
+        await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
+        return {"deleted": True, "jobs": "all", "note": "local mode: no auth user to remove"}
+
+    sb = _get_sb()
+
+    def _list_jobs(uid=user_id):
+        return sb.table("jobs").select("job_id").eq("user_id", uid).execute()
+
+    jobs = (await _to_thread(_list_jobs)).data or []
+    for row in jobs:
+        await _to_thread(_delete_images, f"jobs/{row['job_id']}")
+
+    def _wipe_rows(uid=user_id):
+        sb.table("jobs").delete().eq("user_id", uid).execute()
+        # test_runs holds per-run metrics keyed by the same user.
+        try:
+            sb.table("test_runs").delete().eq("user_id", uid).execute()
+        except Exception as exc:                 # table may not exist in every env
+            print(f"[ACRA] test_runs wipe skipped: {exc}")
+
+    await _to_thread(_wipe_rows)
+
+    # Removing the auth user needs the service-role key, which this process
+    # already holds. Without this the email stays registered and the person
+    # cannot sign up again with it -- which is not deletion.
+    def _drop_user(uid=user_id):
+        sb.auth.admin.delete_user(uid)
+
+    try:
+        await _to_thread(_drop_user)
+    except Exception as exc:
+        print(f"[ACRA] Auth user delete failed for {user_id}: {exc}")
+        raise HTTPException(
+            500,
+            detail="Your images and records were deleted, but the login itself "
+                   "could not be removed. Please contact us so we can finish it.",
+        )
+
+    return {"deleted": True, "jobs_removed": len(jobs)}
+
+
 # ── Test-runs ──────────────────────────────────────────────────────────────────
 
 @app.post("/test-runs")
