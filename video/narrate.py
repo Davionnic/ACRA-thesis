@@ -17,11 +17,18 @@ no account. The Windows built-in voices -- David and Zira -- are the robotic
 IMPORTANT: the scene lengths in src/HowTo.jsx are DERIVED from timing.json.
 Audio decides how long a scene lasts, never the other way round -- a line that
 gets cut off mid-sentence is the classic way narrated slides go wrong.
+
+Re-running is free: a line whose wording has not changed is skipped. The
+service returns a slightly different encoding every call, so without this every
+run rewrites all eight files and `git status` shows eight changes that are not
+changes. Pass --force to synthesise everything anyway.
 """
 
 import asyncio
+import hashlib
 import json
 import pathlib
+import sys
 
 import edge_tts
 from mutagen.mp3 import MP3
@@ -83,22 +90,46 @@ LINES = [
 # immune to that API moving again.
 
 
+def fingerprint(text: str) -> str:
+    """What was said, and how. Voice and rate are in here too -- changing the
+    voice has to re-synthesise every line, not just the reworded ones."""
+    return hashlib.sha256(f"{VOICE}|{RATE}|{text}".encode("utf-8")).hexdigest()[:16]
+
+
 async def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    force = "--force" in sys.argv
+
+    stamps_path = OUT / ".fingerprints.json"
+    try:
+        stamps = json.loads(stamps_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        stamps = {}
+
     timing = {}
 
     for name, text in LINES:
         mp3 = OUT / f"{name}.mp3"
-        communicate = edge_tts.Communicate(text, VOICE, rate=RATE)
+        want = fingerprint(text)
 
+        if not force and mp3.exists() and stamps.get(name) == want:
+            seconds = MP3(mp3).info.length
+            timing[name] = round(seconds, 3)
+            print(f"{name:<14} {seconds:6.2f}s   unchanged, kept")
+            continue
+
+        communicate = edge_tts.Communicate(text, VOICE, rate=RATE)
         with open(mp3, "wb") as f:
             async for chunk in communicate.stream():
                 if chunk["type"] == "audio":
                     f.write(chunk["data"])
 
+        stamps[name] = want
         seconds = MP3(mp3).info.length
         timing[name] = round(seconds, 3)
-        print(f"{name:<14} {seconds:6.2f}s   {mp3.stat().st_size // 1024:>4} KB")
+        print(f"{name:<14} {seconds:6.2f}s   {mp3.stat().st_size // 1024:>4} KB  regenerated")
+
+    stamps_path.write_text(json.dumps(stamps, indent=2) + "\n", encoding="utf-8")
 
     (OUT.parent.parent / "src" / "timing.json").write_text(
         json.dumps(timing, indent=2) + "\n", encoding="utf-8"
