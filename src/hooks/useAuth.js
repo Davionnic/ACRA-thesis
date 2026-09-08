@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { supabase, SUPABASE_CONFIGURED } from '../lib/supabase'
+import { supabase, SUPABASE_CONFIGURED, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase'
 
 // ---------------------------------------------------------------------------
 // Mock auth — localStorage, no external services required
@@ -97,23 +97,52 @@ function useSupabaseAuth() {
     if (error) throw error
   }, [])
 
+  // Sign up, and tell the user when the address is already taken.
+  //
+  // This does NOT use supabase.auth.signUp, and that is deliberate. Supabase
+  // never errors on a duplicate email -- it returns a normal-looking success
+  // whose `identities` array is EMPTY, on purpose, so an attacker cannot use
+  // sign-up as a tool for testing which addresses have accounts.
+  //
+  // The catch: auth-js 2.106.0 throws that array away before we can see it.
+  // GoTrue returns the user object at the TOP LEVEL of the response body when
+  // there is no session (which is always, with email confirmation on), but
+  // _sessionResponse() in the library reads `data.user` and falls back to
+  // null. Measured: a brand-new address and an already-registered one both
+  // come back from signUp() as { user: null, session: null }, identical, while
+  // the raw endpoint plainly distinguishes them. So the one plain fetch below
+  // is the only way to see the answer the server is already sending.
+  //
+  // Trade-off, deliberately taken: telling the user costs the enumeration
+  // protection Supabase was buying. Accepted because a person who cannot tell
+  // why sign-up did nothing simply leaves. Supabase still emails the real
+  // account holder that someone tried to sign up with their address.
   const register = useCallback(async ({ email, password }) => {
-    const { data, error } = await supabase.auth.signUp({ email, password })
-    if (error) throw error
-    // Supabase does NOT error when the email is already registered -- it
-    // returns a normal-looking success with an EMPTY `identities` array, on
-    // purpose, so an attacker cannot use sign-up to test which addresses have
-    // accounts. That is why a duplicate sign-up used to just sit there looking
-    // like it worked. Detect the empty array and say so.
-    //
-    // Trade-off, deliberately taken: telling the user costs the enumeration
-    // protection Supabase was buying. Accepted because a person who cannot
-    // tell why sign-up did nothing simply leaves. Supabase still emails the
-    // real account holder that someone tried to sign up with their address.
-    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw Object.assign(
+        new Error(body.msg || body.error_description || body.message || 'Sign-up failed'),
+        { status: res.status },
+      )
+    }
+    if (Array.isArray(body.identities) && body.identities.length === 0) {
       throw new Error('User already registered')
     }
-    return data
+    // If email confirmation is ever switched off, this endpoint returns a real
+    // session instead of a user. Hand it to the client so the person is signed
+    // in rather than stranded on a "check your email" screen with no email.
+    if (body.access_token) {
+      await supabase.auth.setSession({
+        access_token: body.access_token,
+        refresh_token: body.refresh_token,
+      })
+    }
+    return body
   }, [])
 
   const logout = useCallback(async () => { await supabase.auth.signOut() }, [])
