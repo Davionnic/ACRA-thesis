@@ -1,27 +1,65 @@
-import React from 'react'
-import { CheckCircle, Circle, Loader2 } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { CheckCircle, Loader2 } from 'lucide-react'
 import { stageLabelForElapsed } from '../../hooks/useImageAnalysis'
 
+// The stage list is a story about what the server is doing, not a report from
+// it -- the API returns one result at the end and says nothing in between. So
+// these cutoffs are the times a typical run reaches each stage.
 const STAGES = [
-  { label: 'Uploading image…', until: 1500 },
-  { label: 'Normalizing & CVD simulation…', until: 5000 },
-  { label: 'CNN region detection…', until: 12000 },
-  { label: 'Clustering & conflict detection…', until: 22000 },
-  { label: 'Re-encoding colors…', until: 35000 },
-  { label: 'Finishing reconstruction…', until: Infinity },
+  { label: 'Uploading image', until: 1500 },
+  { label: 'Normalizing & CVD simulation', until: 5000 },
+  { label: 'CNN region detection', until: 12000 },
+  { label: 'Clustering & conflict detection', until: 22000 },
+  { label: 'Re-encoding colors', until: 35000 },
+  { label: 'Finishing reconstruction', until: Infinity },
 ]
 
-function activeIndex(elapsed) {
-  return STAGES.findIndex((s) => elapsed < s.until)
+// Every stage stays on screen at least this long before the next one starts.
+//
+// WHY: the index used to be read straight off the clock, so a fast run jumped
+// from stage 1 to stage 5 in one render and three steps went from grey to gone
+// without ever lighting up. It read as if the work had been skipped. Walking
+// the pointer forward one step at a time means every named stage is actually
+// seen, however quick the job is.
+const MIN_DWELL_MS = 620
+
+function targetIndex(elapsed) {
+  const i = STAGES.findIndex((s) => elapsed < s.until)
+  return i === -1 ? STAGES.length - 1 : i
+}
+
+/** Walks toward the clock's stage, one step at a time, never skipping. */
+function useWalkedIndex(elapsed) {
+  const [idx, setIdx] = useState(0)
+  const lastMove = useRef(0)
+
+  useEffect(() => {
+    const want = targetIndex(elapsed)
+    if (want <= idx) return
+    const wait = Math.max(0, MIN_DWELL_MS - (Date.now() - lastMove.current))
+    const t = setTimeout(() => {
+      lastMove.current = Date.now()
+      setIdx((n) => Math.min(n + 1, STAGES.length - 1))
+    }, wait)
+    return () => clearTimeout(t)
+  }, [elapsed, idx])
+
+  return idx
 }
 
 export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
-  const idx = Math.max(0, activeIndex(elapsed))
+  const idx = useWalkedIndex(elapsed)
   const secs = (elapsed / 1000).toFixed(1)
   const current = label || stageLabelForElapsed(elapsed)
-  // Soft ETA: typical runs finish ~25–45s locally; improve as elapsed grows
+
+  // Soft ETA: typical runs finish ~25-45s; it tightens as elapsed grows.
   const etaSec = elapsed < 8000 ? 35 : elapsed < 20000 ? 28 : 18
   const remain = Math.max(3, Math.round(etaSec - elapsed / 1000))
+
+  // How far along the whole list we are, for the bar. Counting the active
+  // stage as half-done keeps the bar moving between steps instead of sitting
+  // still for seconds, which is the other half of "it looks stuck".
+  const pct = Math.min(97, ((idx + 0.5) / STAGES.length) * 100)
 
   if (compact) {
     return (
@@ -44,6 +82,20 @@ export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
         </span>
       </div>
 
+      <div
+        className="h-1.5 w-full rounded-full bg-border-subtle overflow-hidden"
+        role="progressbar"
+        aria-valuenow={Math.round(pct)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Overall progress"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
       <ol className="flex flex-col gap-2" aria-label="Processing steps">
         {STAGES.map((step, i) => {
           const done = i < idx
@@ -59,10 +111,21 @@ export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
               ) : active ? (
                 <Loader2 size={16} className="text-primary animate-spin shrink-0" aria-label="In progress" />
               ) : (
-                <Circle size={16} className="text-text-disabled shrink-0" aria-label="Pending" />
+                // A hollow ring rather than lucide's Circle: the old icon was
+                // text-disabled on a dark panel and effectively invisible, so
+                // upcoming steps looked like they were not there at all.
+                <span
+                  className="w-4 h-4 shrink-0 rounded-full border-2 border-border-default"
+                  aria-label="Pending"
+                />
               )}
-              <span className={done ? 'text-text-muted' : active ? 'text-text-primary' : 'text-text-disabled'}>
+              <span
+                className={
+                  done ? 'text-text-muted' : active ? 'text-text-primary font-medium' : 'text-text-secondary'
+                }
+              >
                 {step.label}
+                {active && <span className="text-text-muted">…</span>}
               </span>
             </li>
           )
@@ -71,3 +134,5 @@ export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
     </div>
   )
 }
+
+export default ProcessingStatus
