@@ -5,7 +5,8 @@
   "description": "Remotion project that renders the ACRA first-time-user walkthrough.",
   "scripts": {
     "start": "remotion studio src/index.jsx",
-    "render": "remotion render src/index.jsx Tutorial out/acra-tutorial.mp4"
+    "render": "remotion render src/index.jsx Tutorial out/acra-tutorial.mp4",
+    "render:howto": "remotion render src/index.jsx HowTo out/acra-howto.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",
