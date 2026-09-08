@@ -18,6 +18,7 @@ import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { HowToVideoCard } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
+import { effectiveSeverity } from '../lib/processDefaults'
 import { MAX_FILES } from '../lib/BulkContext'
 import {
   AlertCircle, Layers, RefreshCw, Plus, ScanSearch, ArrowRight,
@@ -316,7 +317,7 @@ export default function DashboardPage() {
                     boxes={result.boxes ?? []}
                     cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                     cvdLabel={cvdLabel}
-                    severity={settings.severity}
+                    severity={effectiveSeverity(settings)}
                   />
                 </div>
 
@@ -325,7 +326,7 @@ export default function DashboardPage() {
                   afterSrc={result.corrected_url}
                   cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                   cvdLabel={cvdLabel}
-                  severity={settings.severity}
+                  severity={effectiveSeverity(settings)}
                 />
 
                 <CVDControls
@@ -339,7 +340,7 @@ export default function DashboardPage() {
                     correctedUrl={result?.corrected_url}
                     originalUrl={result?.original_url}
                     cvdType={result?.cvd_type ?? settings.cvd_type ?? 'deutan'}
-                    severity={settings.severity}
+                    severity={effectiveSeverity(settings)}
                   />
                   <Button
                     variant="secondary"
