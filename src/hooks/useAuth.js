@@ -100,6 +100,19 @@ function useSupabaseAuth() {
   const register = useCallback(async ({ email, password }) => {
     const { data, error } = await supabase.auth.signUp({ email, password })
     if (error) throw error
+    // Supabase does NOT error when the email is already registered -- it
+    // returns a normal-looking success with an EMPTY `identities` array, on
+    // purpose, so an attacker cannot use sign-up to test which addresses have
+    // accounts. That is why a duplicate sign-up used to just sit there looking
+    // like it worked. Detect the empty array and say so.
+    //
+    // Trade-off, deliberately taken: telling the user costs the enumeration
+    // protection Supabase was buying. Accepted because a person who cannot
+    // tell why sign-up did nothing simply leaves. Supabase still emails the
+    // real account holder that someone tried to sign up with their address.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('User already registered')
+    }
     return data
   }, [])
 
