@@ -22,41 +22,69 @@ One at a time, top to bottom. Nothing here is started unless it says so.
   Not urgent — `npm run build` and `npm test` are the real gates and both pass
   — but the lint script is currently decoration.
 
-## Model — PAUSED at John's instruction
+## Model
 
-Do not start a run without asking. `Kaggle/notebooks/v27` is built and ready
-(the original old-recipe notebook, `DATASET_ROOT` pointed at
-`/kaggle/input/acra-drei-640-fit`); push it with
-`kaggle kernels push -p Kaggle/notebooks/v27` when a GPU slot frees. Kaggle
-allows 2 concurrent GPU sessions and v25/v26 were holding both.
+**Running now**, both GPU slots, pushed 2026-09-08:
+
+| Kernel | Dataset | Recipe |
+|---|---|---|
+| `acra-train-v27` | `acra-drei-640-fit` (andrei only, 1203 imgs) | the original v7/v8m notebook, unchanged |
+| `acra-train-v28` | `acra-main-v11-clean` (andrei + mary) | the same notebook, dataset is the ONLY difference |
+
+That pair is the decisive experiment. One variable between them, so whatever
+gap appears is the merged dataset and nothing else. Check with:
+
+```
+kaggle kernels status johnandreimartinez/acra-train-v27
+kaggle kernels output johnandreimartinez/acra-train-v27 -p Kaggle/out/v27
+```
+
+### v25 / v26 — finished, and they did not fix it
+
+Both ran the CURRENT config (yolov8m, 70 epochs, batch 8, 640px, fliplr 0.5,
+mosaic 1.0, no mixup, no copy_paste), not the old recipe.
+
+| | val mAP50 | test mAP50 |
+|---|---|---|
+| v25 stage1 | 0.7453 | **0.6819** |
+| v25 stage2 | 0.7345 | — |
+| v26 stage1 | 0.7347 | not downloaded yet |
+| v23 stage1 | — | 0.6646 |
+| **v17 (shipped)** | — | **0.8205** on the local 50-image bench |
+
+v25 and v26 land within 0.01 of each other on validation, so the run is
+repeatable and the number is real, not noise. Test 0.6819 beats v23's 0.6646
+by a hair and still loses to v17 by ~0.14. Neither goes to production.
+
+Worst classes in v25, both under the 0.60 recall floor:
+`roi-text` recall 0.456 (mAP50 0.596) and `roi-color` recall 0.505
+(mAP50 0.608). Precision is fine everywhere — the model is missing boxes, not
+inventing them, which points at labels rather than capacity.
 
 **Production runs `acra_codebest_640_fixednames.onnx`** as of 2026-09-08, on
-John's instruction that it behaved best in real use. Measured caveat, so it is
-not a surprise later: on the 50-image local bench it scores mAP50 **0.2168**
-against v17's **0.8205**. The `acra_medium_v7_best.onnx` in the health endpoint
-is only the download *destination* filename — it does not name the model.
+John's instruction that it behaved best in real use. Measured caveat: on the
+50-image local bench it scores mAP50 **0.2168** against v17's **0.8205**. The
+`acra_medium_v7_best.onnx` in the health endpoint is only the download
+*destination* filename — it does not name the model.
 
 The shipped export has its class names rewritten to canonical order. The
 weights predict canonical indices but `best.pt` stored the names in a different
 order, and `main.py`'s `_map_class()` resolves classes by name — shipping the
-stored names would mislabel four classes of five. Proof and method are in the
-Dockerfile comment and `docs/MODEL-REGRESSION.md`.
+stored names would mislabel four classes of five. Proof is in the Dockerfile
+comment and `docs/MODEL-REGRESSION.md`.
 
-Still open, in order:
-- [ ] **Decisive experiment:** train the current config on `acra-drei-v3` alone.
-      ~0.82 confirms the andrei+mary merge is the regression; ~0.63 means the
-      labels were always this noisy.
+Still open, after v27/v28 report back:
 - [ ] **Reconcile the two annotators' rules** before merging datasets again.
-      v11 has 3x the images and scores 0.19 mAP50 lower, because label
-      disagreements per image went 0.33 -> 2.10.
+      v11 has 3x the images and scores lower, because label disagreements per
+      image went 0.33 -> 2.10.
 - [ ] Rename the deployed model file to say what it is — but only together with
       the path `main.py` opens, or the service boots with no model.
-- [ ] `fliplr=0.0` — mirrored text never occurs at inference, still on at 0.5.
-- [ ] Raise `OVERSAMPLE` for exclude-person — worst class, mAP50 0.529 and
-      recall 0.538, under the 0.60 floor.
+- [ ] `fliplr=0.0` — mirrored text never occurs at inference, still on at 0.5,
+      and `roi-text` is the worst class. Obvious next single-variable run.
+- [ ] Raise `OVERSAMPLE` for exclude-person and roi-color.
 - [ ] Work `label_suspects.csv` — 940 disagreements, 885 of them "wrong/stray".
 
-Note: `Kaggle/` is gitignored, so `kaggle_train.py` is NOT version-controlled.
+Note: `Kaggle/` is gitignored, so the notebooks are NOT version-controlled.
 
 ## Done (2026-09-08)
 
