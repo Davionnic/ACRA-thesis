@@ -1,4 +1,4 @@
-﻿# ACRA — one-command local dev startup.
+# ACRA -- one-command local dev startup.
 #   .\start-dev.ps1
 # Sets up the backend venv + frontend deps if missing, then launches
 # FastAPI (port 8000) and the Vite dev server (port 5173) in two windows.
@@ -54,7 +54,7 @@ if (-not (Test-Path $envFile)) {
 # Model check
 if (-not (Test-Path (Join-Path $root "code\acra_medium_v7_best.onnx")) -and
     -not (Test-Path (Join-Path $root "code\best.pt"))) {
-    Write-Host "[ACRA] WARNING: No YOLO model in code\ — place acra_medium_v7_best.onnx (FCM-only fallback)." -ForegroundColor Yellow
+    Write-Host "[ACRA] WARNING: No YOLO model in code/ -- place acra_medium_v7_best.onnx (FCM-only fallback)." -ForegroundColor Yellow
 }
 
 # Frontend deps
@@ -86,23 +86,16 @@ function Get-PortOwner($Port) {
 if (Test-AcraBackend $backendUrl) {
     Write-Host "[ACRA] Backend already healthy at $backendUrl" -ForegroundColor Green
 } else {
-    $pidOnPort = Get-PortOwner 8000
-    if ($pidOnPort) {
-        Write-Host "[ACRA] Port 8000 is taken (PID $pidOnPort) but /health did not respond." -ForegroundColor Red
-        Write-Host "[ACRA] Kill the stale process, then rerun start-dev.ps1:" -ForegroundColor Yellow
-        Write-Host "       taskkill /PID $pidOnPort /F" -ForegroundColor Yellow
+    Write-Host "[ACRA] Starting backend  ->  $backendUrl" -ForegroundColor Green
+    Start-Process powershell -ArgumentList @(
+        "-NoExit", "-Command",
+        "Set-Location '$root\code'; & '.\.venv\Scripts\python.exe' server.py"
+    )
+    Start-Sleep -Seconds 3
+    if (Test-AcraBackend $backendUrl) {
+        Write-Host "[ACRA] Backend health check passed." -ForegroundColor Green
     } else {
-        Write-Host "[ACRA] Starting backend  ->  $backendUrl" -ForegroundColor Green
-        Start-Process powershell -ArgumentList @(
-            "-NoExit", "-Command",
-            "Set-Location '$root\code'; & '.\.venv\Scripts\python.exe' -m uvicorn main:app --reload --reload-dir . --reload-include '*.py' --port 8000"
-        )
-        Start-Sleep -Seconds 3
-        if (Test-AcraBackend $backendUrl) {
-            Write-Host "[ACRA] Backend health check passed." -ForegroundColor Green
-        } else {
-            Write-Host "[ACRA] Backend started but /health not ready yet — check the backend window for errors." -ForegroundColor Yellow
-        }
+        Write-Host "[ACRA] Backend started but /health not ready yet -- check the backend window for errors." -ForegroundColor Yellow
     }
 }
 

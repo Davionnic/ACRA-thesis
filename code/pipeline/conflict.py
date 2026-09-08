@@ -124,6 +124,37 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+#  Luminance-scaled thresholds for dark/faded colors
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _achromatic_threshold(l_star: float) -> float:
+    """Luminance-scaled chroma threshold below which a color is considered achromatic.
+
+    In CIELAB space, the sRGB color gamut narrows sharply toward the black point (L* -> 0).
+    At low lightness (L* < 40), saturated dark primaries physically cannot reach large chroma
+    values. Scaling the threshold down proportionally prevents dark colors from being falsely
+    classified as neutral black ink / paper, while still protecting true black text.
+    """
+    if l_star >= 40.0:
+        return 14.0
+    return max(3.5, 14.0 * (l_star / 40.0))
+
+
+def _rg_chroma_min(l_star: float) -> float:
+    """Luminance-scaled minimum chroma for red/green classification."""
+    if l_star >= 40.0:
+        return 8.0
+    return max(3.0, 8.0 * (l_star / 40.0))
+
+
+def _rg_a_min(l_star: float) -> float:
+    """Luminance-scaled minimum |a*| for red/green classification."""
+    if l_star >= 40.0:
+        return 5.0
+    return max(2.0, 5.0 * (l_star / 40.0))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 #  Main conflict detection function
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -132,9 +163,9 @@ def detect_conflicts(
     centers_sim: np.ndarray,
     cvd_type: str,
     threshold: float = 20.0,
-    rg_separation_threshold: float = 35.0,
-    rg_luminance_threshold: float = 25.0,
-    rg_original_luminance_threshold: float = 22.0,
+    rg_separation_threshold: float = 24.0,
+    rg_luminance_threshold: float = 22.0,
+    rg_original_luminance_threshold: float = 28.0,
     use_fast: bool = False,
     max_clusters: int = None,
     cluster_weights: np.ndarray = None,
@@ -157,10 +188,10 @@ def detect_conflicts(
     threshold : float
         ΔE threshold below which a pair is flagged as conflicting (default 20).
     rg_separation_threshold : float
-        Red/green conflict threshold in simulated ΔE00 (default 35).
+        Red/green conflict threshold in simulated ΔE00 (default 24).
     rg_luminance_threshold : float
         Minimum simulated L* separation for red/green pairs to skip re-encoding
-        (default 25).
+        (default 22).
     use_fast : bool
         If True, use CIE76 instead of CIEDE2000 (for real-time Pi 5 updates).
     cluster_labels : Optional[List[str]]
@@ -179,8 +210,6 @@ def detect_conflicts(
 
     delta_e_fn = delta_e_cie76 if use_fast else delta_e_ciede2000
 
-    _A_MIN = 10.0
-    _CHROMA_MIN = 15.0
     orig_chroma = np.sqrt(centers_orig[:, 1] ** 2 + centers_orig[:, 2] ** 2)
     if cluster_weights is None:
         cluster_weights = np.ones(centers_sim.shape[0], dtype=np.float64)
@@ -207,8 +236,6 @@ def detect_conflicts(
     candidates = []
 
     for i in range(n_clusters):
-        # When semantic segmentation is used, background clusters outside ROIs are pinned
-        # to zero shift and are not color-encoding elements. Do not flag background as conflict.
         if cluster_labels is not None and i < len(cluster_labels) and "background" in cluster_labels[i].lower():
             continue
 
@@ -216,44 +243,65 @@ def detect_conflicts(
             if cluster_labels is not None and j < len(cluster_labels) and "background" in cluster_labels[j].lower():
                 continue
 
-            # 1. Achromatic check: if BOTH clusters have low chroma (< 14.0), they are
-            # near-neutral ink/paper/gray. Achromatic elements do not confuse CVD viewers
-            # along the red-green / blue-yellow axes and must not be recolored.
-            if orig_chroma[i] < 14.0 and orig_chroma[j] < 14.0:
-                continue
+            L_orig_i = float(centers_orig[i][0])
+            L_orig_j = float(centers_orig[j][0])
+            a_i, a_j = float(centers_orig[i][1]), float(centers_orig[j][1])
+
+            # 1. Achromatic check:
+            thresh_i = _achromatic_threshold(L_orig_i)
+            thresh_j = _achromatic_threshold(L_orig_j)
+            is_opposing_hue = (a_i * a_j < 0.0 and abs(a_i) > 3.0 and abs(a_j) > 3.0)
+
+            if not is_opposing_hue:
+                if orig_chroma[i] < thresh_i and orig_chroma[j] < thresh_j:
+                    continue
+            else:
+                if orig_chroma[i] < 4.0 and orig_chroma[j] < 4.0:
+                    continue
 
             # 2. Semantic label filtering:
             if cluster_labels is not None:
                 lbl_i = cluster_labels[i].lower() if i < len(cluster_labels) else ""
                 lbl_j = cluster_labels[j].lower() if j < len(cluster_labels) else ""
 
-                # Print elements (text and paper) are near-achromatic structural glyphs/page
-                # elements isolated by segmentation.py and pinned by pipeline specification.
-                # They are not color-confusion targets.
                 is_print_i = ("text" in lbl_i) or ("paper" in lbl_i)
                 is_print_j = ("text" in lbl_j) or ("paper" in lbl_j)
                 if is_print_i or is_print_j:
                     continue
 
-                # Both clusters are pinned non-targets (background, person, or exclude)
                 is_pinned_i = (i == 0) or ("person" in lbl_i) or ("exclude" in lbl_i) or (pinned_indices and i in pinned_indices)
                 is_pinned_j = (j == 0) or ("person" in lbl_j) or ("exclude" in lbl_j) or (pinned_indices and j in pinned_indices)
                 if is_pinned_i and is_pinned_j:
                     continue
+
+                # Cross-ROI awareness:
+                def _roi_scope(lbl: str) -> str:
+                    return lbl.split(" #")[0].split(" (")[0].strip()
+
+                scope_i = _roi_scope(lbl_i)
+                scope_j = _roi_scope(lbl_j)
+                is_cross_roi = (scope_i.startswith("roi-") and scope_j.startswith("roi-") and scope_i != scope_j)
             elif pinned_indices:
                 if i in pinned_indices and j in pinned_indices:
                     continue
+                is_cross_roi = False
+            else:
+                is_cross_roi = False
 
             ci_sim = centers_sim[i]
             cj_sim = centers_sim[j]
 
-            # Determine pair thresholds and red/green status
-            a_i, a_j = float(centers_orig[i][1]), float(centers_orig[j][1])
+            # Determine pair thresholds and red/green status with luminance-scaled sensitivity
             w_i, w_j = float(cluster_weights[i]), float(cluster_weights[j])
-            is_red_i = (a_i > _A_MIN) and (orig_chroma[i] > _CHROMA_MIN)
-            is_green_i = (a_i < -_A_MIN) and (orig_chroma[i] > _CHROMA_MIN)
-            is_red_j = (a_j > _A_MIN) and (orig_chroma[j] > _CHROMA_MIN)
-            is_green_j = (a_j < -_A_MIN) and (orig_chroma[j] > _CHROMA_MIN)
+            a_min_i = _rg_a_min(L_orig_i)
+            c_min_i = _rg_chroma_min(L_orig_i)
+            a_min_j = _rg_a_min(L_orig_j)
+            c_min_j = _rg_chroma_min(L_orig_j)
+
+            is_red_i = (a_i > a_min_i) and (orig_chroma[i] > c_min_i)
+            is_green_i = (a_i < -a_min_i) and (orig_chroma[i] > c_min_i)
+            is_red_j = (a_j > a_min_j) and (orig_chroma[j] > c_min_j)
+            is_green_j = (a_j < -a_min_j) and (orig_chroma[j] > c_min_j)
             is_rg_pair = (is_red_i and is_green_j) or (is_green_i and is_red_j)
 
             if min(w_i, w_j) < min_cluster_weight and not is_rg_pair:
@@ -263,30 +311,31 @@ def detect_conflicts(
 
             # Primary check: perceptual distance in simulated space
             if not use_fast:
-                # Two-Pass Hybrid Approach
-                # Pass 1: Fast CIE76 check with a safe margin
                 de_sim_76 = delta_e_cie76(ci_sim, cj_sim)
                 if de_sim_76 >= pair_threshold + 15.0:
                     continue
-                # Pass 2: Accurate CIEDE2000 check
                 de_sim = delta_e_ciede2000(ci_sim, cj_sim)
             else:
                 de_sim = delta_e_cie76(ci_sim, cj_sim)
 
             if is_rg_pair:
-                # Idempotence guard: a previously corrected image often has
-                # red already dark and green already light. Do not re-encode
-                # that pair again just because chroma still looks red/green.
                 red_idx = i if is_red_i else j
                 green_idx = i if is_green_i else j
                 red_l = float(centers_orig[red_idx][0])
                 green_l = float(centers_orig[green_idx][0])
-                if green_l - red_l >= rg_original_luminance_threshold:
+                if abs(green_l - red_l) >= rg_original_luminance_threshold:
                     continue
 
                 L_i = float(ci_sim[0])
                 L_j = float(cj_sim[0])
                 if abs(L_i - L_j) >= rg_luminance_threshold:
+                    continue
+            else:
+                if abs(L_orig_i - L_orig_j) >= 20.0 or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 20.0:
+                    continue
+
+            if is_cross_roi and not is_rg_pair:
+                if de_sim >= 18.0 or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 14.0:
                     continue
 
             if de_sim >= pair_threshold:

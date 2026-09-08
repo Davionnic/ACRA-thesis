@@ -1,8 +1,27 @@
 import numpy as np
 from typing import List, Tuple, Optional
 
-from .conflict import delta_e_cie76, delta_e_ciede2000, detect_conflicts
+from .conflict import delta_e_cie76, delta_e_ciede2000, detect_conflicts, _achromatic_threshold
 from .cvd_simulation import get_simulation_matrix
+
+
+# ── Direction orthogonal to the CVD confusion axis in (a*, b*) ───────────────
+# For deutans, the confusion axis is v_c = [0.9139, 0.4062] (red-green collapse).
+# The orthogonal direction v_c_perp = [-0.4062, 0.9139] points along the blue-yellow
+# axis (intact S-cone pathway). Shifting conflicting colors along this axis creates
+# vivid chromatic separation in CVD simulation with zero loss of natural lightness.
+ORTHOGONAL_DIRECTIONS = {
+    "protan": np.array([0.0, 1.0], dtype=np.float64),
+    "deutan": np.array([-0.4062, 0.9139], dtype=np.float64),
+}
+
+
+def _effective_target_gap(severity: float, cvd_type: str, base_target: float = 30.0) -> float:
+    """Scale required lightness separation dynamically based on CVD severity."""
+    s = float(np.clip(severity, 0.1, 1.0))
+    if cvd_type == "protan":
+        return float(18.0 + (base_target - 18.0) * s)
+    return float(14.0 + (base_target - 14.0) * s)
 
 
 def _simulate_lab_center(lab_centers: np.ndarray, sim_matrix: np.ndarray) -> np.ndarray:
@@ -29,39 +48,42 @@ def _chroma(center: np.ndarray) -> float:
 
 
 def _is_red(center: np.ndarray) -> bool:
-    return float(center[1]) > 6.0 and _chroma(center) > 12.0
+    return float(center[1]) > 5.0 and _chroma(center) > 8.0
 
 
 def _red_strength(center: np.ndarray) -> float:
     """Return 0..1 strength for how red a center is (a* and chroma)."""
     a = float(center[1])
     c = _chroma(center)
-    a_score = np.clip((a - 6.0) / 22.0, 0.0, 1.0)
-    c_score = np.clip((c - 12.0) / 28.0, 0.0, 1.0)
+    a_score = np.clip((a - 5.0) / 22.0, 0.0, 1.0)
+    c_score = np.clip((c - 8.0) / 28.0, 0.0, 1.0)
     return float(0.6 * a_score + 0.4 * c_score)
 
 
 def _is_green(center: np.ndarray) -> bool:
-    return float(center[1]) < -10.0 and _chroma(center) > 15.0
+    return float(center[1]) < -5.0 and _chroma(center) > 8.0
 
 
 def _green_strength(center: np.ndarray) -> float:
     """Return 0..1 strength for how green a center is (a* and chroma)."""
     a = float(center[1])
     c = _chroma(center)
-    a_score = np.clip((-a - 10.0) / 24.0, 0.0, 1.0)
-    c_score = np.clip((c - 15.0) / 30.0, 0.0, 1.0)
+    a_score = np.clip((-a - 5.0) / 24.0, 0.0, 1.0)
+    c_score = np.clip((c - 8.0) / 30.0, 0.0, 1.0)
     return float(0.6 * a_score + 0.4 * c_score)
 
 
-# Near-achromatic centers (black/white/gray text & ink). Kept consistent with
-# conflict.py._CHROMA_MIN (15) and _is_red()'s chroma>12 floor.
+# Near-achromatic centers (black/white/gray text & ink).
 NEUTRAL_CHROMA = 12.0
 
 
 def _is_neutral(center: np.ndarray) -> bool:
-    """True for near-achromatic centers — text, ink and paper must not move."""
-    return _chroma(center) < NEUTRAL_CHROMA
+    """True for near-achromatic centers — text, ink and paper must not move.
+
+    Uses luminance-scaled thresholding to avoid falsely classifying dark saturated primaries
+    as neutral black ink while preserving true neutrals.
+    """
+    return _chroma(center) < _achromatic_threshold(float(center[0]))
 
 
 def _scale_chroma(
@@ -86,9 +108,15 @@ def _candidate_center(
     delta_l: float,
     chroma_scale: float,
     max_delta_chroma: float,
+    ortho_dir: Optional[np.ndarray] = None,
+    ortho_step: float = 0.0,
 ) -> np.ndarray:
     out = _scale_chroma(base.astype(np.float64), chroma_scale, max_delta_chroma)
     out[0] = np.clip(float(base[0]) + delta_l, 5.0, 95.0)
+    if ortho_dir is not None and abs(ortho_step) > 1e-5:
+        shift_mag = min(max_delta_chroma * 0.5, 6.0) * ortho_step
+        out[1] = np.clip(out[1] + shift_mag * ortho_dir[0], -80.0, 80.0)
+        out[2] = np.clip(out[2] + shift_mag * ortho_dir[1], -80.0, 80.0)
     return out
 
 
@@ -97,6 +125,15 @@ def _classify_pair(centers: np.ndarray, ci: int, cj: int) -> Tuple[int, int, boo
     c2_red, c2_green = _is_red(centers[cj]), _is_green(centers[cj])
     is_rg_pair = (c1_red and c2_green) or (c1_green and c2_red)
 
+    l_diff = float(centers[ci][0]) - float(centers[cj][0])
+    # Natural polarity: if there is an existing lightness difference (|L_i - L_j| >= 5.0),
+    # preserve natural polarity: darker cluster stays dark_idx, lighter stays light_idx!
+    if abs(l_diff) >= 5.0:
+        if l_diff < 0:
+            return ci, cj, is_rg_pair
+        return cj, ci, is_rg_pair
+
+    # Near-equal lightness (|L_i - L_j| < 5.0): tie-break with conventional red-dark / green-light
     if c1_red and (c2_green or not c2_red):
         return ci, cj, is_rg_pair
     if c2_red and (c1_green or not c1_red):
@@ -161,21 +198,26 @@ def reencode(
         for idx, lbl in enumerate(cluster_labels):
             if idx < len(protected):
                 nl = lbl.lower()
-                if idx == 0 or "person" in nl or "exclude" in nl or "paper" in nl:
+                if idx == 0 or "person" in nl or "exclude" in nl or "paper" in nl or "text" in nl or "background" in nl:
                     protected[idx] = True
     if pinned_indices is not None:
         for idx in pinned_indices:
             if idx < len(protected):
                 protected[idx] = True
 
+    effective_base_gap = _effective_target_gap(severity, cvd_type, target_rg_l_gap)
+
     dark_steps = np.array([0.0, -4.0, -8.0, -12.0, -16.0])
     light_steps = np.array([0.0, 4.0, 8.0, 12.0, 16.0])
-    rg_dark_steps = np.array([0.0, -8.0, -14.0, -20.0, -26.0])
-    rg_light_steps = np.array([-8.0, -4.0, 0.0, 6.0, 12.0, 18.0])
+    rg_dark_steps = np.array([0.0, -6.0, -12.0, -18.0, -24.0])
+    rg_light_steps = np.array([-4.0, 0.0, 4.0, 8.0, 14.0, 20.0])
     neutral_chroma = [1.0]
     red_chroma = [1.0, 1.10] if allow_chroma_shift else neutral_chroma
     green_chroma = [1.0, 1.06] if allow_chroma_shift else neutral_chroma
     other_chroma = [1.0, 1.08] if allow_chroma_shift else neutral_chroma
+
+    ortho_dir = ORTHOGONAL_DIRECTIONS.get(cvd_type) if (allow_chroma_shift and cvd_type in ORTHOGONAL_DIRECTIONS) else None
+    ortho_steps = np.array([0.0, 1.0, -1.0]) if ortho_dir is not None else np.array([0.0])
 
     def _pair_is_flagged(ci: int, cj: int) -> bool:
         current_sim = _simulate_lab_center(modified_centers, sim_matrix)
@@ -208,50 +250,46 @@ def reencode(
             if protected[dark_idx] and protected[light_idx]:
                 continue
 
-            red_strength = 0.0
-            green_strength = 0.0
-            red_min_l = 18.0
-            red_max_l = 52.0
-            green_min_l = 46.0
-            green_max_l = 76.0
-            rg_gap_target = target_rg_l_gap
+            orig_dark_l = float(original_centers[dark_idx][0])
+            orig_light_l = float(original_centers[light_idx][0])
+            dark_is_red = _is_red(original_centers[dark_idx])
+            dark_is_green = _is_green(original_centers[dark_idx])
+            light_is_red = _is_red(original_centers[light_idx])
+            light_is_green = _is_green(original_centers[light_idx])
+
             if is_rg_pair:
-                red_idx = ci if _is_red(original_centers[ci]) else cj
-                green_idx = ci if _is_green(original_centers[ci]) else cj
-                original_red_l = float(original_centers[red_idx][0])
-                original_green_l = float(original_centers[green_idx][0])
-                red_strength = _red_strength(original_centers[red_idx])
-                green_strength = _green_strength(original_centers[green_idx])
-                red_min_l = 14.0 + 4.0 * (1.0 - red_strength)
-                red_max_l = 48.0 - 10.0 * red_strength
-                green_min_l = 46.0 + 4.0 * green_strength
-                green_max_l = 72.0 + 4.0 * green_strength
-                rg_gap_target = target_rg_l_gap + 4.0 * min(red_strength, green_strength)
+                red_c = original_centers[dark_idx] if dark_is_red else original_centers[light_idx]
+                green_c = original_centers[dark_idx] if dark_is_green else original_centers[light_idx]
+                red_strength = _red_strength(red_c)
+                green_strength = _green_strength(green_c)
+                rg_gap_target = effective_base_gap + 4.0 * min(red_strength, green_strength)
+                pair_dark_steps = rg_dark_steps
+                pair_light_steps = rg_light_steps
+                dark_chroma_options = red_chroma if dark_is_red else green_chroma
+                light_chroma_options = green_chroma if light_is_green else red_chroma
+                dark_l_budget = min(max_delta_l, 18.0 + 14.0 * (red_strength if dark_is_red else green_strength))
+                light_l_budget = min(max_delta_l, 22.0 + 14.0 * (green_strength if light_is_green else red_strength))
+            else:
+                rg_gap_target = effective_base_gap
+                pair_dark_steps = dark_steps
+                pair_light_steps = light_steps
+                dark_chroma_options = other_chroma
+                light_chroma_options = other_chroma
+                non_rg_budget = 18.0 if (protected[dark_idx] or protected[light_idx]) else 16.0
+                dark_l_budget = light_l_budget = non_rg_budget
 
             dark_base = modified_centers[dark_idx]
             light_base = modified_centers[light_idx]
-            dark_is_red   = _is_red(original_centers[dark_idx])
-            light_is_green = _is_green(original_centers[light_idx])
-            pair_dark_steps = rg_dark_steps if is_rg_pair and dark_is_red else dark_steps
-            pair_light_steps = rg_light_steps if is_rg_pair and light_is_green else light_steps
-            
-            # For non-RG pairs, allow up to 16.0 lightness shift (headroom is ample since naturalness is ~1.5 - 6.5).
-            # If one partner is protected (e.g. background/paper), grant up to 18.0 to the movable partner so it can
-            # single-handedly create the needed separation.
-            non_rg_budget = 18.0 if (protected[dark_idx] or protected[light_idx]) else 16.0
-            dark_l_budget = min(max_delta_l, 16.0 + 16.0 * red_strength) if is_rg_pair and dark_is_red else non_rg_budget
-            light_l_budget = min(max_delta_l, 26.0 + 14.0 * green_strength) if is_rg_pair and light_is_green else non_rg_budget
 
-            dark_chroma_options  = red_chroma   if dark_is_red   else other_chroma
-            light_chroma_options = green_chroma if light_is_green else other_chroma
-
-            # Pin protected (near-neutral) clusters: no lightness or chroma move.
+            # Pin protected clusters
             if protected[dark_idx]:
                 pair_dark_steps = np.array([0.0])
                 dark_chroma_options = neutral_chroma
+                dark_l_budget = 0.0
             if protected[light_idx]:
                 pair_light_steps = np.array([0.0])
                 light_chroma_options = neutral_chroma
+                light_l_budget = 0.0
 
             best_score = -np.inf
             best_dark = dark_base.copy()
@@ -261,102 +299,58 @@ def reencode(
                 for dl_light in pair_light_steps:
                     for c_dark in dark_chroma_options:
                         for c_light in light_chroma_options:
-                            cand_dark = _candidate_center(
-                                dark_base, dl_dark, c_dark, max_delta_chroma
-                            )
-                            cand_light = _candidate_center(
-                                light_base, dl_light, c_light, max_delta_chroma
-                            )
+                            for o_step in ortho_steps:
+                                cand_dark = _candidate_center(
+                                    dark_base, dl_dark, c_dark, max_delta_chroma,
+                                    ortho_dir=ortho_dir, ortho_step=-o_step,
+                                )
+                                cand_light = _candidate_center(
+                                    light_base, dl_light, c_light, max_delta_chroma,
+                                    ortho_dir=ortho_dir, ortho_step=o_step,
+                                )
 
-                            if dark_is_red:
-                                cand_dark[0] = max(cand_dark[0], red_min_l)
-                                cand_dark[0] = min(cand_dark[0], red_max_l)
-                            if light_is_green:
-                                cand_light[0] = max(cand_light[0], green_min_l)
-                                cand_light[0] = min(cand_light[0], green_max_l)
+                                if abs(float(cand_dark[0]) - orig_dark_l) > dark_l_budget:
+                                    continue
+                                if abs(float(cand_light[0]) - orig_light_l) > light_l_budget:
+                                    continue
 
-                            if abs(float(cand_dark[0]) - float(original_centers[dark_idx][0])) > dark_l_budget:
-                                continue
-                            if abs(float(cand_light[0]) - float(original_centers[light_idx][0])) > light_l_budget:
-                                continue
+                                sim_dark = _simulate_lab_center(cand_dark, sim_matrix)
+                                sim_light = _simulate_lab_center(cand_light, sim_matrix)
+                                de_sim = delta_e_fn(sim_dark, sim_light)
+                                l_gap = float(cand_light[0] - cand_dark[0])
 
-                            sim_dark = _simulate_lab_center(cand_dark, sim_matrix)
-                            sim_light = _simulate_lab_center(cand_light, sim_matrix)
-                            de_sim = delta_e_fn(sim_dark, sim_light)
-                            l_gap = float(cand_light[0] - cand_dark[0])
-                            rg_gap = 0.0
-                            red_l = green_l = None
-                            red_drop = green_lift = 0.0
-                            if is_rg_pair:
-                                cand_red = cand_dark if dark_idx == red_idx else cand_light
-                                cand_green = cand_light if light_idx == green_idx else cand_dark
-                                red_l = float(cand_red[0])
-                                green_l = float(cand_green[0])
-                                rg_gap = green_l - red_l
-                                red_drop = max(0.0, original_red_l - red_l)
-                                green_lift = max(0.0, green_l - green_min_l)
+                                drift_dark = delta_e_fn(original_centers[dark_idx], cand_dark)
+                                drift_light = delta_e_fn(original_centers[light_idx], cand_light)
+                                mean_drift = 0.5 * (drift_dark + drift_light)
+                                extra_drift = cumulative_drift[dark_idx] + cumulative_drift[light_idx]
 
-                            drift_dark = delta_e_fn(original_centers[dark_idx], cand_dark)
-                            drift_light = delta_e_fn(original_centers[light_idx], cand_light)
-                            mean_drift = 0.5 * (drift_dark + drift_light)
-                            extra_drift = cumulative_drift[dark_idx] + cumulative_drift[light_idx]
+                                score = 0.0
+                                score += min(de_sim, target_de + 12.0) * 20.0
+                                score += min(max(l_gap, 0.0), rg_gap_target + 14.0) * 3.0
+                                if is_rg_pair:
+                                    score += min(max(l_gap, 0.0), rg_gap_target + 20.0) * 9.0
+                                    if l_gap < 0.0:
+                                        score -= 400.0  # Polarity inversion penalty
+                                    else:
+                                        score -= max(0.0, rg_gap_target - l_gap) * 38.0
+                                if de_sim >= 20.0:
+                                    score += 120.0
+                                if de_sim >= target_de:
+                                    score += 60.0
+                                if (not is_rg_pair) or l_gap >= rg_gap_target:
+                                    score += 80.0
 
-                            score = 0.0
-                            score += min(de_sim, target_de + 12.0) * 20.0
-                            score += min(max(l_gap, 0.0), rg_gap_target + 14.0) * 3.0
-                            if is_rg_pair:
-                                score += min(max(rg_gap, 0.0), rg_gap_target + 20.0) * 9.0
-                                score += min(red_drop, 28.0) * 5.0
-                                green_above_min = max(0.0, green_l - green_min_l)
-                                score += min(green_above_min, 20.0) * 4.0
-                                score -= max(0.0, green_lift - red_drop) * 22.0
-                                score -= max(0.0, green_lift * 1.35 - red_drop) * 9.0
-                                if rg_gap < 0:
-                                    score -= 400.0
-                                else:
-                                    score -= max(0.0, rg_gap_target - rg_gap) * 38.0
-                            if de_sim >= 20.0:
-                                score += 120.0
-                            if de_sim >= target_de:
-                                score += 60.0
-                            if (not is_rg_pair) or l_gap >= rg_gap_target:
-                                score += 80.0
+                                score -= max(0.0, 20.0 - de_sim) * 50.0
+                                drift_soft_limit = 24.0 if is_rg_pair else 22.0
+                                score -= max(0.0, mean_drift - drift_soft_limit) * 4.5
+                                score -= extra_drift * 0.15
+                                score -= _clipping_penalty(cand_dark) * 8.0
+                                score -= _clipping_penalty(cand_light) * 8.0
 
-                            score -= max(0.0, 20.0 - de_sim) * 50.0
-                            drift_soft_limit = 24.0 if is_rg_pair else 22.0
-                            score -= max(0.0, mean_drift - drift_soft_limit) * 4.5
-                            score -= extra_drift * 0.15
-                            score -= _clipping_penalty(cand_dark) * 8.0
-                            score -= _clipping_penalty(cand_light) * 8.0
-
-                            if dark_is_red and cand_dark[0] < red_min_l:
-                                score -= 120.0
-                            if light_is_green and cand_light[0] > green_max_l:
-                                score -= 160.0
-
-                            if is_rg_pair and red_l is not None and green_l is not None:
-                                score -= max(0.0, green_min_l - green_l) * 55.0
-                                score -= max(0.0, red_l - (red_max_l - 4.0)) * 70.0
-                                if red_l > red_max_l:
-                                    score -= (red_l - red_max_l) * (140.0 + 60.0 * red_strength)
-                                if red_l < red_min_l:
-                                    score -= (red_min_l - red_l) * 120.0
-                                if green_l < green_min_l:
-                                    score -= (green_min_l - green_l) * (110.0 + 50.0 * green_strength)
-                                if green_l > green_max_l:
-                                    score -= (green_l - green_max_l) * 150.0
-
-                            if not light_is_green:
-                                score -= max(0.0, float(cand_light[0]) - 77.0) * 80.0
-                            if dark_is_red:
-                                score -= max(0.0, red_min_l - float(cand_dark[0])) * 55.0
-                            else:
-                                score -= max(0.0, 28.0 - float(cand_dark[0])) * 30.0
-
-                            if score > best_score:
-                                best_score = score
-                                best_dark = cand_dark
-                                best_light = cand_light
+                                if score > best_score:
+                                    best_score = score
+                                    best_dark = cand_dark
+                                    best_light = cand_light
 
             if (
                 delta_e_fn(modified_centers[dark_idx], best_dark) > 1e-6
@@ -371,9 +365,7 @@ def reencode(
         if not changed:
             break
 
-    # Give pairs that remain flagged a bounded, directional retry. This is
-    # intentionally detector-driven: it only moves a pair while the existing
-    # conflict rules still report it as unresolved.
+    # Directional retry for pairs that remain flagged
     for retry_round in range(2):
         retry_changed = False
         for ci, cj in conflict_pairs:
@@ -384,17 +376,10 @@ def reencode(
             if protected[dark_idx] and protected[light_idx]:
                 continue
 
-            if is_rg_pair:
-                red_idx = ci if _is_red(original_centers[ci]) else cj
-                green_idx = ci if _is_green(original_centers[ci]) else cj
-                red_budget = min(max_delta_l, 16.0 + 16.0 * _red_strength(original_centers[red_idx]))
-                green_budget = min(max_delta_l, 26.0 + 14.0 * _green_strength(original_centers[green_idx]))
-                move_indices = (red_idx, green_idx)
-                move_budgets = (red_budget, green_budget)
-            else:
-                move_indices = (dark_idx, light_idx)
-                non_rg_retry_budget = 18.0 if (protected[dark_idx] or protected[light_idx]) else 16.0
-                move_budgets = (non_rg_retry_budget, non_rg_retry_budget)
+            move_indices = (dark_idx, light_idx)
+            dark_budget = 0.0 if protected[dark_idx] else (26.0 if is_rg_pair else 18.0)
+            light_budget = 0.0 if protected[light_idx] else (26.0 if is_rg_pair else 18.0)
+            move_budgets = (min(max_delta_l, dark_budget), min(max_delta_l, light_budget))
 
             for _ in range(8):
                 if not _pair_is_flagged(ci, cj):
@@ -402,7 +387,7 @@ def reencode(
 
                 current_sim = _simulate_lab_center(modified_centers, sim_matrix)
                 current_de = delta_e_fn(current_sim[ci], current_sim[cj])
-                current_gap = float(modified_centers[move_indices[1]][0] - modified_centers[move_indices[0]][0])
+                current_gap = float(modified_centers[light_idx][0] - modified_centers[dark_idx][0])
                 candidates = []
 
                 for first_delta, second_delta in (
@@ -417,7 +402,7 @@ def reencode(
 
                     candidate_sim = _simulate_lab_center(candidate, sim_matrix)
                     candidate_de = delta_e_fn(candidate_sim[ci], candidate_sim[cj])
-                    candidate_gap = float(candidate[move_indices[1]][0] - candidate[move_indices[0]][0])
+                    candidate_gap = float(candidate[light_idx][0] - candidate[dark_idx][0])
                     candidates.append((candidate_de, candidate_gap, candidate))
 
                 if not candidates:
@@ -443,43 +428,118 @@ def enforce_rg_separation(
     target_gap: float = 30.0,
     l_min: float = 10.0,
     l_max: float = 90.0,
+    conflict_pairs: Optional[List[Tuple[int, int]]] = None,
+    cluster_labels: Optional[List[str]] = None,
+    pinned_indices: Optional[set] = None,
+    severity: float = 1.0,
+    cvd_type: str = "deutan",
 ) -> np.ndarray:
     """
-    Deterministic safety net: guarantee green clusters read lighter than red
-    clusters for a CVD viewer.
+    Safety net: guarantee required lightness gap between red and green clusters.
 
-    Unlike reencode()'s scored search, this runs unconditionally and bypasses
-    the conflict-detection idempotence guards. It is idempotent by construction
-    — an already-separated input is returned unchanged.
-
-    The red group is shifted down and the green group up by equal halves of any
-    lightness shortfall. The shift is rigid per group, so light/dark variation
-    within the reds (or greens) is preserved.
+    Respects natural polarity: if green was naturally darker than red, green stays dark
+    and red stays light. Never forces green to invert over red when green is a dark background.
 
     Parameters
     ----------
-    centers    : (K, 3) cluster centers in CIELAB (typically reencode()'s output)
-    target_gap : minimum median L* gap to enforce between greens and reds
-    l_min/l_max: hard L* clamp so shifted centers stay in a sane range
+    centers        : (K, 3) cluster centers in CIELAB
+    target_gap     : minimum L* gap to enforce
+    conflict_pairs : list of active conflict pairs, or None for image-wide fallback
+    cluster_labels : semantic labels for background/text protection
+    pinned_indices : indices of clusters that must not move
+    severity       : CVD severity level
+    cvd_type       : 'deutan' or 'protan'
     """
     out = centers.copy().astype(np.float64)
     if out.shape[0] == 0:
         return out
 
+    if conflict_pairs is not None:
+        if len(conflict_pairs) == 0:
+            return out  # No conflicts detected — no-op
+
+        for ci, cj in conflict_pairs:
+            c1_red, c1_green = _is_red(out[ci]), _is_green(out[ci])
+            c2_red, c2_green = _is_red(out[cj]), _is_green(out[cj])
+            is_rg = (c1_red and c2_green) or (c1_green and c2_red)
+            if not is_rg:
+                continue
+
+            dark_i, light_i, _ = _classify_pair(out, ci, cj)
+            dark_l = float(out[dark_i, 0])
+            light_l = float(out[light_i, 0])
+            current_gap = light_l - dark_l
+            shortfall = target_gap - current_gap
+            if shortfall <= 0.0:
+                continue
+
+            is_pinned_dark = (pinned_indices and dark_i in pinned_indices)
+            is_pinned_light = (pinned_indices and light_i in pinned_indices)
+            if cluster_labels is not None:
+                nl_dark = cluster_labels[dark_i].lower() if dark_i < len(cluster_labels) else ""
+                nl_light = cluster_labels[light_i].lower() if light_i < len(cluster_labels) else ""
+                if "background" in nl_dark or "text" in nl_dark or "paper" in nl_dark:
+                    is_pinned_dark = True
+                if "background" in nl_light or "text" in nl_light or "paper" in nl_light:
+                    is_pinned_light = True
+
+            if is_pinned_dark and is_pinned_light:
+                continue
+
+            if is_pinned_dark:
+                out[light_i, 0] = float(np.clip(light_l + shortfall, l_min, l_max))
+            elif is_pinned_light:
+                out[dark_i, 0] = float(np.clip(dark_l - shortfall, l_min, l_max))
+            else:
+                dark_headroom = max(0.0, dark_l - l_min)
+                light_headroom = max(0.0, l_max - light_l)
+                total_headroom = dark_headroom + light_headroom
+                if total_headroom > 1e-4:
+                    shift_down = shortfall * (dark_headroom / total_headroom)
+                    shift_up = shortfall * (light_headroom / total_headroom)
+                else:
+                    shift_down = shift_up = shortfall / 2.0
+                out[dark_i, 0] = float(np.clip(dark_l - shift_down, l_min, l_max))
+                out[light_i, 0] = float(np.clip(light_l + shift_up, l_min, l_max))
+        return out
+
+    # Legacy fallback when conflict_pairs is None
     red_idx = [i for i in range(out.shape[0]) if _is_red(out[i])]
     green_idx = [i for i in range(out.shape[0]) if _is_green(out[i])]
     if not red_idx or not green_idx:
-        return out  # need both a red and a green cluster to separate
+        return out
 
     red_l = float(np.median(out[red_idx, 0]))
     green_l = float(np.median(out[green_idx, 0]))
-    shortfall = target_gap - (green_l - red_l)
+    gap = abs(green_l - red_l)
+    shortfall = target_gap - gap
     if shortfall <= 0.0:
-        return out  # already separated — no-op (keeps the pass idempotent)
+        return out
 
-    half = shortfall / 2.0
-    for i in red_idx:
-        out[i, 0] = float(np.clip(out[i, 0] - half, l_min, l_max))
-    for i in green_idx:
-        out[i, 0] = float(np.clip(out[i, 0] + half, l_min, l_max))
+    if green_l >= red_l:
+        dark_headroom = max(0.0, red_l - l_min)
+        light_headroom = max(0.0, l_max - green_l)
+        total_headroom = dark_headroom + light_headroom
+        if total_headroom > 1e-4:
+            shift_down = shortfall * (dark_headroom / total_headroom)
+            shift_up = shortfall * (light_headroom / total_headroom)
+        else:
+            shift_down = shift_up = shortfall / 2.0
+        for i in red_idx:
+            out[i, 0] = float(np.clip(out[i, 0] - shift_down, l_min, l_max))
+        for i in green_idx:
+            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, l_max))
+    else:
+        dark_headroom = max(0.0, green_l - l_min)
+        light_headroom = max(0.0, l_max - red_l)
+        total_headroom = dark_headroom + light_headroom
+        if total_headroom > 1e-4:
+            shift_down = shortfall * (dark_headroom / total_headroom)
+            shift_up = shortfall * (light_headroom / total_headroom)
+        else:
+            shift_down = shift_up = shortfall / 2.0
+        for i in green_idx:
+            out[i, 0] = float(np.clip(out[i, 0] - shift_down, l_min, l_max))
+        for i in red_idx:
+            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, l_max))
     return out

@@ -357,9 +357,9 @@ def _merge_close_centers(centers: np.ndarray, threshold: float = 16.5) -> np.nda
 
 def _hsv_rg_masks(
     img_uint8: np.ndarray,
-    red_sat_min: float = 0.35,
-    green_sat_min: float = 0.28,
-    val_min: float = 0.15,
+    red_sat_min: float = 0.10,
+    green_sat_min: float = 0.10,
+    val_min: float = 0.10,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """HSV red/green masks with no size filter. The expensive pass — call once per image."""
     h, w = img_uint8.shape[:2]
@@ -383,8 +383,10 @@ def _hsv_rg_masks(
     val = cmax
 
     vivid      = val > val_min
-    red_mask   = vivid & (sat > red_sat_min)   & ((hue < 20.0) | (hue > 340.0))
-    green_mask = vivid & (sat > green_sat_min) & (hue >= 85.0) & (hue <= 155.0)
+    # CVD red-green confusion encompasses coral/orange/red through rose/pink/magenta/purple (hue <= 45 or >= 295)
+    # and chartreuse/lime/yellow-green through emerald/sea-green/teal/cyan (hue 45..195).
+    red_mask   = vivid & (sat > red_sat_min)   & ((hue <= 45.0) | (hue >= 295.0))
+    green_mask = vivid & (sat > green_sat_min) & (hue >= 45.0) & (hue <= 195.0)
     return red_mask.astype(np.float32), green_mask.astype(np.float32)
 
 

@@ -18,24 +18,34 @@ Severity s ∈ [0, 1]:
 import numpy as np
 
 
-# ── Hunt-Pointer-Estévez D65 matrix: Linear RGB → LMS ────────────────────────
-HPE_RGB_TO_LMS = np.array([
+# ── Color space conversion matrices: Linear sRGB → CIE XYZ → LMS ────────────
+# sRGB (D65) to CIE 1931 XYZ
+M_SRGB_TO_XYZ = np.array([
+    [0.4124564, 0.3575761, 0.1804375],
+    [0.2126729, 0.7151522, 0.0721750],
+    [0.0193339, 0.1191920, 0.9503041],
+], dtype=np.float64)
+
+# Hunt-Pointer-Estévez normalized D65 matrix: CIE XYZ → LMS
+HPE_XYZ_TO_LMS = np.array([
     [ 0.4002,  0.7076, -0.0808],
     [-0.2263,  1.1653,  0.0457],
     [ 0.0000,  0.0000,  0.9182],
 ], dtype=np.float64)
 
+# Composite Linear sRGB → LMS (T = M_HPE @ M_sRGB)
+HPE_RGB_TO_LMS = HPE_XYZ_TO_LMS @ M_SRGB_TO_XYZ
 HPE_LMS_TO_RGB = np.linalg.inv(HPE_RGB_TO_LMS)
 
 # ── Full dichromacy matrices in LMS space ─────────────────────────────────────
-# Protanopia: L-cone row replaced by M-cone (L' = M)
+# Protanopia: L-cone row derived from remaining M and S channels with white point preservation
 PROTAN_MATRIX = np.array([
-    [0.0, 1.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
+    [0.0, 1.05118294, -0.05116099],
+    [0.0, 1.0,        0.0        ],
+    [0.0, 0.0,        1.0        ],
 ], dtype=np.float64)
 
-# Deuteranopia: M-cone row derived from remaining L and S channels
+# Deuteranopia: M-cone row derived from remaining L and S channels with white point preservation
 DEUTAN_MATRIX = np.array([
     [1.0,        0.0, 0.0       ],
     [0.9513092,  0.0, 0.04866992],
@@ -99,12 +109,7 @@ def simulate_cvd(
     img_flat = image_linear.reshape(-1, 3).astype(np.float64)
     sim_flat = img_flat @ M_full.T   # (N, 3) @ (3, 3)^T
 
-    # Protanopia can produce negative LMS values — clamp to 0
-    if cvd_type == "protan":
-        sim_flat = np.maximum(sim_flat, 0.0)
-
-    sim_linear = sim_flat.reshape(h, w, 3).astype(np.float32)
-    sim_linear = np.clip(sim_linear, 0.0, 1.0)
+    sim_linear = np.clip(sim_flat.reshape(h, w, 3), 0.0, 1.0).astype(np.float32)
 
     # Linear RGB → sRGB (reapply gamma)
     sim_srgb = _linear_to_srgb(sim_linear)

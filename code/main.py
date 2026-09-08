@@ -276,19 +276,30 @@ async def _purge_loop() -> None:
     while True:
         try:
             await _to_thread(_purge_expired)
+        except asyncio.CancelledError:
+            break
         except Exception as exc:
             print(f"[ACRA] Purge error: {exc}")
-        await asyncio.sleep(PURGE_INTERVAL_S)
+        try:
+            await asyncio.sleep(PURGE_INTERVAL_S)
+        except asyncio.CancelledError:
+            break
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import asyncio
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     await loop.run_in_executor(_executor, _load_yolo)
     purge_task = asyncio.create_task(_purge_loop())
-    yield
-    purge_task.cancel()
+    try:
+        yield
+    finally:
+        purge_task.cancel()
+        try:
+            await purge_task
+        except asyncio.CancelledError:
+            pass
+        _executor.shutdown(wait=False, cancel_futures=True)
 
 
 # ── App ────────────────────────────────────────────────────────────────────────
