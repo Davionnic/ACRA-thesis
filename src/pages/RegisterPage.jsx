@@ -203,9 +203,9 @@ export default function RegisterPage() {
                 />
                 <span>
                   I agree to the{' '}
-                  <Link to="/terms" className="text-primary hover:text-primary-hover underline underline-offset-2">Terms of Use</Link>
+                  <Link to="/terms" className="text-link hover:opacity-80 underline underline-offset-2">Terms of Use</Link>
                   {' '}and the{' '}
-                  <Link to="/privacy" className="text-primary hover:text-primary-hover underline underline-offset-2">Privacy Policy</Link>,
+                  <Link to="/privacy" className="text-link hover:opacity-80 underline underline-offset-2">Privacy Policy</Link>,
                   and I understand ACRA is not a medical device.
                 </span>
               </label>
@@ -219,7 +219,7 @@ export default function RegisterPage() {
 
           <p className="text-sm text-center text-text-muted mt-6">
             Already have an account?{' '}
-            <Link to="/" className="text-primary hover:text-primary-hover transition-colors">
+            <Link to="/" className="text-link hover:opacity-80 transition-colors">
               Sign in
             </Link>
           </p>

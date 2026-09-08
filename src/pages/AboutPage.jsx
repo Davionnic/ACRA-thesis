@@ -129,7 +129,7 @@ export default function AboutPage() {
           For anything about the project as a whole — questions, problems with the
           site, or a request about your data — write to{' '}
           <a
-            className="text-primary hover:text-primary-hover underline underline-offset-2"
+            className="text-link hover:opacity-80 underline underline-offset-2"
             href={`mailto:${CONTACT_EMAIL}`}
           >
             {CONTACT_EMAIL}

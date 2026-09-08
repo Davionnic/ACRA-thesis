@@ -50,7 +50,7 @@ export default function AccountPage() {
       <div className="relative z-10 mx-auto w-full max-w-2xl px-5 py-10 sm:py-14">
         <Link
           to="/dashboard"
-          className="inline-block text-sm text-primary hover:text-primary-hover rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-block text-sm text-link hover:opacity-80 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           ← Back to ACRA
         </Link>
@@ -65,7 +65,7 @@ export default function AccountPage() {
           <p className="leading-relaxed">
             Your email address, and any images still inside their 24-hour window.
             Everything older has already been deleted automatically. Details are in the{' '}
-            <Link to="/privacy" className="text-primary hover:text-primary-hover underline underline-offset-2">
+            <Link to="/privacy" className="text-link hover:opacity-80 underline underline-offset-2">
               Privacy Policy
             </Link>.
           </p>

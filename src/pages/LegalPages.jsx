@@ -42,7 +42,7 @@ export function Shell({ title, subtitle, updated, wide, children }) {
       >
         <Link
           to="/"
-          className="inline-block text-sm text-primary hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+          className="inline-block text-sm text-link hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
         >
           ← Back to ACRA
         </Link>
@@ -161,7 +161,7 @@ export function PrivacyPage() {
           Under the Philippine Data Privacy Act of 2012 (Republic Act 10173) you may
           ask what data is held about you, correct it, object to how it is used, ask
           for it to be erased, and receive a copy of it. Write to{' '}
-          <a className="text-primary hover:text-primary-hover underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{' '}
+          <a className="text-link hover:opacity-80 underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{' '}
           and we will respond. If you are not satisfied, you may complain to the
           National Privacy Commission at privacy.gov.ph.
         </P>
@@ -194,7 +194,7 @@ export function PrivacyPage() {
       <Section heading="Contact">
         <P>
           {OPERATOR} operates ACRA. Reach us at{' '}
-          <a className="text-primary hover:text-primary-hover underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+          <a className="text-link hover:opacity-80 underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </P>
       </Section>
     </Shell>
@@ -284,7 +284,7 @@ export function TermsPage() {
         <P>
           We may update these terms; the date at the top will change when we do.
           Continuing to use ACRA means you accept the new version. Questions go to{' '}
-          <a className="text-primary hover:text-primary-hover underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+          <a className="text-link hover:opacity-80 underline underline-offset-2" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </P>
       </Section>
     </Shell>
