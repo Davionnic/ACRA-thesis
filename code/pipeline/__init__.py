@@ -1,5 +1,5 @@
 """
-pipeline/__init__.py — float32-optimized full pipeline
+pipeline/__init__.py - float32-optimized full pipeline
 Performance targets:
   420×420   : < 1s
   1920×1080 : < 4s
@@ -178,7 +178,7 @@ def run_full_pipeline(
         if progress_callback is not None:
             progress_callback(percent, title, detail)
 
-    # Per-stage timing — surfaced via metrics['_stage_timings'] for profiling.
+    # Per-stage timing - surfaced via metrics['_stage_timings'] for profiling.
     import time as _time
     _timings: Dict[str, float] = {}
     _t_mark = [_time.perf_counter()]
@@ -244,7 +244,7 @@ def run_full_pipeline(
 
     report(32, "Converting color space", "Mapping image colors into CIELAB for perceptual comparison.")
 
-    # Stage 4: Clustering — FCM (color-based) or YOLOv8 (semantic)
+    # Stage 4: Clustering - FCM (color-based) or YOLOv8 (semantic)
     h, w = img_lab_clahe.shape[:2]
     n_pixels = h * w
     seg_class_names = None
@@ -340,7 +340,7 @@ def run_full_pipeline(
     from .reencoding import _effective_target_gap
     effective_rg_gap = _effective_target_gap(severity, cvd_type, target_rg_l_gap)
 
-    # Safety net — only enforce separation on active conflicts, respecting natural polarity
+    # Safety net - only enforce separation on active conflicts, respecting natural polarity
     mod_centers = enforce_rg_separation(
         mod_centers,
         target_gap=effective_rg_gap,
@@ -361,7 +361,7 @@ def run_full_pipeline(
     _CHROMA_SHIFT_RETAIN = 0.30
     shifts[:, 1] *= _CHROMA_SHIFT_RETAIN
     shifts[:, 2] *= _CHROMA_SHIFT_RETAIN
-    # Pin background, person, paper, and text clusters — shifting them would alter
+    # Pin background, person, paper, and text clusters - shifting them would alter
     # non-target regions and destroy glyph legibility.
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
@@ -369,7 +369,7 @@ def run_full_pipeline(
             if i == 0 or 'person' in nl or 'exclude' in nl or 'background' in nl or 'paper' in nl or 'text' in nl:
                 shifts[i] = 0.0
     W_sharp    = W.astype(np.float32)
-    W_sharp    = W_sharp * W_sharp              # square — gentler transition than cube
+    W_sharp    = W_sharp * W_sharp              # square - gentler transition than cube
 
     # Spatially smooth the membership weights before computing shifts.
     # Unlike blurring the shift map directly (which causes halo outlines at
@@ -392,7 +392,7 @@ def run_full_pipeline(
 
     # Light spatial blur on the shift map to smooth cluster-boundary transitions.
     # sigma=(1.5, 1.5, 0) blurs spatially but NOT across L/a/b channels.
-    # Only the *corrections* are smoothed — the original image is untouched.
+    # Only the *corrections* are smoothed - the original image is untouched.
     from scipy.ndimage import gaussian_filter
     pixel_shifts = gaussian_filter(pixel_shifts, sigma=(1.5, 1.5, 0), mode='nearest')
 
@@ -405,7 +405,7 @@ def run_full_pipeline(
     # is why people came out recolored MORE than the page average.
     #
     # Zeroing the shift map is the only place the guarantee holds. Re-encoding
-    # is untouched — the same clusters, conflicts and shifts are computed
+    # is untouched - the same clusters, conflicts and shifts are computed
     # exactly as before; protected pixels simply never receive theirs.
     protect = None
     if use_segmentation and yolo_boxes_proc:
@@ -458,7 +458,7 @@ def run_full_pipeline(
     # Stage 9: metrics
     report(94, "Computing validation metrics", "Measuring conflict resolution and naturalness.")
     if compute_validation_metrics:
-        # Metrics are statistical aggregates — computing them at processing
+        # Metrics are statistical aggregates - computing them at processing
         # resolution gives the same numbers at a fraction of the CPU cost.
         m_lab_orig, m_lab_corr = img_lab_orig, corrected_lab
         m_h, m_w = m_lab_orig.shape[:2]

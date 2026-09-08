@@ -35,7 +35,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
   // the on-screen preview is missing, so say that instead of looking broken.
   const [previewBroken, setPreviewBroken] = useState(false)
 
-  // A phone or tablet reports a "coarse" pointer — a finger, not a mouse. Only
+  // A phone or tablet reports a "coarse" pointer - a finger, not a mouse. Only
   // those devices get the camera button: on a laptop the capture attribute is
   // ignored and the button would just reopen the file picker, which is a lie.
   // Read it after mount and keep it in sync, so a tablet docked to a keyboard
@@ -211,12 +211,12 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
               : touch ? 'Tap to choose a photo' : 'Drag & drop or click to select'}
           </p>
           <p className="text-[11px] text-text-muted mt-0.5">
-            JPEG, PNG, WebP, HEIC and more — max 10MB
+            JPEG, PNG, WebP, HEIC and more - max 10MB
           </p>
         </div>
       </div>
 
-      {/* A phone gets its real camera app through the capture input below —
+      {/* A phone gets its real camera app through the capture input below -
           better photo, no permission dialog. A laptop ignores that attribute,
           so it gets a live webcam preview instead. */}
       <button

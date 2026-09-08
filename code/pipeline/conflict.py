@@ -1,7 +1,7 @@
 """
 conflict.py
 -----------
-Gallo, Dave Andre A. — Track A, Stage 5
+Gallo, Dave Andre A. - Track A, Stage 5
 
 Identifies which cluster pairs perceptually collapse under CVD simulation.
 Uses CIEDE2000 for final validation, CIE76 for real-time slider updates.
@@ -23,7 +23,7 @@ CONFUSION_DIRECTIONS = {
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  CIE76 — Euclidean ΔE in CIELAB (fast, for real-time use on Pi 5)
+#  CIE76 - Euclidean ΔE in CIELAB (fast, for real-time use on Pi 5)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def delta_e_cie76(lab1: np.ndarray, lab2: np.ndarray) -> float:
@@ -33,7 +33,7 @@ def delta_e_cie76(lab1: np.ndarray, lab2: np.ndarray) -> float:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  CIEDE2000 — Perceptually accurate ΔE (for final validation)
+#  CIEDE2000 - Perceptually accurate ΔE (for final validation)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
@@ -339,7 +339,7 @@ def detect_conflicts(
                     continue
 
             if de_sim >= pair_threshold:
-                continue  # Colors are distinguishable — no conflict
+                continue  # Colors are distinguishable - no conflict
 
             # Secondary check: Were the colors distinguishable originally?
             # If the two clusters are essentially the same color to a normal viewer

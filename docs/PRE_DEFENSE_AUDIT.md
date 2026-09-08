@@ -1,11 +1,11 @@
-# Pre-defense audit — 2026-08-24
+# Pre-defense audit - 2026-08-24
 
 Everything below was measured, not assumed. Commands and scripts are named so
 each finding can be re-run.
 
 ---
 
-## 1. `exclude-person` protection — was broken, now fixed
+## 1. `exclude-person` protection - was broken, now fixed
 
 **Status: FIXED** in commit `421ed24`, deployed to the Space as `eb1b71b`.
 
@@ -38,8 +38,8 @@ Which is why people came out recoloured 2.7-3.3x harder than the page average.
 
 `build_protection_mask()` in `code/pipeline/segmentation.py` returns the union
 of `exclude-person` detections as a mask that is 1.0 across every pixel the
-detector called a person. The feather ramp grows *outside* each box — the box
-is padded before blurring and re-stamped at 1.0 afterwards — so a person's own
+detector called a person. The feather ramp grows *outside* each box - the box
+is padded before blurring and re-stamped at 1.0 afterwards - so a person's own
 outline is never partly protected.
 
 It is applied at three points in `code/pipeline/__init__.py`:
@@ -143,10 +143,10 @@ Full table: `Kaggle/results/ALL_RUNS.md`
 | Space stage | RUNNING, commit `d3a088e` |
 | `/health` | HTTP 200, `model_loaded: true` |
 | `/docs` | serves Swagger |
-| `/jobs` without a token | 401 — auth is enforced |
-| `/process` without a token | 401 — needs a Supabase login |
+| `/jobs` without a token | 401 - auth is enforced |
+| `/process` without a token | 401 - needs a Supabase login |
 | Backend URL | https://acra-thesis-acra-backend.hf.space |
-| Frontend URL | `https://acra-sandy.vercel.app` — confirmed 2026-09-08 from Supabase's own `auth.site_url` via `supabase config diff`, which is the value auth links are actually built against |
+| Frontend URL | `https://acra-sandy.vercel.app` - confirmed 2026-09-08 from Supabase's own `auth.site_url` via `supabase config diff`, which is the value auth links are actually built against |
 
 Full pipeline timing with v17, run locally on real pages: **3.8-4.6 s** each
 (2.5 s detection, ~0.7 s clustering). The Space has 2 vCPU and a shared CPU
@@ -160,7 +160,7 @@ Re-run: `scratchpad/pipeline_e2e.py`
 ## 6. Smaller things
 
 - `code/pipeline/__init__.py:210` names variables `img_linear_clahe` and
-  `future_linear_clahe`, but no CLAHE is applied — it is a plain sRGB to linear
+  `future_linear_clahe`, but no CLAHE is applied - it is a plain sRGB to linear
   conversion. Misleading names in code the panel may read.
 - The deployed model file is named `acra_medium_v7_best.onnx` and contains v17.
   Only the build log shows which model is really inside.

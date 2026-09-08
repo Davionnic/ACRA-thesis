@@ -109,11 +109,11 @@ export function ROITable({ boxes = [] }) {
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-text-muted">ΔE Before</span>
-                  <span className="font-mono text-text-primary">{box.delta_e_before?.toFixed(1) ?? '—'}</span>
+                  <span className="font-mono text-text-primary">{box.delta_e_before?.toFixed(1) ?? '-'}</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-text-muted">ΔE After</span>
-                  <span className="font-mono text-text-primary">{box.delta_e_after?.toFixed(1) ?? '—'}</span>
+                  <span className="font-mono text-text-primary">{box.delta_e_after?.toFixed(1) ?? '-'}</span>
                 </div>
               </div>
             </div>
@@ -169,10 +169,10 @@ export function ROITable({ boxes = [] }) {
                     {box.x1},{box.y1} → {box.x2},{box.y2}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-text-primary">
-                    {box.delta_e_before?.toFixed(1) ?? '—'}
+                    {box.delta_e_before?.toFixed(1) ?? '-'}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-text-primary">
-                    {box.delta_e_after?.toFixed(1) ?? '—'}
+                    {box.delta_e_after?.toFixed(1) ?? '-'}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <ResolvedBadge box={box} />

@@ -87,7 +87,7 @@ export function BulkProvider({ children }) {
       const next = [...q, ...toAdd]
       const totalBytes = next.reduce((sum, i) => sum + i.file.size, 0)
       if (totalBytes > WARN_TOTAL_BYTES) {
-        toast(`Total batch size is ${fmtBytes(totalBytes)} — uploads may take a while.`, 'warning')
+        toast(`Total batch size is ${fmtBytes(totalBytes)} - uploads may take a while.`, 'warning')
       }
       return next
     })
@@ -116,7 +116,7 @@ export function BulkProvider({ children }) {
     setQueue((q) => q.map((item) => item.id === id ? { ...item, ...patch } : item))
   }
 
-  // Runs as a persistent async loop — survives BulkPage unmounting
+  // Runs as a persistent async loop - survives BulkPage unmounting
   async function runAll() {
     if (!isApiConfigured) {
       toast('Pipeline offline. Connect the backend to process images.', 'error')

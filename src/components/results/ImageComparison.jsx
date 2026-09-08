@@ -89,7 +89,7 @@ export function ImageComparison({
   return (
     <div className="flex flex-col gap-4">
 
-      {/* Shared CVD filter — linearRGB ensures browser applies matrix in linear light space */}
+      {/* Shared CVD filter - linearRGB ensures browser applies matrix in linear light space */}
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
           <filter id={filterId} colorInterpolationFilters="linearRGB">
@@ -153,7 +153,7 @@ export function ImageComparison({
         )}
       </div>
 
-      {/* Responsive 2×2 panel grid — stack on narrow phones */}
+      {/* Responsive 2×2 panel grid - stack on narrow phones */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <ImagePanel
           label="Original"
@@ -168,7 +168,7 @@ export function ImageComparison({
           cvdMatrix={null}
         />
         <ImagePanel
-          label={`Original — ${cvdLabel} view`}
+          label={`Original - ${cvdLabel} view`}
           src={originalUrl}
           boxes={[]}
           showBoxes={false}
@@ -192,7 +192,7 @@ export function ImageComparison({
           cvdMatrix={null}
         />
         <ImagePanel
-          label={`Corrected — ${cvdLabel} view`}
+          label={`Corrected - ${cvdLabel} view`}
           src={correctedUrl}
           boxes={[]}
           showBoxes={false}

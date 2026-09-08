@@ -68,7 +68,7 @@ describe('cvdSimulation', () => {
     expect(px[3]).toBe(77)
   })
 
-  it('keeps grey grey — a neutral pixel must not gain colour', () => {
+  it('keeps grey grey - a neutral pixel must not gain colour', () => {
     const m = parseMatrix(CVD_FILTERS.deutan)
     const px = new Uint8ClampedArray([128, 128, 128, 255])
     applyMatrixToImageData(px, m)

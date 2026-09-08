@@ -93,7 +93,7 @@ export default function AboutPage() {
       <Section heading="What ACRA does">
         <P>
           Colour is often the only thing carrying meaning in a chart, a hazard map, or
-          a safety poster — a red line against a green one, a warning picked out in
+          a safety poster - a red line against a green one, a warning picked out in
           orange. If you cannot tell those colours apart, the information simply is not
           there for you. ACRA finds the regions where that happens and re-encodes their
           colours so the distinction survives.
@@ -126,8 +126,8 @@ export default function AboutPage() {
 
       <Section heading="Contact">
         <P>
-          For anything about the project as a whole — questions, problems with the
-          site, or a request about your data — write to{' '}
+          For anything about the project as a whole - questions, problems with the
+          site, or a request about your data - write to{' '}
           <a
             className="text-link hover:opacity-80 underline underline-offset-2"
             href={`mailto:${CONTACT_EMAIL}`}
@@ -138,7 +138,7 @@ export default function AboutPage() {
         </P>
         <P>
           ACRA is a free research project, not a company. There is no support desk, and
-          replies come from students around coursework — so please allow a few days.
+          replies come from students around coursework - so please allow a few days.
         </P>
       </Section>
     </Shell>

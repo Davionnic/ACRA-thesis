@@ -58,7 +58,7 @@ export function CompareSlider({
         <div>
           <p className="text-sm font-medium text-text-primary">Drag compare</p>
           <p className="text-xs text-text-muted">
-            Slide across one pair — the four-panel grid still shows all four views.
+            Slide across one pair - the four-panel grid still shows all four views.
           </p>
         </div>
         <div className="flex gap-1 p-1 rounded-lg bg-bg-elevated border border-border-default" role="group" aria-label="Compare pair">

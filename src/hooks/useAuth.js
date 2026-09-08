@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase, SUPABASE_CONFIGURED, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase'
 
 // ---------------------------------------------------------------------------
-// Mock auth — localStorage, no external services required
+// Mock auth - localStorage, no external services required
 // ---------------------------------------------------------------------------
 const MOCK_USERS_KEY   = 'acra_mock_users'
 const MOCK_SESSION_KEY = 'acra_mock_session'
@@ -70,7 +70,7 @@ function useSupabaseAuth() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Skip if Supabase is not configured — prevents network errors in dev
+    // Skip if Supabase is not configured - prevents network errors in dev
     if (!SUPABASE_CONFIGURED) { setLoading(false); return }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -188,12 +188,12 @@ function useSupabaseAuth() {
 }
 
 // ---------------------------------------------------------------------------
-// Export whichever implementation is active — determined once at module load
+// Export whichever implementation is active - determined once at module load
 // so the hook identity is stable across renders (no conditional hook calls)
 // ---------------------------------------------------------------------------
 export function useAuth() {
   const mock = useMockAuth()
   const real = useSupabaseAuth()
-  // SUPABASE_CONFIGURED is a module-level constant — safe to branch here
+  // SUPABASE_CONFIGURED is a module-level constant - safe to branch here
   return SUPABASE_CONFIGURED ? real : mock
 }

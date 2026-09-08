@@ -2,7 +2,7 @@
  * Save a remote image to the user's device under a chosen filename.
  *
  * A link's `download` attribute is ignored when the file lives on a different
- * origin, and our results sit on Supabase storage — so a plain link would open
+ * origin, and our results sit on Supabase storage - so a plain link would open
  * the image in a tab instead of saving it. Fetching the bytes first turns it
  * into a same-origin blob, which the browser will happily save under the name
  * we ask for.

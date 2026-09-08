@@ -1,5 +1,5 @@
 """
-main.py — ACRA FastAPI Backend
+main.py - ACRA FastAPI Backend
 Adaptive Color Re-Encoding System
 
 Endpoints
@@ -136,7 +136,7 @@ STATIC_DIR: Path
 DB_PATH: Path
 if USE_LOCAL:
     STATIC_DIR, DB_PATH = local_store.init_paths(DATA_DIR)
-    print(f"[ACRA] Local storage mode — db={DB_PATH} static={STATIC_DIR}")
+    print(f"[ACRA] Local storage mode - db={DB_PATH} static={STATIC_DIR}")
 else:
     STATIC_DIR = DATA_DIR / "static"
     DB_PATH = DATA_DIR / "jobs.db"
@@ -161,7 +161,7 @@ def _ensure_yolo_loaded() -> bool:
         return True
     SEG_MODEL_PATH = resolve_seg_model()
     if not SEG_MODEL_PATH:
-        print("[ACRA] No YOLO model found — place acra_medium_v7_best.onnx in code/ or set SEG_MODEL_PATH")
+        print("[ACRA] No YOLO model found - place acra_medium_v7_best.onnx in code/ or set SEG_MODEL_PATH")
         _model_loaded = False
         return False
     try:
@@ -468,7 +468,7 @@ def _map_class(class_name: str) -> str:
     return "roi-object"
 
 
-# ── Pipeline runner (blocking — runs in thread pool) ──────────────────────────
+# ── Pipeline runner (blocking - runs in thread pool) ──────────────────────────
 def _run_pipeline_sync(
     img_np: np.ndarray,
     cvd_type: str,

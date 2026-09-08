@@ -1,7 +1,7 @@
 """
 metrics.py
 ----------
-Martinez, John Andrei M. — Track A, Martinez Stage 3
+Martinez, John Andrei M. - Track A, Martinez Stage 3
 
 All validation metrics for Phase 1 checkpoint.
 Computed on the re-encoding pipeline alone (no CNN involved yet).
@@ -173,7 +173,7 @@ def compute_metrics(
         de_after_mean  = _weighted_mean(de_after_list, pair_weights)
         de_improvement = de_after_mean - de_before_mean
     else:
-        # No conflicts — image was already accessible, improvement = 0
+        # No conflicts - image was already accessible, improvement = 0
         de_before_mean = 0.0
         de_after_mean  = 0.0
         de_improvement = 0.0
@@ -242,7 +242,7 @@ def compute_metrics(
 
     # ── Metric 3: Naturalness Preservation ────────────────────────────────
     # Mean CIEDE2000 between original and corrected cluster centers (Ch. 3).
-    # Always CIEDE2000 here — independent of use_fast on conflict/ΔE metrics.
+    # Always CIEDE2000 here - independent of use_fast on conflict/ΔE metrics.
     # Skip near-duplicate clusters (ΔE00 < 1.0 to any earlier center).
     naturalness_de_fn = delta_e_ciede2000
     affected_idx = sorted({idx for pair in conflict_pairs for idx in pair})

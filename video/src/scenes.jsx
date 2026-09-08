@@ -149,7 +149,7 @@ export function StepUpload() {
           </div>
         </Rise>
         <Rise delay={26} style={{ maxWidth: 620, fontSize: 30, lineHeight: 1.6, color: C.muted }}>
-          A chart, a map, a slide — anything where colour carries the meaning.
+          A chart, a map, a slide - anything where colour carries the meaning.
           On a phone you can shoot it with the camera instead.
         </Rise>
       </div>
@@ -217,7 +217,7 @@ export function StepPrivacy() {
           </div>
           <div style={{ fontSize: 30, lineHeight: 1.7, color: C.muted, marginTop: 20 }}>
             Delete a single result whenever you like, or remove the whole account
-            — images, history and login — from the menu under your email in the
+            - images, history and login - from the menu under your email in the
             top-right corner.
           </div>
         </Panel>

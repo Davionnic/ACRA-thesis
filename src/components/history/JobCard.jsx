@@ -64,7 +64,7 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick() }}
-      aria-label={`Job ${job.job_id}${expired ? ' — expired' : ''}${selectable ? (selected ? ' — selected' : ' — not selected') : ''}`}
+      aria-label={`Job ${job.job_id}${expired ? ' - expired' : ''}${selectable ? (selected ? ' - selected' : ' - not selected') : ''}`}
       aria-pressed={selectable ? selected : undefined}
     >
       {/* Selection checkbox overlay */}

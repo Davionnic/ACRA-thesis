@@ -60,7 +60,7 @@ export function describeAuthError(err) {
   if (msg.includes('email rate limit') || msg.includes('over_email_send_rate_limit')) {
     return {
       message: 'The email service has hit its sending limit. This is a limit on ' +
-               'the project, not on your account — please try again later or ' +
+               'the project, not on your account - please try again later or ' +
                'contact the administrator.',
     }
   }
@@ -69,7 +69,7 @@ export function describeAuthError(err) {
   }
   if (msg.includes('rate limit') || msg.includes('too many requests') || status === 429) {
     return {
-      message: 'Too many requests. Wait at least 60 seconds — if it keeps ' +
+      message: 'Too many requests. Wait at least 60 seconds - if it keeps ' +
                'happening, the project has hit its hourly email limit.',
     }
   }

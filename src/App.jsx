@@ -75,14 +75,14 @@ function DevModeBanner() {
     >
       {apiMock && (
         <div className="bg-orange-500/15 border-orange-500/40 text-orange-200 py-1.5 px-3 rounded mb-1">
-          Pipeline offline — uploads are not processed. Add{' '}
+          Pipeline offline - uploads are not processed. Add{' '}
           <code className="font-mono">VITE_API_URL=http://localhost:8000</code> to{' '}
           <code className="font-mono">.env.local</code>, run the backend, then restart Vite.
         </div>
       )}
       {authMock && (
         <div className="bg-indigo-500/10 border-indigo-500/30 text-indigo-300 py-1.5">
-          Auth mock mode — accounts are stored in this browser only.
+          Auth mock mode - accounts are stored in this browser only.
         </div>
       )}
     </div>

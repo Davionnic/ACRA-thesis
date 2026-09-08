@@ -65,7 +65,7 @@ export function ExpiryCountdown({ expiresAt }) {
     text = `Expires in ${h}h ${m}m`
     colorClass = 'text-text-muted'
   } else if (totalSeconds > 3600) {
-    text = `Expires in ${h}h ${m}m — download soon`
+    text = `Expires in ${h}h ${m}m - download soon`
     colorClass = 'text-amber-400'
   } else if (totalSeconds > 120) {
     text = `Expires in ${m}m ${s}s`
@@ -83,7 +83,7 @@ export function ExpiryCountdown({ expiresAt }) {
   )
 }
 
-/** Banner when under 2h remain — optional download URL. */
+/** Banner when under 2h remain - optional download URL. */
 export function ExpiryWarningBanner({ expiresAt, downloadUrl, downloadName }) {
   const [, setTick] = useState(0)
   useEffect(() => subscribe(() => setTick((n) => n + 1)), [])

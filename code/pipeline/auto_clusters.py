@@ -1,10 +1,10 @@
 """
 auto_clusters.py
 ----------------
-Gallo, Dave Andre A. — Automatic FCM cluster count estimation.
+Gallo, Dave Andre A. - Automatic FCM cluster count estimation.
 
 Analyses the image's color distribution in CIELAB to determine how many
-FCM clusters are needed.  Pure-numpy implementation — no scikit-learn
+FCM clusters are needed.  Pure-numpy implementation - no scikit-learn
 dependency.
 
 Strategy:
@@ -49,7 +49,7 @@ def _mini_batch_kmeans(
         dists = (diffs ** 2).sum(axis=-1).min(axis=1)
         total = dists.sum()
         if total < 1e-10:
-            # All points are on existing centers — pick uniformly
+            # All points are on existing centers - pick uniformly
             idx = int(rng.integers(0, n))
         else:
             probs = dists / total
@@ -111,7 +111,7 @@ def _silhouette_score_sampled(
     n = data.shape[0]
     unique_labels = np.unique(labels)
     if len(unique_labels) < 2:
-        return -1.0  # degenerate — single cluster
+        return -1.0  # degenerate - single cluster
 
     sample_size = min(sample_size, n)
     idx = rng.choice(n, size=sample_size, replace=False)
@@ -178,7 +178,7 @@ def _red_green_energy_ratio(lab_pixels: np.ndarray) -> float:
     """
     Fraction of pixels that have significant chroma in the a* (red-green) axis.
     High ratio means the image has lots of red/green content that CVD users
-    would struggle with — worth using more clusters for fine separation.
+    would struggle with - worth using more clusters for fine separation.
 
     A pixel is "red-green active" if |a*| > 20 and chroma > 25.
     """
@@ -236,7 +236,7 @@ def estimate_n_clusters(
         return k_min
 
     # ── Resolution-aware k_max ────────────────────────────────────────────
-    # Small images don't need many clusters — scale by sqrt(pixels)/8.
+    # Small images don't need many clusters - scale by sqrt(pixels)/8.
     # E.g. 200×200 (40k px) → effective max ≈ 25.
     #      500×500 (250k px) → effective max ≈ 62.
     effective_k_max = min(k_max, max(k_min, int(_math.sqrt(n_total) / 8)))

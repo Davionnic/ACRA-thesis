@@ -31,7 +31,7 @@ export async function prepareImage(file) {
   const { width, height } = bitmap
   const scale = Math.min(1, MAX_DIM / Math.max(width, height))
 
-  // Already small enough in both pixels and bytes — nothing to gain.
+  // Already small enough in both pixels and bytes - nothing to gain.
   if (scale === 1 && file.size <= MAX_BYTES) {
     bitmap.close?.()
     return file

@@ -116,7 +116,7 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
             />
           )}
 
-          {/* Bounding boxes — non-simulated panels only */}
+          {/* Bounding boxes - non-simulated panels only */}
           {!simulated && showBoxes && boxes?.length > 0 && loaded && (
             <BoundingBoxCanvas boxes={boxes} imgRef={imgRef} showLabels={showLabels} showConf={showConf} />
           )}
@@ -169,7 +169,7 @@ export function FourPanelView({
   return (
     <div className="flex flex-col gap-4">
 
-      {/* Shared CVD simulation filter — linearRGB applies matrix in linear light space */}
+      {/* Shared CVD simulation filter - linearRGB applies matrix in linear light space */}
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
           <filter id={filterId} colorInterpolationFilters="linearRGB">
@@ -178,7 +178,7 @@ export function FourPanelView({
         </defs>
       </svg>
 
-      {/* Detection controls — always visible */}
+      {/* Detection controls - always visible */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
@@ -235,7 +235,7 @@ export function FourPanelView({
         )}
       </div>
 
-      {/* Responsive 2×2 grid — stack on narrow phones */}
+      {/* Responsive 2×2 grid - stack on narrow phones */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Panel
           label="Original"
@@ -249,7 +249,7 @@ export function FourPanelView({
           filterId={null}
         />
         <Panel
-          label={`Original — ${cvdLabel} view`}
+          label={`Original - ${cvdLabel} view`}
           src={originalUrl}
           boxes={[]}
           showBoxes={false}
@@ -271,7 +271,7 @@ export function FourPanelView({
           filterId={null}
         />
         <Panel
-          label={`Re-encoded — ${cvdLabel} view`}
+          label={`Re-encoded - ${cvdLabel} view`}
           src={correctedUrl}
           boxes={[]}
           showBoxes={false}

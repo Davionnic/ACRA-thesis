@@ -3,7 +3,7 @@
 // Why this is not simply `ALLOWED.includes(file.type)`:
 //
 // The browser fills in `file.type` from the operating system's MIME table. For
-// HEIC — the DEFAULT photo format on every iPhone — Windows and most Android
+// HEIC - the DEFAULT photo format on every iPhone - Windows and most Android
 // builds have no entry, so the browser hands us an EMPTY STRING. The old check
 // compared '' against the allow-list, failed, and told the user "Unsupported
 // file type" for a format that was sitting right there in the list.
@@ -41,6 +41,6 @@ export function isAllowedImage(file) {
   if (!file) return false
   const type = (file.type || '').toLowerCase()
   if (type) return ALLOWED_MIME.includes(type)
-  // No MIME from the browser — decide on the extension instead.
+  // No MIME from the browser - decide on the extension instead.
   return ALLOWED_EXT.includes(extensionOf(file.name))
 }

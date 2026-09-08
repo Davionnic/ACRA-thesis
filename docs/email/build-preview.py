@@ -33,7 +33,7 @@ out = (
     '<meta charset="utf-8"><title>ACRA email preview</title>'
     '<body style="margin:0;padding:24px;background:#dfe6ea;">'
     '<p style="font:400 13px system-ui;color:#475569;max-width:620px;margin:0 auto 8px;">'
-    'Preview only. The links are fake — Supabase fills in the real ones when it sends.</p>'
+    'Preview only. The links are fake - Supabase fills in the real ones when it sends.</p>'
     + "".join(parts)
     + "</body>"
 )

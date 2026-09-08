@@ -35,7 +35,7 @@ export function checkPassword(pw) {
 export function passwordError(pw) {
   if (!pw) return 'Password is required'
   const { ok, common } = checkPassword(pw)
-  if (common) return 'That password is too common — pick something less guessable'
+  if (common) return 'That password is too common - pick something less guessable'
   if (!ok) return 'Password does not meet all the requirements below'
   return ''
 }

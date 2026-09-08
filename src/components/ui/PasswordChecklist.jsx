@@ -29,7 +29,7 @@ export function PasswordChecklist({ value }) {
                 ? <Check size={13} aria-hidden="true" />
                 : <X size={13} aria-hidden="true" className="opacity-50" />}
               <span>{r.label}</span>
-              <span className="sr-only">{r.ok ? '— met' : '— not met yet'}</span>
+              <span className="sr-only">{r.ok ? '- met' : '- not met yet'}</span>
             </span>
           </li>
         ))}

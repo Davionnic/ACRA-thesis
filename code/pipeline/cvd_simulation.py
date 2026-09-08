@@ -1,7 +1,7 @@
 """
 cvd_simulation.py
 -----------------
-Gallo, Dave Andre A. — Track A, Stage 2
+Gallo, Dave Andre A. - Track A, Stage 2
 
 Simulates how a CVD user perceives an image.
 Implements Machado et al. (2009) severity interpolation model.

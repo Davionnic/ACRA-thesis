@@ -90,7 +90,7 @@ export function ColdOpen() {
 
       <In at={62} len={14}>
         <div style={{ fontSize: 30, color: C.muted, marginTop: 46, textAlign: 'center', maxWidth: 1100 }}>
-          That is deuteranomaly — the common form of red-green colour blindness,
+          That is deuteranomaly - the common form of red-green colour blindness,
           about 1 in 12 men. ACRA rebuilds the colours so the difference survives.
         </div>
       </In>
@@ -264,7 +264,7 @@ export function SingleSettings() {
       >
         <div style={{ fontSize: 30, lineHeight: 1.65, color: C.muted }}>
           <strong style={{ color: C.text }}>Deuteranomaly</strong> is the mild,
-          common form — green is weak but still there.
+          common form - green is weak but still there.
           <strong style={{ color: C.text }}> Deuteranopia</strong> is the full
           version, no green at all, so the strength slider disappears.
         </div>
