@@ -59,7 +59,10 @@ function StatsPanel({ jobs, passRate, avgDe }) {
         <div className="w-1 h-4 rounded-full bg-primary/60 shrink-0" aria-hidden="true" />
         <h2 className="font-heading font-semibold text-sm text-text-primary">Overview</h2>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
+      {/* Four across on anything wider than a phone. Stacked in a narrow
+          sidebar these four tiles were taller than the upload card next to
+          them, which is what was stretching it. */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <StatItem label="Total Analyses" value={jobs.length} accentColor="rgba(6,148,185,0.7)" />
         <StatItem
           label="Pass Rate"
@@ -234,7 +237,13 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="animate-slide-up stagger-2 grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {!jobsLoading && (
+          <div className="animate-slide-up stagger-2">
+            <StatsPanel jobs={jobs} passRate={passRate} avgDe={avgDe} />
+          </div>
+        )}
+
+        <div className="animate-slide-up stagger-3 grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 flex flex-col">
             {!result ? (
               <Card className="p-6 flex flex-col flex-1">
@@ -355,11 +364,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-col gap-4">
-            {/* Stats first: a returning user wants their numbers, and the
-                walkthrough is only interesting once. On a brand-new account
-                StatsPanel renders nothing, so the video is the top of the
-                column exactly when it is useful. */}
-            {!jobsLoading && <StatsPanel jobs={jobs} passRate={passRate} avgDe={avgDe} />}
             <HowToVideoCard />
             <QuickActionsCard />
           </div>

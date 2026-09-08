@@ -183,7 +183,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         }}
         className={[
           'relative flex items-center justify-center gap-4 border-2 border-dashed rounded-lg px-5 cursor-pointer transition-colors duration-150',
-          grow ? 'flex-1 min-h-[132px] max-h-[200px]' : 'py-6',
+          grow ? 'flex-1 min-h-[132px] max-h-[260px]' : 'py-6',
           dragging
             ? 'border-primary bg-primary/5'
             : 'border-border-default hover:border-primary/50 hover:bg-bg-elevated',
