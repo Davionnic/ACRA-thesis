@@ -28,6 +28,20 @@ COPY code/ code/
 #
 # To ship a different model, change MODEL_FILE.
 #
+# 2026-09-09: shipping acra_codebest_640_fixednames.onnx on John's instruction,
+# with the numbers stated first and the choice made anyway. Recorded here so
+# nobody "fixes" it later thinking it was an accident. Re-measured the same day
+# on the 50-image bench in Kaggle/bench:
+#
+#     model                            imgsz  mAP50   precision  recall
+#     acra_v27_640                      640   0.8555  0.8891     0.7867
+#     acra_v17_1536                    1536   0.8205  0.8132     0.7874
+#     acra_codebest_640_fixednames      640   0.1263  0.1478     0.1756
+#
+# code-best is a yolov8n (~3M parameters) where the others are yolov8m. Use the
+# _fixednames export and never best.pt directly -- see the CLASS NAMES note
+# below for what its embedded names do.
+#
 # 2026-09-09: acra_v27_640.onnx was tried in production and REVERTED the same
 # day -- the swap was not asked for. It stays uploaded to the model repo and the
 # numbers below stand, so shipping it later is one line and no re-upload. This
@@ -77,7 +91,7 @@ COPY code/ code/
 # without redoing that.
 #
 # To ship code-best again: set this to acra_codebest_640_fixednames.onnx.
-ARG MODEL_FILE=acra_v17_1536.onnx
+ARG MODEL_FILE=acra_codebest_640_fixednames.onnx
 RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
     -O code/acra_medium_v7_best.onnx \
     && test -s code/acra_medium_v7_best.onnx
