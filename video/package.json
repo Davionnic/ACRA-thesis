@@ -1,0 +1,16 @@
+{
+  "name": "acra-tutorial-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion project that renders the ACRA first-time-user walkthrough.",
+  "scripts": {
+    "start": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx Tutorial out/acra-tutorial.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.290",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290"
+  }
+}
