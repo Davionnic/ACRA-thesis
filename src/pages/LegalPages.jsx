@@ -150,8 +150,9 @@ export function PrivacyPage() {
         ]} />
         <P>
           Both operate servers outside the Philippines, so your data is processed
-          abroad. Pages also load fonts from Google Fonts, which means Google sees
-          the IP address of the device requesting them.
+          abroad. Nothing else is loaded from a third party — the fonts and every
+          other asset are served from this site, so no outside company sees your
+          visit.
         </P>
       </Section>
 
