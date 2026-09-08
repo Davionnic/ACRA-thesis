@@ -37,6 +37,16 @@ export function describeAuthError(err) {
   if (msg.includes('password should be at least') || msg.includes('password is too short')) {
     return { field: 'password', message: raw }
   }
+  // "Prevent use of leaked passwords" checks the password against a public
+  // list of ones already exposed in real breaches. Without this case the
+  // rejection floats past as a toast while the person stares at the password
+  // box wondering why nothing happened.
+  if (msg.includes('weak') || msg.includes('pwned') || msg.includes('leaked')) {
+    return {
+      field: 'password',
+      message: 'This password has appeared in a known data breach. Please choose a different one.',
+    }
+  }
   // Order matters: the specific email-quota case has to be tested BEFORE the
   // generic rate-limit case, or it can never be reached.
   //
