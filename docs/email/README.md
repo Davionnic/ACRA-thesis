@@ -1,14 +1,43 @@
 # Swapping the Supabase auth emails
 
-Two files here replace the stock Supabase wording. They are plain HTML with
-inline styles, because Gmail and Outlook throw away `<style>` blocks.
+**Cost: nothing.** Editing templates is on every Supabase plan, Free included.
+What the free tier limits is *sending* — see the trap at the bottom.
+
+Two files here replace the stock Supabase wording. Both are built out of
+`<table>` tags with every style written inline. That looks like 1999 HTML on
+purpose: Outlook on Windows renders email with **Microsoft Word's** engine,
+which ignores flexbox and grid and drops padding on links, and Gmail strips
+`<style>` blocks. Tables and inline styles are the one thing every client
+agrees on.
 
 - `confirm-signup.html` → the **Confirm signup** template
 - `reset-password.html` → the **Reset password** template
 
-`{{ .ConfirmationURL }}` is a Supabase variable, not a placeholder to fill in.
-Supabase replaces it with the real one-time link at send time. Leave it exactly
-as written — a typo there sends people a dead link.
+## Look before you paste
+
+```bash
+python docs/email/build-preview.py
+```
+
+That fills the variables with fake values and writes `preview.html`. Open it in
+a browser to see both emails side by side. It is a preview only — nothing in it
+is sent.
+
+## The variables
+
+Three appear in these templates, and they are **Supabase variables, not
+placeholders to fill in**. Supabase swaps them at send time, so leave the
+spaces inside the braces exactly as written — a typo sends people a dead link.
+
+| Variable | Becomes |
+|---|---|
+| `{{ .ConfirmationURL }}` | The real one-time link |
+| `{{ .Email }}` | The address the mail went to |
+| `{{ .SiteURL }}` | Your project's Site URL, from **Authentication → URL Configuration** |
+
+`{{ .SiteURL }}` is why the footer links to `/privacy` and `/terms` work without
+anybody hardcoding a domain. If those links come out broken, the Site URL in the
+dashboard is wrong — fix it there, not here.
 
 ## Steps (Supabase dashboard, checked 2026-09-08)
 
@@ -26,11 +55,18 @@ as written — a typo there sends people a dead link.
 
 ## The trap
 
-The built-in Supabase mailer allows **2 emails per hour for the whole project**,
-not per user. Testing this twice will silently eat the quota and the third
-sign-up gets nothing — with no error in the UI. If it goes quiet, that is why;
-wait an hour, or wire up a real SMTP provider under
-**Project Settings → Authentication → SMTP Settings**.
+The built-in Supabase mailer sends **2 emails per hour for the whole project**,
+not per user. Supabase's own rate-limit docs (read 2026-09-08) say it applies to
+`/auth/v1/signup`, `/auth/v1/recover` and `/auth/v1/user`, and that "you can only
+change this with a custom SMTP setup."
+
+So: testing this twice eats the quota, and the third sign-up gets nothing with
+no error anywhere in the UI. If it goes quiet, that is why. Wait an hour, or
+plug in a real sender under **Project Settings → Authentication → SMTP
+Settings** — Resend and Brevo both have free tiers well past 2/hour.
+
+Before a live demo, send yourself one of each the day before. Do not burn the
+quota an hour beforehand.
 
 ## Verify it worked
 
