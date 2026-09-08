@@ -1,4 +1,4 @@
-"""Minimal CLAHE on CIELAB L* — gentle preprocessing before CVD simulation."""
+"""Minimal CLAHE on CIELAB L* - gentle preprocessing before CVD simulation."""
 from __future__ import annotations
 
 import numpy as np

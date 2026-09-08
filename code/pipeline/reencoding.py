@@ -78,7 +78,7 @@ NEUTRAL_CHROMA = 12.0
 
 
 def _is_neutral(center: np.ndarray) -> bool:
-    """True for near-achromatic centers — text, ink and paper must not move.
+    """True for near-achromatic centers - text, ink and paper must not move.
 
     Uses luminance-scaled thresholding to avoid falsely classifying dark saturated primaries
     as neutral black ink while preserving true neutrals.
@@ -190,7 +190,7 @@ def reencode(
     cumulative_drift = np.zeros(len(centers), dtype=np.float64)
 
     # Protected clusters (text / ink / paper / background / person) are pinned
-    # — their centers must never move, so the chromatic partner carries the separation.
+    # - their centers must never move, so the chromatic partner carries the separation.
     protected = np.array(
         [_is_neutral(c) for c in original_centers], dtype=bool
     )
@@ -246,7 +246,7 @@ def reencode(
             dark_idx, light_idx, is_rg_pair = _classify_pair(original_centers, ci, cj)
 
             # Two near-neutral clusters are already distinguishable by lightness
-            # — nothing to fix, and neither may be recolored.
+            # - nothing to fix, and neither may be recolored.
             if protected[dark_idx] and protected[light_idx]:
                 continue
 
@@ -456,7 +456,7 @@ def enforce_rg_separation(
 
     if conflict_pairs is not None:
         if len(conflict_pairs) == 0:
-            return out  # No conflicts detected — no-op
+            return out  # No conflicts detected - no-op
 
         for ci, cj in conflict_pairs:
             c1_red, c1_green = _is_red(out[ci]), _is_green(out[ci])

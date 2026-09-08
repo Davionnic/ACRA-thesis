@@ -84,7 +84,7 @@ export default function SinglePage() {
             </h1>
             <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
             <p className="text-sm text-text-muted mt-1">
-              Focused workspace for one image — review panels, tweak CVD settings, re-run. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
+              Focused workspace for one image - review panels, tweak CVD settings, re-run. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
             </p>
           </div>
           {result && (
@@ -128,7 +128,7 @@ export default function SinglePage() {
               {processing && (
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
                   <AlertCircle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Analysis running — do not navigate away or the process will be interrupted.</span>
+                  <span>Analysis running - do not navigate away or the process will be interrupted.</span>
                 </div>
               )}
 

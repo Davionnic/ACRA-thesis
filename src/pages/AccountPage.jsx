@@ -163,7 +163,7 @@ export default function AccountPage() {
               </div>
             </dl>
             <p className="text-xs text-text-disabled">
-              Changing the email address is not supported yet — it would need a
+              Changing the email address is not supported yet - it would need a
               confirmation on both the old and the new address to be safe.
             </p>
           </Section>

@@ -2,7 +2,7 @@
 
 Two of them, both rendered by [Remotion](https://remotion.dev).
 Remotion draws each frame with React and hands them to ffmpeg, so the video is
-built from code instead of a screen recording — when a colour token or a piece
+built from code instead of a screen recording - when a colour token or a piece
 of wording changes, you re-render rather than re-record.
 
 ## Run it
@@ -22,7 +22,7 @@ npm run render:howto # the hands-on one -> out/acra-howto.mp4
 | `HowTo` | 93 s | How to actually use Single and Bulk, **narrated**, with a cursor driving the UI. Opens by showing red and green collapsing into the same colour. |
 
 `npm start` opens a studio with a timeline scrubber. Edits to `src/scenes.jsx`
-show up instantly — that is where you edit the wording.
+show up instantly - that is where you edit the wording.
 
 ## What is where
 
@@ -41,7 +41,7 @@ show up instantly — that is where you edit the wording.
 
 ## The voice
 
-`narrate.py` turns the written lines into speech using **edge-tts** — Microsoft's
+`narrate.py` turns the written lines into speech using **edge-tts** - Microsoft's
 neural text-to-speech, free, no API key, no account. It needs internet.
 
 ```bash
@@ -59,7 +59,7 @@ time you lengthen a sentence it gets clipped mid-word.
 
 Two traps found the hard way:
 
-- **edge-tts word-boundary events never fire** in 7.2.8 — `SubMaker` hands back
+- **edge-tts word-boundary events never fire** in 7.2.8 - `SubMaker` hands back
   an empty string, so the first run reported `0.00s` for every line while
   writing perfectly good audio. The duration is read from the finished MP3 with
   `mutagen` instead, which cannot drift when that API moves again.
@@ -83,7 +83,7 @@ Guessing put the first click 180px below the Analyze button.
 
 `SCENES` in `src/Tutorial.jsx` lists each scene with a duration in seconds.
 `TOTAL_FRAMES` is computed from that list, so the composition length always
-matches — do not hardcode a total anywhere, or the video will cut off
+matches - do not hardcode a total anywhere, or the video will cut off
 mid-sentence the first time a scene grows.
 
 Delays inside a scene (`<Rise delay={22}>`) are in **frames**, at 30fps. So
@@ -91,6 +91,6 @@ Delays inside a scene (`<Rise delay={22}>`) are in **frames**, at 30fps. So
 
 ## Trap
 
-`out/` is gitignored. The .mp4 is a build artifact — re-render it rather than
+`out/` is gitignored. The .mp4 is a build artifact - re-render it rather than
 committing 3.5 MB, and note that the Hugging Face Space repo shares this
 history and rejects binaries of that size outright.

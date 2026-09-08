@@ -1,12 +1,12 @@
-# ACRA — What It Does & How It Works
+# ACRA - What It Does & How It Works
 
 ## The Problem It Solves
 
-Approximately 1 in 12 men and 1 in 200 women have some form of color vision deficiency (CVD) —
+Approximately 1 in 12 men and 1 in 200 women have some form of color vision deficiency (CVD) -
 commonly called color blindness. The most widespread types are **deuteranomaly** and **deuteranopia**
 (difficulty or inability to distinguish red from green). For people with these conditions,
-images that rely on color to communicate information — maps, charts, medical scans, infographics,
-product interfaces, traffic signs — can be partially or completely unreadable.
+images that rely on color to communicate information - maps, charts, medical scans, infographics,
+product interfaces, traffic signs - can be partially or completely unreadable.
 
 Existing accessibility tools mostly *simulate* what a color-blind person sees. ACRA goes further:
 it **re-encodes** the image so that colors which previously looked identical to a CVD viewer are
@@ -19,8 +19,8 @@ made perceptually distinct again, without making the image look unnatural to a n
 **Adaptive Color Re-Encoding System**
 
 The word "adaptive" reflects that the correction is not a fixed color swap or a blanket filter.
-The system analyzes each image individually — detecting its specific color composition and
-which regions contain conflicting colors — and applies a targeted, per-image correction.
+The system analyzes each image individually - detecting its specific color composition and
+which regions contain conflicting colors - and applies a targeted, per-image correction.
 
 ---
 
@@ -33,7 +33,7 @@ which regions contain conflicting colors — and applies a targeted, per-image c
 - **Educators and content creators** who want to make visual materials usable by
   color-blind audiences.
 - **Anyone** who uploads an image and wants to know whether a CVD viewer can distinguish
-  its colors — and get a corrected version if not.
+  its colors - and get a corrected version if not.
 
 ---
 
@@ -42,38 +42,38 @@ which regions contain conflicting colors — and applies a targeted, per-image c
 When you upload an image, ACRA runs it through a nine-stage pipeline. Each stage is described
 below in plain terms, followed by the technical detail.
 
-### Stage 1 — Image Loading & Downsampling
+### Stage 1 - Image Loading & Downsampling
 The image is loaded and, if it exceeds 1.5 million pixels (roughly 1400×1050), it is
 proportionally scaled down for faster processing. The final corrected image is upscaled
 back to the original resolution at the end.
 
-### Stage 2 — Linear Normalisation
+### Stage 2 - Linear Normalisation
 Display images are stored in sRGB colour space, which applies a non-linear gamma curve.
 Before any colour math can be done accurately, the image must be converted from sRGB to
 **linear RGB** (removing the gamma). This is the same step that happens inside a professional
 colour-managed graphics pipeline.
 
-### Stage 3 — CVD Simulation (Machado 2009)
+### Stage 3 - CVD Simulation (Machado 2009)
 The linear image is passed through a **colour vision deficiency simulation** using the
-Machado 2009 model — the most widely cited perceptual model for deuteranomaly and deuteranopia.
+Machado 2009 model - the most widely cited perceptual model for deuteranomaly and deuteranopia.
 This produces a version of the image that represents what it looks like to someone with the
 specified type and severity of CVD. This simulated view is used in Stage 5 to identify which
 colours have collapsed into each other.
 
 **CVD types supported:**
-- **Deutan** — affects the green-sensitive (M) cone. Deuteranomaly (partial) or Deuteranopia (complete).
-- **Protan** — affects the red-sensitive (L) cone. Protanomaly (partial) or Protanopia (complete).
+- **Deutan** - affects the green-sensitive (M) cone. Deuteranomaly (partial) or Deuteranopia (complete).
+- **Protan** - affects the red-sensitive (L) cone. Protanomaly (partial) or Protanopia (complete).
 
-**Severity** is a float from 0.0 (no deficiency) to 1.0 (complete — full anopia). Most real-world
+**Severity** is a float from 0.0 (no deficiency) to 1.0 (complete - full anopia). Most real-world
 cases fall between 0.5 and 0.9.
 
-### Stage 4 — CIELAB Conversion
+### Stage 4 - CIELAB Conversion
 The image is converted to **CIELAB colour space**, a perceptually uniform space designed so that
 equal numerical distances correspond to equal perceived colour differences. All clustering,
 conflict detection, and re-encoding happen in CIELAB because it gives the maths a direct
 connection to human perception.
 
-### Stage 5 — Clustering (Fuzzy C-Means or YOLOv8 + FCM)
+### Stage 5 - Clustering (Fuzzy C-Means or YOLOv8 + FCM)
 The image's colour regions must be identified before conflicts between them can be found.
 ACRA supports two modes:
 
@@ -98,62 +98,62 @@ global FCM. This mode is more accurate but requires the ONNX model file to be pr
 | `roi-object` | A coloured object where hue carries meaning |
 | `roi-text` | Coloured text or labels |
 | `roi-symbol` | Icons, checkmarks, status indicators |
-| `exclude-person` | Skin — excluded from re-encoding to avoid unnatural results |
+| `exclude-person` | Skin - excluded from re-encoding to avoid unnatural results |
 
-### Stage 6 — Conflict Detection (CIEDE2000)
+### Stage 6 - Conflict Detection (CIEDE2000)
 For each pair of colour clusters, ACRA asks: *after CVD simulation, do these two clusters
 look the same?* The perceptual distance is measured using **CIEDE2000** (ΔE₀₀), the most
 accurate colour difference formula. A pair is flagged as a "conflict" when their simulated
-ΔE falls below a threshold — meaning a CVD viewer would struggle to tell them apart.
+ΔE falls below a threshold - meaning a CVD viewer would struggle to tell them apart.
 
-### Stage 7 — LCH Re-Encoding
+### Stage 7 - LCH Re-Encoding
 For each conflicting pair, ACRA adjusts the colours to make them distinguishable.
-The correction works in **LCH space** (Lightness, Chroma, Hue — a cylindrical
+The correction works in **LCH space** (Lightness, Chroma, Hue - a cylindrical
 representation of CIELAB). The key insight is that people with red-green CVD can still
 perceive **lightness** differences very well. So the primary correction pushes conflicting
 colours apart in the L* (lightness) dimension.
 
 A safety net called `enforce_rg_separation` runs after the main re-encoding to guarantee
-that green regions always read as lighter than red regions — the most common failure mode
+that green regions always read as lighter than red regions - the most common failure mode
 for deuteranopes looking at signal-style imagery.
 
 To avoid unnatural colour shifts, only 15% of any chroma (a*/b*) adjustment is applied;
 the bulk of the correction is lightness-only. This keeps the image looking natural to
 normal-vision viewers while resolving the conflict for CVD viewers.
 
-### Stage 8 — Fuzzy Reconstruction
+### Stage 8 - Fuzzy Reconstruction
 The cluster-level colour shifts are blended back into every pixel using the **FCM membership
 weights** from Stage 5. Because FCM gives each pixel a fractional membership across all
 clusters, the pixel's colour shift is a weighted average of the shifts of all clusters it
-belongs to. This produces smooth, artifact-free transitions — no hard boundaries or
+belongs to. This produces smooth, artifact-free transitions - no hard boundaries or
 visible halo effects.
 
-### Stage 9 — Validation Metrics
+### Stage 9 - Validation Metrics
 Three metrics are computed to quantify how well the correction worked:
 
 | Metric | What it means | Pass threshold |
 |---|---|---|
 | **ΔE Improvement** | How much the perceptual distance between conflicting colours increased after re-encoding, measured in CIEDE2000 units. Higher is better. | > 15 ΔE units |
 | **Conflict Resolution Rate** | Fraction of the detected conflicts that are now distinguishable (ΔE > threshold) after correction. | > 80% |
-| **Naturalness Preservation** | How much the average colour of the image changed from the original. Lower is better — a high value means the image looks noticeably different to a normal-vision viewer. | < 12 ΔE units |
+| **Naturalness Preservation** | How much the average colour of the image changed from the original. Lower is better - a high value means the image looks noticeably different to a normal-vision viewer. | < 12 ΔE units |
 
 Each metric has a **pass/fail** verdict shown in the UI.
 
 ---
 
-## The Application — Pages & Features
+## The Application - Pages & Features
 
 ACRA is a full-stack web application. Here is what each screen does:
 
 ### Login / Register
 Standard email + password authentication via Supabase. There is also a "Continue with Google"
 button for OAuth login. When Supabase is not configured, the app automatically switches to a
-**mock auth mode** — accounts and sessions are stored in browser localStorage so the UI is
+**mock auth mode** - accounts and sessions are stored in browser localStorage so the UI is
 fully usable for local development without any backend account.
 
 ### Dashboard (ACRA Lab)
 The main hub. Contains:
-- A quick-upload form for immediate analysis — upload an image, choose CVD type and severity,
+- A quick-upload form for immediate analysis - upload an image, choose CVD type and severity,
   click Analyse. Results appear inline on the same page.
 - An **Overview panel** showing total analyses, pass rate, average ΔE gain, and active job count.
 - A **Quick Start** card with links to Single Analysis and Bulk Processing.
@@ -286,7 +286,7 @@ User uploads image
 
 - **Supported CVD types**: Deutan (green cone) and Protan (red cone) only. Tritan (blue cone)
   deficiency is not supported.
-- **Image formats**: JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, HEIC — max 10 MB.
+- **Image formats**: JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF, HEIC - max 10 MB.
 - **Job expiry**: Processed images are deleted after 24 hours. Test-lab runs are permanent.
 - **YOLOv8 dependency**: The ONNX segmentation model must be present for semantic segmentation.
   Without it, the pipeline falls back to FCM-only mode which is less spatially precise.

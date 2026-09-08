@@ -42,7 +42,7 @@ export function AmbientBackground() {
 
   return (
     <>
-      {/* Blob 1 — cyan / teal (brand primary), top-left */}
+      {/* Blob 1 - cyan / teal (brand primary), top-left */}
       <div
         className="blob-1"
         aria-hidden="true"
@@ -53,7 +53,7 @@ export function AmbientBackground() {
           filter: 'blur(80px)', opacity: 0.22, zIndex: 0, pointerEvents: 'none',
         }}
       />
-      {/* Blob 2 — orange / coral (brand orange dot), bottom-right */}
+      {/* Blob 2 - orange / coral (brand orange dot), bottom-right */}
       <div
         className="blob-2"
         aria-hidden="true"
@@ -64,7 +64,7 @@ export function AmbientBackground() {
           filter: 'blur(80px)', opacity: 0.18, zIndex: 0, pointerEvents: 'none',
         }}
       />
-      {/* Blob 3 — violet / indigo, center-left wandering */}
+      {/* Blob 3 - violet / indigo, center-left wandering */}
       <div
         className="blob-3"
         aria-hidden="true"
@@ -75,7 +75,7 @@ export function AmbientBackground() {
           filter: 'blur(90px)', opacity: 0.18, zIndex: 0, pointerEvents: 'none',
         }}
       />
-      {/* Cursor glow overlay — lerp-delayed */}
+      {/* Cursor glow overlay - lerp-delayed */}
       <div
         ref={cursorRef}
         aria-hidden="true"
@@ -99,7 +99,7 @@ const toolNavItems = [
   { to: '/demo', icon: FlaskConical,  label: 'Inside ACRA',  short: 'Inside' },
 ]
 
-// ── Icon rail item — icon only, tooltip via title + aria-label ────────────
+// ── Icon rail item - icon only, tooltip via title + aria-label ────────────
 function RailItem({ to, icon: Icon, label }) {
   return (
     <NavLink

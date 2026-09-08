@@ -6,7 +6,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 from pipeline import run_full_pipeline
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Test 1: Grey preservation — grey must NOT become black
+#  Test 1: Grey preservation - grey must NOT become black
 # ═══════════════════════════════════════════════════════════════════════════════
 print("=" * 60)
 print("TEST 1: Grey preservation")
@@ -30,7 +30,7 @@ assert min_brightness > 20, f"FAIL: Grey has near-black pixels ({min_brightness}
 print("  PASS")
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Test 2: High-K naturalness — forced k=50 must not break naturalness
+#  Test 2: High-K naturalness - forced k=50 must not break naturalness
 # ═══════════════════════════════════════════════════════════════════════════════
 print("=" * 60)
 print("TEST 2: High-K naturalness (k=50)")
@@ -53,7 +53,7 @@ assert nat < 12, f"FAIL: Naturalness too high at k=50 ({nat:.2f})"
 print("  PASS")
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Test 3: Auto-cluster sanity — simple images get low k
+#  Test 3: Auto-cluster sanity - simple images get low k
 # ═══════════════════════════════════════════════════════════════════════════════
 print("=" * 60)
 print("TEST 3: Auto-cluster accuracy")

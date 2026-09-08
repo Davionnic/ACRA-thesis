@@ -13,8 +13,8 @@ import { CVD_FILTERS, getCvdMatrix, renderSimulatedBlob } from './cvdSimulation'
 export const VIEWS = [
   { key: 'original',      label: 'Original',              sim: false, from: 'original'  },
   { key: 'corrected',     label: 'Re-encoded',            sim: false, from: 'corrected' },
-  { key: 'original-sim',  label: 'Original — CVD view',   sim: true,  from: 'original'  },
-  { key: 'corrected-sim', label: 'Re-encoded — CVD view', sim: true,  from: 'corrected' },
+  { key: 'original-sim',  label: 'Original - CVD view',   sim: true,  from: 'original'  },
+  { key: 'corrected-sim', label: 'Re-encoded - CVD view', sim: true,  from: 'corrected' },
 ]
 
 export function viewByKey(key) {

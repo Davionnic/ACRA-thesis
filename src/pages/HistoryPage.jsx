@@ -141,7 +141,7 @@ export default function HistoryPage() {
   }
 
   async function downloadSelected() {
-    // Read from `jobs`, not `filtered` — a selection made before the filter
+    // Read from `jobs`, not `filtered` - a selection made before the filter
     // changed would otherwise silently skip items the user still has ticked.
     const picked = jobs.filter((j) => selected.has(j.job_id))
     const wantsOriginal = viewByKey(downloadView).from === 'original'

@@ -29,7 +29,7 @@ export function passesNaturalness(metrics) {
 }
 
 // ---------------------------------------------------------------------------
-// Mock API — used when backend URL is not configured
+// Mock API - used when backend URL is not configured
 // ---------------------------------------------------------------------------
 const MOCK_JOBS_KEY = 'acra_mock_jobs'
 
@@ -51,7 +51,7 @@ function makeMockJob({ file, cvd_type, severity }) {
     created_at: new Date().toISOString(),
     expires_at: expires,
     original_url: preview,
-    corrected_url: preview, // same image — no real processing
+    corrected_url: preview, // same image - no real processing
     metrics: {
       delta_e_improvement: 18.4,
       conflict_resolution_rate: 0.87,
@@ -142,7 +142,7 @@ api.interceptors.response.use(
 )
 
 // ---------------------------------------------------------------------------
-// Exported functions — route to mock or real depending on config
+// Exported functions - route to mock or real depending on config
 // ---------------------------------------------------------------------------
 export async function processImage(args) {
   if (!API_CONFIGURED) {
@@ -271,7 +271,7 @@ export async function createTestRun(args) {
   form.append('conf_threshold', conf_threshold)
   const { data } = await api.post('/test-runs', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,   // no timeout limit — user said "no matter the slowness"
+    timeout: 120000,   // no timeout limit - user said "no matter the slowness"
   })
   return data
 }

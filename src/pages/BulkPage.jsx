@@ -224,7 +224,7 @@ function QueueRow({ item, onRemove, isRunning }) {
               <div key={label} className="flex flex-col gap-0.5">
                 <span className="text-xs text-text-muted">{label}</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-sm font-medium text-text-primary">{value ?? '—'}</span>
+                  <span className="font-mono text-sm font-medium text-text-primary">{value ?? '-'}</span>
                   <span className={`text-xs font-medium ${pass ? 'text-sky-400' : 'text-orange-400'}`}>
                     {pass ? 'Pass' : 'Fail'}
                   </span>
@@ -278,7 +278,7 @@ export default function BulkPage() {
           </h1>
           <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
           <p className="text-sm text-text-muted mt-1">
-            Upload up to {MAX_FILES} images (10 MB each) — processed sequentially with shared CVD settings
+            Upload up to {MAX_FILES} images (10 MB each) - processed sequentially with shared CVD settings
           </p>
         </div>
 
@@ -286,7 +286,7 @@ export default function BulkPage() {
         {running && (
           <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-info/10 border border-info/30 text-info text-sm">
             <Loader2 size={14} className="animate-spin shrink-0" aria-hidden="true" />
-            <span>Batch processing continues even if you navigate to another tab — come back any time to check progress. Pause anytime; retry failed items without clearing the batch.</span>
+            <span>Batch processing continues even if you navigate to another tab - come back any time to check progress. Pause anytime; retry failed items without clearing the batch.</span>
           </div>
         )}
 
@@ -387,7 +387,7 @@ export default function BulkPage() {
                   <CheckCircle size={20} className="text-pass shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-medium text-text-primary">
-                      Batch complete — {done}/{queue.length} succeeded
+                      Batch complete - {done}/{queue.length} succeeded
                     </p>
                     {errored > 0 && (
                       <p className="text-xs text-orange-300">{errored} image{errored !== 1 ? 's' : ''} failed</p>

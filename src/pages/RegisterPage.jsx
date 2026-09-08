@@ -109,7 +109,7 @@ export default function RegisterPage() {
       className="min-h-dvh flex items-center justify-center p-4 relative overflow-hidden"
       style={{ background: 'rgb(var(--bg-base))' }}
     >
-      {/* Ambient glow — decorative only */}
+      {/* Ambient glow - decorative only */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"

@@ -34,7 +34,7 @@ export function SiteFooter({ className = '' }) {
         {/* The one disclaimer worth repeating on every page rather than
             burying in the terms: this is not a diagnostic tool. */}
         <p>
-          ACRA adjusts image colours for readability — not a medical device, and it
+          ACRA adjusts image colours for readability - not a medical device, and it
           does not diagnose colour blindness.
         </p>
 

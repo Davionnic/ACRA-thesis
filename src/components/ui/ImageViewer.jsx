@@ -218,7 +218,7 @@ export function ImageViewer({
         </button>
       </div>
 
-      {/* Image area — tap empty backdrop to close */}
+      {/* Image area - tap empty backdrop to close */}
       {/* `m-auto` on the child rather than justify/items-center here: a flex
           container that centres its child clips the overflow above and to the
           left, so once you zoomed past the window that part of the image was
@@ -256,7 +256,7 @@ export function ImageViewer({
                 : undefined
             }
           />
-          {/* Box overlay — SVG maps directly to original image pixel coords */}
+          {/* Box overlay - SVG maps directly to original image pixel coords */}
           {!simulated && showBoxes && boxes.length > 0 && natSize && (
             <svg
               className="absolute inset-0 pointer-events-none w-full h-full"
