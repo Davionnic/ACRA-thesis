@@ -240,7 +240,7 @@ export function Outro() {
       </Rise>
       <Rise delay={16}>
         <p style={{ fontSize: 36, color: C.primary, margin: '22px 0 0', textAlign: 'center' }}>
-          acra-thesis.vercel.app
+          acra-sandy.vercel.app
         </p>
       </Rise>
       <Rise delay={28}>

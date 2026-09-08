@@ -146,7 +146,7 @@ Full table: `Kaggle/results/ALL_RUNS.md`
 | `/jobs` without a token | 401 — auth is enforced |
 | `/process` without a token | 401 — needs a Supabase login |
 | Backend URL | https://acra-thesis-acra-backend.hf.space |
-| Frontend URL | **not verified** — `.vercel/repo.json` holds only internal ids, and `acra.vercel.app` is someone else's project |
+| Frontend URL | `https://acra-sandy.vercel.app` — confirmed 2026-09-08 from Supabase's own `auth.site_url` via `supabase config diff`, which is the value auth links are actually built against |
 
 Full pipeline timing with v17, run locally on real pages: **3.8-4.6 s** each
 (2.5 s detection, ~0.7 s clustering). The Space has 2 vCPU and a shared CPU
