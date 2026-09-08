@@ -139,8 +139,18 @@ function useSupabaseAuth() {
   // Works both for the recovery link (Supabase puts a temporary session in the
   // URL fragment, which supabase-js picks up automatically) and for a normal
   // signed-in user changing their password from account settings.
-  const updatePassword = useCallback(async ({ password }) => {
-    const { error } = await supabase.auth.updateUser({ password })
+  // `currentPassword` is only used when the project has "Require current
+  // password when updating" switched on. Supabase then rejects a bare
+  // updateUser({ password }) -- the old password has to travel with it as
+  // `current_password`. Sending it when the setting is off is harmless, so
+  // passing it always means the toggle can be flipped without a code change.
+  //
+  // The recovery flow (the link from a forgot-password email) has no current
+  // password to send, by definition, and calls this without one.
+  const updatePassword = useCallback(async ({ password, currentPassword }) => {
+    const attrs = { password }
+    if (currentPassword) attrs.current_password = currentPassword
+    const { error } = await supabase.auth.updateUser(attrs)
     if (error) throw error
   }, [])
 
