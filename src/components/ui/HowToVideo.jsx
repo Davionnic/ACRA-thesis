@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { PlayCircle, X } from 'lucide-react'
 
 const SRC = '/media/acra-how-to.mp4'
@@ -64,12 +65,24 @@ function Player({ onClose }) {
     }
   }, [onClose])
 
-  return (
+  // Rendered into document.body with a portal, NOT where the card sits.
+  //
+  // A dashboard card was drawing on top of this dialog even though it is
+  // z-50 and the card is not. z-index is only compared within a STACKING
+  // CONTEXT, and any ancestor with transform, filter, opacity or backdrop-blur
+  // starts a new one -- DashboardPage has an `opacity-60` wrapper while a job
+  // is processing, and the cards carry backdrop blur. Inside such a parent,
+  // z-50 only outranks that parent's own children; the whole subtree still
+  // sits wherever the parent sits. Raising the number would not have helped.
+  //
+  // A portal moves the DOM node out to <body>, so the dialog has no ancestor
+  // left to be trapped by and z-50 means what it looks like it means.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="How to use ACRA"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       {/* One solid panel holding the title, the close button and the video.
@@ -77,7 +90,8 @@ function Player({ onClose }) {
           on top of whatever dashboard card happened to be behind it and read
           as part of the page rather than part of the dialog. */}
       <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden
-                      rounded-xl border border-border-default bg-bg-surface shadow-2xl">
+                      rounded-xl border border-white/15 bg-bg-surface
+                      shadow-[0_25px_80px_-12px_rgba(0,0,0,0.9)] ring-1 ring-black/40">
         <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-border-subtle shrink-0">
           <h2 className="font-heading font-semibold text-text-primary text-sm">How to use ACRA</h2>
           <button
@@ -110,7 +124,8 @@ function Player({ onClose }) {
           Your browser cannot play this video.
         </video>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
