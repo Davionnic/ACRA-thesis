@@ -9,7 +9,6 @@ import { ImageComparison } from '../components/results/ImageComparison'
 import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
-import { CopyShareLink } from '../components/results/ResultMeta'
 import { Skeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob } from '../lib/api'
@@ -107,7 +106,6 @@ export default function ResultsPage() {
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {job?.expires_at && <ExpiryCountdown expiresAt={job.expires_at} />}
-            <CopyShareLink jobId={jobId} />
             <DownloadButton
               correctedUrl={job?.corrected_url}
               originalUrl={job?.original_url}
@@ -160,7 +158,6 @@ export default function ResultsPage() {
               cvdType={job?.cvd_type ?? 'deutan'}
               disabled={expired}
             />
-          <CopyShareLink jobId={jobId} />
           <Button
             variant="ghost"
             onClick={() => setShowDeleteModal(true)}
