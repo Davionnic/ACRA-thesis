@@ -15,6 +15,7 @@ import { StickyResultActions } from '../components/results/StickyResultActions'
 import { JobCard } from '../components/history/JobCard'
 import { ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
+import { HowToVideoCard } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useImageAnalysis } from '../hooks/useImageAnalysis'
 import { MAX_FILES } from '../lib/BulkContext'
@@ -354,6 +355,10 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-col gap-4">
+            {/* First thing in this column, and StatsPanel renders nothing until
+                you have a job -- so on a brand-new account the walkthrough is
+                the top of the sidebar. */}
+            <HowToVideoCard />
             {!jobsLoading && <StatsPanel jobs={jobs} passRate={passRate} avgDe={avgDe} />}
             <QuickActionsCard />
           </div>

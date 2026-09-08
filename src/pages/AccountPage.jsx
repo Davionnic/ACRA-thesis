@@ -1,28 +1,83 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Image as ImageIcon, KeyRound, Mail, Trash2 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { useToast } from '../components/ui/Toast'
-import { deleteAccount } from '../lib/api'
+import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
+import { deleteAccount, deleteJob, getJobs } from '../lib/api'
 import { AmbientBackground } from '../components/layout/AppShell'
+import { SiteFooter } from '../components/layout/SiteFooter'
 
-// The privacy policy promises erasure in writing, so this page has to actually
-// deliver it rather than hide the account. The backend deletes the image files
-// first, then the rows, then the login.
+// The phrase you have to type to arm deletion. Long enough that it cannot be
+// hit by accident, and it says what you are agreeing to rather than being a
+// magic word -- "DELETE" is something you copy without reading.
+const CONSENT = 'I consent to delete my account'
+
+function Section({ icon: Icon, title, sub, children, danger = false }) {
+  return (
+    <section
+      className={
+        'rounded-xl border p-6 flex flex-col gap-4 ' +
+        (danger
+          ? 'border-fail/40 bg-fail/5'
+          : 'border-border-default bg-bg-surface/60 backdrop-blur-sm')
+      }
+    >
+      <div>
+        <h2 className="font-heading text-lg font-semibold text-text-primary flex items-center gap-2">
+          <Icon size={18} className={danger ? 'text-fail' : 'text-primary'} aria-hidden="true" />
+          {title}
+        </h2>
+        {sub && <p className="text-sm text-text-muted mt-1.5">{sub}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 export default function AccountPage() {
   const { session, logout } = useAuth()
+  const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
   const toast = useToast()
 
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
-  const email = session?.user?.email ?? ''
+  const [jobs, setJobs] = useState(null)
+  const [clearing, setClearing] = useState(false)
 
-  // Typing the word is deliberate friction. A single "Are you sure?" button is
-  // too easy to click through for something with no undo.
-  const armed = confirm.trim().toUpperCase() === 'DELETE'
+  const user = session?.user
+  const email = user?.email ?? ''
+  const created = user?.created_at ? new Date(user.created_at) : null
+  const confirmed = Boolean(user?.email_confirmed_at ?? user?.confirmed_at)
+
+  // How many images are still inside their 24-hour window. Worth showing here:
+  // the privacy page promises they disappear, and a number is the only way to
+  // see that the promise is being kept.
+  useEffect(() => {
+    let alive = true
+    getJobs()
+      .then((r) => alive && setJobs(Array.isArray(r) ? r : (r?.jobs ?? [])))
+      .catch(() => alive && setJobs([]))
+    return () => { alive = false }
+  }, [])
+
+  async function clearImages() {
+    if (!jobs?.length || clearing) return
+    setClearing(true)
+    let removed = 0
+    for (const j of jobs) {
+      try { await deleteJob(j.job_id ?? j.id); removed += 1 } catch { /* keep going */ }
+    }
+    setJobs([])
+    setClearing(false)
+    toast(`${removed} image${removed === 1 ? '' : 's'} deleted.`, 'success')
+  }
+
+  const armed = confirm.trim().toLowerCase() === CONSENT.toLowerCase()
 
   async function handleDelete() {
     if (!armed || busy) return
@@ -47,7 +102,7 @@ export default function AccountPage() {
       style={{ background: 'rgb(var(--bg-base))' }}
     >
       <AmbientBackground />
-      <div className="relative z-10 mx-auto w-full max-w-2xl px-5 py-10 sm:py-14">
+      <div className="relative z-10 mx-auto w-full max-w-3xl px-5 py-10 sm:py-14">
         <Link
           to="/dashboard"
           className="inline-block text-sm text-link hover:opacity-80 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -55,55 +110,135 @@ export default function AccountPage() {
           ← Back to ACRA
         </Link>
 
-        <h1 className="mt-6 font-heading text-3xl font-bold text-text-primary">Your account</h1>
-        <p className="mt-2 text-sm text-text-muted">
-          Signed in as <strong className="text-text-secondary">{email}</strong>
-        </p>
+        <h1 className="mt-6 font-heading text-3xl font-bold text-text-primary">Account settings</h1>
+        <div className="spectrum-line w-20 mt-2" aria-hidden="true" />
 
-        <section className="mt-10 flex flex-col gap-3">
-          <h2 className="font-heading text-xl font-semibold text-text-primary">What we hold</h2>
-          <p className="leading-relaxed">
-            Your email address, and any images still inside their 24-hour window.
-            Everything older has already been deleted automatically. Details are in the{' '}
-            <Link to="/privacy" className="text-link hover:opacity-80 underline underline-offset-2">
-              Privacy Policy
-            </Link>.
-          </p>
-        </section>
+        <div className="mt-9 flex flex-col gap-6">
 
-        <section className="mt-10 rounded-lg border border-fail/40 bg-fail/5 p-5 flex flex-col gap-3">
-          <h2 className="font-heading text-xl font-semibold text-text-primary flex items-center gap-2">
-            <AlertTriangle size={18} className="text-fail" aria-hidden="true" />
-            Delete this account
-          </h2>
-          <p className="leading-relaxed text-sm">
-            This erases your uploaded and processed images, your history, and the
-            login itself. The files are removed from storage, not just hidden.
-            <strong className="text-text-primary"> This cannot be undone.</strong>
-          </p>
+          <Section icon={Mail} title="Sign-in details">
+            <dl className="grid gap-4 sm:grid-cols-2 text-sm">
+              <div>
+                <dt className="text-text-muted">Email</dt>
+                <dd className="text-text-primary mt-1 break-all">{email}</dd>
+              </div>
+              <div>
+                <dt className="text-text-muted">Status</dt>
+                <dd className="mt-1">
+                  {confirmed ? (
+                    <span className="text-pass">Confirmed</span>
+                  ) : (
+                    <span className="text-orange-400">Not confirmed yet</span>
+                  )}
+                </dd>
+              </div>
+              {created && (
+                <div>
+                  <dt className="text-text-muted">Member since</dt>
+                  <dd className="text-text-primary mt-1">
+                    {created.toLocaleDateString(undefined, {
+                      year: 'numeric', month: 'long', day: 'numeric',
+                    })}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-text-muted">Appearance</dt>
+                <dd className="mt-1 flex gap-2">
+                  {['dark', 'light'].map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTheme(t)}
+                      className={
+                        'px-3 py-1 rounded-md border text-xs capitalize transition-colors ' +
+                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+                        (theme === t
+                          ? 'border-primary text-text-primary bg-primary/10'
+                          : 'border-border-default text-text-muted hover:text-text-secondary')
+                      }
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-xs text-text-disabled">
+              Changing the email address is not supported yet — it would need a
+              confirmation on both the old and the new address to be safe.
+            </p>
+          </Section>
 
-          <label htmlFor="confirm-delete" className="text-sm mt-1">
-            Type <code className="font-mono text-text-primary">DELETE</code> to confirm:
-          </label>
-          <Input
-            id="confirm-delete"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="DELETE"
-            autoComplete="off"
-          />
+          <Section
+            icon={KeyRound}
+            title="Change password"
+            sub="You will need your current password. No email round trip."
+          >
+            <ChangePasswordForm />
+          </Section>
 
-          <div>
-            <Button
-              variant="danger"
-              onClick={handleDelete}
-              disabled={!armed || busy}
-              loading={busy}
-            >
-              {busy ? 'Deleting…' : 'Permanently delete my account'}
-            </Button>
-          </div>
-        </section>
+          <Section
+            icon={ImageIcon}
+            title="Your images"
+            sub="Everything you upload is deleted automatically 24 hours after it is processed."
+          >
+            <p className="text-sm">
+              {jobs === null
+                ? 'Counting…'
+                : jobs.length === 0
+                  ? 'Nothing stored right now.'
+                  : `${jobs.length} image${jobs.length === 1 ? '' : 's'} still inside the 24-hour window.`}
+            </p>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={clearImages}
+                disabled={!jobs?.length || clearing}
+                loading={clearing}
+              >
+                Delete them all now
+              </Button>
+            </div>
+            <p className="text-xs text-text-disabled">
+              This removes the files from storage, not just from your history.
+              Your account stays. Details are in the{' '}
+              <Link to="/privacy" className="text-link underline underline-offset-2 hover:opacity-80">
+                Privacy Policy
+              </Link>.
+            </p>
+          </Section>
+
+          <Section
+            icon={AlertTriangle}
+            title="Delete this account"
+            danger
+            sub="Erases your images, your history, and the login itself. This cannot be undone."
+          >
+            <label htmlFor="confirm-delete" className="text-sm">
+              Type <strong className="text-text-primary">{CONSENT}</strong> to confirm:
+            </label>
+            <Input
+              id="confirm-delete"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder={CONSENT}
+              autoComplete="off"
+            />
+            <div>
+              <Button
+                variant="danger"
+                onClick={handleDelete}
+                disabled={!armed || busy}
+                loading={busy}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                {busy ? 'Deleting…' : 'Permanently delete my account'}
+              </Button>
+            </div>
+          </Section>
+        </div>
+
+        <SiteFooter />
       </div>
     </div>
   )

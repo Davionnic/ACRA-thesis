@@ -548,3 +548,98 @@ export function WhichOne() {
     </AbsoluteFill>
   )
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. Where the images actually go. People ask this before they upload a chart
+//    from work, and "trust us" is not an answer -- so this shows the clock.
+// ─────────────────────────────────────────────────────────────────────────────
+export function Storage() {
+  const frame = useCurrentFrame()
+  // A 24-hour dial that sweeps round once, then the file card fades out.
+  const sweep = ramp(frame, 26, 60, INOUT)
+  const gone = ramp(frame, 88, 18)
+
+  const R = 92
+  const CIRC = 2 * Math.PI * R
+
+  return (
+    <AbsoluteFill style={page}>
+      <Glow />
+      <Head kicker="Your files" title="Deleted after 24 hours, on their own" />
+
+      <div style={{ display: 'flex', gap: 70, alignItems: 'center', marginTop: 10 }}>
+        <In at={10} len={14}>
+          <div style={{ position: 'relative', width: 220, height: 220 }}>
+            <svg width="220" height="220" style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx="110" cy="110" r={R} fill="none" stroke={C.elevated} strokeWidth="14" />
+              <circle
+                cx="110"
+                cy="110"
+                r={R}
+                fill="none"
+                stroke={sweep > 0.98 ? C.pass : C.primary}
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeDasharray={CIRC}
+                strokeDashoffset={CIRC * (1 - sweep)}
+              />
+            </svg>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <div style={{ fontSize: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                {Math.round(sweep * 24)}h
+              </div>
+              <div style={{ fontSize: 19, color: C.dim, marginTop: 2 }}>
+                {sweep > 0.98 ? 'deleted' : 'stored'}
+              </div>
+            </div>
+          </div>
+        </In>
+
+        <div style={{ flex: 1 }}>
+          <In at={16} len={14} from="right">
+            <div
+              style={{
+                opacity: 1 - gone,
+                transform: `scale(${1 - gone * 0.06})`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 22,
+                background: C.surface,
+                border: `1px solid ${C.border}`,
+                borderRadius: 14,
+                padding: '20px 26px',
+                width: 780,
+              }}
+            >
+              <div style={{ fontSize: 34 }}>🖼</div>
+              <div>
+                <div style={{ fontSize: 26, fontWeight: 600 }}>bar-chart.png</div>
+                <div style={{ fontSize: 20, color: C.dim, marginTop: 4 }}>
+                  original + re-encoded copy
+                </div>
+              </div>
+            </div>
+          </In>
+
+          <In at={96} len={16} from="up">
+            <div style={{ fontSize: 30, lineHeight: 1.65, color: C.muted, marginTop: 34, width: 820 }}>
+              Nothing is kept for training and nothing is shared. Do not want to
+              wait the 24 hours? Delete one result from its page, or wipe the lot
+              from <strong style={{ color: C.text }}>Account settings</strong>,
+              under your email in the top-right corner.
+            </div>
+          </In>
+        </div>
+      </div>
+    </AbsoluteFill>
+  )
+}
