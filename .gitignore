@@ -71,3 +71,4 @@ code/*.onnx
 code/*.pt
 about-info/*.png
 about-info/*.pdf
+docs/reviews/*.pdf
