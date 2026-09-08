@@ -76,7 +76,13 @@ export default function ResultsPage() {
     )
   }
 
-  const cvdLabel = (job?.severity ?? 0) >= 1 ? 'Deuteranopia' : 'Deuteranomaly'
+  const cvdType = job?.cvd_type ?? 'deutan'
+  const severity = job?.severity !== undefined ? Number(job.severity) : 1.0
+  const isDeutan = cvdType === 'deutan'
+  const isDichromat = severity >= 1.0
+  const cvdLabel = isDeutan
+    ? (isDichromat ? 'Deuteranopia' : `Deuteranomaly (${Math.round(severity * 100)}%)`)
+    : (isDichromat ? 'Protanopia' : `Protanomaly (${Math.round(severity * 100)}%)`)
 
   return (
     <AppShell>
@@ -109,7 +115,8 @@ export default function ResultsPage() {
             <DownloadButton
               correctedUrl={job?.corrected_url}
               originalUrl={job?.original_url}
-              cvdType={job?.cvd_type ?? 'deutan'}
+              cvdType={cvdType}
+              severity={severity}
               disabled={expired}
             />
             <Button
@@ -130,7 +137,8 @@ export default function ResultsPage() {
             correctedUrl={job?.corrected_url}
             boxes={job?.boxes ?? []}
             expired={expired}
-            cvdType={job?.cvd_type ?? 'deutan'}
+            cvdType={cvdType}
+            severity={severity}
           />
         </Card>
 
@@ -140,6 +148,8 @@ export default function ResultsPage() {
               beforeSrc={job.original_url}
               afterSrc={job.corrected_url}
               cvdLabel={cvdLabel}
+              cvdType={cvdType}
+              severity={severity}
             />
           </Card>
         )}
@@ -155,7 +165,8 @@ export default function ResultsPage() {
           <DownloadButton
               correctedUrl={job?.corrected_url}
               originalUrl={job?.original_url}
-              cvdType={job?.cvd_type ?? 'deutan'}
+              cvdType={cvdType}
+              severity={severity}
               disabled={expired}
             />
           <Button

@@ -8,7 +8,7 @@
 //
 // Shared by the results page and the storage list so both offer the same four.
 import { downloadFile } from './downloadFile'
-import { CVD_FILTERS, renderSimulatedBlob } from './cvdSimulation'
+import { CVD_FILTERS, getCvdMatrix, renderSimulatedBlob } from './cvdSimulation'
 
 export const VIEWS = [
   { key: 'original',      label: 'Original',              sim: false, from: 'original'  },
@@ -25,11 +25,11 @@ export function viewByKey(key) {
  * Save one view of one result.
  *
  * @param {object} view    one entry from VIEWS
- * @param {object} opts    originalUrl, correctedUrl, cvdType, prefix
+ * @param {object} opts    originalUrl, correctedUrl, cvdType, severity, prefix
  *                         `prefix` becomes the start of the filename, so a
  *                         batch save can keep each job distinguishable.
  */
-export async function saveView(view, { originalUrl, correctedUrl, cvdType = 'deutan', prefix = 'acra' }) {
+export async function saveView(view, { originalUrl, correctedUrl, cvdType = 'deutan', severity = 1.0, prefix = 'acra' }) {
   const url = view.from === 'corrected' ? correctedUrl : originalUrl
   if (!url) throw new Error(`No ${view.from} image available.`)
 
@@ -38,13 +38,15 @@ export async function saveView(view, { originalUrl, correctedUrl, cvdType = 'deu
     return
   }
 
-  const matrix = CVD_FILTERS[cvdType] ?? CVD_FILTERS.deutan
+  const s = severity !== undefined ? Number(severity) : 1.0
+  const matrix = getCvdMatrix(s, cvdType)
   const blob = await renderSimulatedBlob(url, matrix)
   const objectUrl = URL.createObjectURL(blob)
+  const sevTag = s < 1.0 ? `-sev${Math.round(s * 100)}` : ''
   try {
     const a = document.createElement('a')
     a.href = objectUrl
-    a.download = `${prefix}-${view.from}-${cvdType}.png`
+    a.download = `${prefix}-${view.from}-${cvdType}${sevTag}.png`
     a.rel = 'noopener'
     document.body.appendChild(a); a.click(); a.remove()
   } finally {

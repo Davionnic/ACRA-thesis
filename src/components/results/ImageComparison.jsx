@@ -3,12 +3,7 @@ import { Eye, EyeOff, Tag, Percent } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
 import { ImageViewer } from '../ui/ImageViewer'
-
-// Machado 2009 CVD simulation matrices
-const CVD_FILTERS = {
-  deutan:       '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
-  deuteranopia: '0.293 0.707 0 0 0  0.293 0.707 0 0 0  0 0.022 0.978 0 0  0 0 0 1 0',
-}
+import { getCvdMatrix } from '../../lib/cvdSimulation'
 
 function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expired, simulated, filterId, cvdMatrix }) {
   const [loaded, setLoaded] = useState(false)
@@ -69,22 +64,35 @@ function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expire
   )
 }
 
-export function ImageComparison({ originalUrl, correctedUrl, boxes = [], expired = false, cvdType = 'deutan' }) {
+export function ImageComparison({
+  originalUrl,
+  correctedUrl,
+  boxes = [],
+  expired = false,
+  cvdType = 'deutan',
+  severity = 1.0,
+}) {
   const [showBoxes,  setShowBoxes]  = useState(true)
   const [showLabels, setShowLabels] = useState(true)
   const [showConf,   setShowConf]   = useState(false)
   const hasBoxes = boxes.length > 0
-  const cvdLabel = cvdType === 'deutan' ? 'Deuteranomaly/Deuteranopia' : 'Deuteranopia'
+
+  const isDeutan = cvdType === 'deutan'
+  const isDichromat = Number(severity) >= 1.0
+  const cvdLabel = isDeutan
+    ? (isDichromat ? 'Deuteranopia' : `Deuteranomaly (${Math.round(severity * 100)}%)`)
+    : (isDichromat ? 'Protanopia' : `Protanomaly (${Math.round(severity * 100)}%)`)
+
   const filterId = 'acra-ic-cvd-sim'
-  const matrix   = CVD_FILTERS[cvdType] ?? CVD_FILTERS.deutan
+  const matrix   = getCvdMatrix(severity, cvdType)
 
   return (
     <div className="flex flex-col gap-4">
 
-      {/* Shared CVD filter — outside overflow:hidden so CSS filter: url() can find it */}
+      {/* Shared CVD filter — linearRGB ensures browser applies matrix in linear light space */}
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
-          <filter id={filterId}>
+          <filter id={filterId} colorInterpolationFilters="linearRGB">
             <feColorMatrix type="matrix" values={matrix} />
           </filter>
         </defs>

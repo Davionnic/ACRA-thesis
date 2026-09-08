@@ -65,7 +65,11 @@ export default function SinglePage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [result, processing, rerun, createAnother])
 
-  const cvdLabel = settings.cvd_subtype === 'deuteranopia' ? 'Deuteranopia' : 'Deuteranomaly'
+  const isDeutan = settings.cvd_type !== 'protan'
+  const isDichromat = settings.cvd_subtype === 'deuteranopia' || (settings.severity ?? 0) >= 1.0
+  const cvdLabel = isDeutan
+    ? (isDichromat ? 'Deuteranopia' : `Deuteranomaly (${Math.round((settings.severity ?? 0.8) * 100)}%)`)
+    : (isDichromat ? 'Protanopia' : `Protanomaly (${Math.round((settings.severity ?? 0.8) * 100)}%)`)
 
   return (
     <AppShell>
@@ -157,7 +161,8 @@ export default function SinglePage() {
                 <DownloadButton
                   correctedUrl={result?.corrected_url}
                   originalUrl={result?.original_url}
-                  cvdType={result?.cvd_type ?? settings?.cvd_subtype ?? 'deutan'}
+                  cvdType={result?.cvd_type ?? settings?.cvd_type ?? 'deutan'}
+                  severity={settings.severity}
                 />
                 <Button variant="danger" size="sm" onClick={() => setShowDelete(true)}>
                   <Trash2 size={14} aria-hidden="true" />
@@ -181,7 +186,9 @@ export default function SinglePage() {
                 originalUrl={result.original_url}
                 correctedUrl={result.corrected_url}
                 boxes={result.boxes ?? []}
+                cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                 cvdLabel={cvdLabel}
+                severity={settings.severity}
               />
             </Card>
 
@@ -189,7 +196,9 @@ export default function SinglePage() {
               <CompareSlider
                 beforeSrc={result.original_url}
                 afterSrc={result.corrected_url}
+                cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
                 cvdLabel={cvdLabel}
+                severity={settings.severity}
               />
             </Card>
 

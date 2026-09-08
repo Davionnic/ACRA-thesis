@@ -1,6 +1,6 @@
 import React, { useRef, useState, useCallback } from 'react'
 import { GripVertical } from 'lucide-react'
-import { CVD_FILTERS } from '../../lib/cvdSimulation'
+import { CVD_FILTERS, getCvdMatrix } from '../../lib/cvdSimulation'
 
 /**
  * Drag-compare for ONE pair of images (not all four panels).
@@ -12,6 +12,8 @@ export function CompareSlider({
   beforeLabel = 'Original',
   afterLabel = 'Re-encoded',
   cvdLabel = 'Deuteranomaly',
+  cvdType = 'deutan',
+  severity,
 }) {
   const [pos, setPos] = useState(50)
   const [pair, setPair] = useState('natural') // natural | cvd
@@ -19,7 +21,8 @@ export function CompareSlider({
   const boxRef = useRef(null)
   const filterId = 'acra-compare-cvd'
 
-  const matrix = cvdLabel === 'Deuteranopia' ? CVD_FILTERS.deuteranopia : CVD_FILTERS.deuteranomaly
+  const effectiveSeverity = severity !== undefined ? Number(severity) : (cvdLabel === 'Deuteranopia' ? 1.0 : 0.8)
+  const matrix = getCvdMatrix(effectiveSeverity, cvdType)
   const simulated = pair === 'cvd'
 
   const setFromClientX = useCallback((clientX) => {
@@ -83,7 +86,7 @@ export function CompareSlider({
 
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <defs>
-          <filter id={filterId}>
+          <filter id={filterId} colorInterpolationFilters="linearRGB">
             <feColorMatrix type="matrix" values={matrix} />
           </filter>
         </defs>
