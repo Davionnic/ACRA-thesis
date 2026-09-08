@@ -182,6 +182,14 @@ export async function deleteJob(jobId) {
   return data
 }
 
+// Erases every job, image and record belonging to the signed-in user, then the
+// login itself. There is no undo -- the caller must confirm before calling.
+export async function deleteAccount() {
+  if (!API_CONFIGURED) return { deleted: true, jobs_removed: 0 }
+  const { data } = await api.delete('/account')
+  return data
+}
+
 export async function getHealth() {
   if (!API_CONFIGURED) return mockApi.getHealth()
   const { data } = await api.get('/health')
