@@ -35,13 +35,22 @@ COPY code/ code/
 # scores mAP50 0.2168 against acra_v17_1536.onnx's 0.8205. It is a yolov8n
 # (~3M parameters) at 640px where v17 is a yolov8m at 1536px.
 #
-# Its stored class ORDER also differs from the training labels
-# (roi-object, roi-text, roi-color, roi-symbol, exclude-person). That is safe
-# here only because main.py's _map_class() resolves classes by NAME rather than
-# by index -- do not "optimise" that into an index lookup.
+# CLASS NAMES: best.pt ships names in the order
+#   roi-object, roi-text, roi-color, roi-symbol, exclude-person
+# but the andrei-v2 640 exports it trained on use the CANONICAL order
+#   exclude-person, roi-color, roi-object, roi-symbol, roi-text
+# Proved by measurement: scoring against canonical labels gives mAP50 0.2168,
+# while remapping the labels into the stored-names order gives 0.1263. If the
+# stored names were right, remapping would have IMPROVED it. So the weights
+# predict canonical and the embedded names are simply wrong.
+#
+# main.py's _map_class() resolves classes by NAME, so shipping the stored names
+# would mislabel four of five classes. The uploaded ONNX therefore has its
+# names overwritten to canonical before export. Do not re-export from best.pt
+# without redoing that.
 #
 # To go back: set this to acra_v17_1536.onnx and redeploy.
-ARG MODEL_FILE=acra_codebest_640.onnx
+ARG MODEL_FILE=acra_codebest_640_fixednames.onnx
 RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
     -O code/acra_medium_v7_best.onnx \
     && test -s code/acra_medium_v7_best.onnx
