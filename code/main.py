@@ -358,7 +358,7 @@ from collections import defaultdict, deque
 RATE_MAX      = int(os.getenv("RATE_LIMIT_PER_MIN", "240"))   # requests
 RATE_WINDOW_S = 60
 _hits: dict[str, deque] = defaultdict(deque)
-_RATE_EXEMPT = {"/health"}
+_RATE_EXEMPT = {"/", "/health"}
 # Serving an already-generated image is a cheap disk read, not model compute.
 # Counting them was what broke image viewing: one results page can pull dozens
 # of files and trip the limiter before the user has done anything unusual.
@@ -613,6 +613,16 @@ def _run_to_response(row: dict) -> Dict[str, Any]:
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
+
+@app.get("/")
+def root():
+    return {
+        "status": "ok",
+        "service": "ACRA Backend",
+        "health": "/health",
+        "docs": "/docs",
+    }
+
 
 @app.get("/health")
 def health():
