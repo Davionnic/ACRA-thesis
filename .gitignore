@@ -61,7 +61,32 @@ top_crop.png
 # artifacts. These are gigabytes and are reproducible from Kaggle, so they
 # stay out of git. Without these lines a plain `git add -A` sweeps them in:
 # that happened on 2026-08-24 and hung the command for two minutes.
-Kaggle/
+#
+# EXCEPT the code and the written results. Those are neither gigabytes nor
+# reproducible -- a training script is the only record of what a run actually
+# did, and two bugs found on 2026-09-09 (a hardcoded eval resolution, and the
+# test split being relabelled before it was scored) lived in these files with
+# no history behind them. OneDrive syncs the folder, but syncing is not
+# history: you cannot diff it, date it, or bisect it.
+#
+# Tracked:   .py .md .ipynb .yaml kernel-metadata.json   (~2.6 MB, 183 files)
+# Untracked: .zip .pt .onnx images, caches, the venv
+#
+# Git cannot re-include a file whose parent directory is excluded, which is why
+# this is `Kaggle/**` with `!Kaggle/**/` rather than plain `Kaggle/` -- the
+# second line keeps the directories walkable so the file rules below can match.
+# Last matching rule wins, so the venv and __pycache__ re-exclusions go LAST.
+Kaggle/**
+!Kaggle/**/
+!Kaggle/**/*.py
+!Kaggle/**/*.md
+!Kaggle/**/*.ipynb
+!Kaggle/**/*.yaml
+!Kaggle/**/kernel-metadata.json
+Kaggle/**/.venv/**
+Kaggle/**/__pycache__/**
+Kaggle/.venv/**
+
 dataset/
 .vercel/
 .env*

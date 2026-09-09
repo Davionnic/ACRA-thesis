@@ -1,0 +1,7 @@
+path: C:/Users/johna/OneDrive/Documents/Portfolio/ACRA/Kaggle/bench/_remap/ro-ro-ro-ro-ex
+train: test/images
+val: test/images
+test: test/images
+
+nc: 5
+names: ['roi-object', 'roi-text', 'roi-color', 'roi-symbol', 'exclude-person']

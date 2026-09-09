@@ -1,0 +1,17 @@
+{
+  "id": "johnandreimartinez/acra-train-v30",
+  "title": "ACRA-train-v30",
+  "code_file": "acra_train.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "enable_internet": true,
+  "dataset_sources": [
+    "johnandreimartinez/acra-main-v11-pad"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
