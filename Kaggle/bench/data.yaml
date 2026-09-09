@@ -1,0 +1,12 @@
+# Fixed held-out test split for local model comparison.
+# Source: Kaggle/datasets/acra-drei-v3/acra-drei-v3.zip -> test/
+# 50 images. Instances: exclude-person 304, roi-color 153, roi-object 93,
+# roi-symbol 230, roi-text 205 -- matches the numbers in MODEL_COMPARISON.md,
+# which is how we know this is the same split the thesis reported on.
+path: C:/Users/johna/OneDrive/Documents/Portfolio/ACRA/Kaggle/bench/data
+train: test/images
+val: test/images
+test: test/images
+
+nc: 5
+names: ['exclude-person', 'roi-color', 'roi-object', 'roi-symbol', 'roi-text']

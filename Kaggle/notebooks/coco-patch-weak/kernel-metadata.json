@@ -1,0 +1,16 @@
+{
+  "id": "zeref824/acra-coco-patch-weak",
+  "title": "ACRA-coco-patch-weak",
+  "code_file": "coco_patch_weak.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-drei-v2"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

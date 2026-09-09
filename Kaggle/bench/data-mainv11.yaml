@@ -1,0 +1,10 @@
+path: C:/Users/johna/OneDrive/Documents/Portfolio/ACRA/Kaggle/bench/data-mainv11
+train: test/images
+val: test/images
+test: test/images
+names:
+  0: exclude-person
+  1: roi-color
+  2: roi-object
+  3: roi-symbol
+  4: roi-text

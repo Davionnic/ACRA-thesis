@@ -1,0 +1,16 @@
+names:
+- exclude-person
+- roi-color
+- roi-object
+- roi-symbol
+- roi-text
+nc: 5
+roboflow:
+  license: CC BY 4.0
+  project: acra-thesis-detection-andrei-v2
+  url: https://universe.roboflow.com/marys-workspace-t4pli/acra-thesis-detection-andrei-v2/dataset/3
+  version: 3
+  workspace: marys-workspace-t4pli
+test: /kaggle/input/test/images
+train: /kaggle/input/train/images
+val: /kaggle/input/valid/images
