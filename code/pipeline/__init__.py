@@ -474,7 +474,7 @@ def run_full_pipeline(
             m_lab_orig = _resize_lab_f32(m_lab_orig, m_size, Image.Resampling.BOX)
             m_lab_corr = _resize_lab_f32(m_lab_corr, m_size, Image.Resampling.BOX)
 
-        # Pass delivered centers (incorporating the 0.30 chroma attenuation and cluster pinning)
+        # Pass delivered centers (incorporating the 0.15 chroma attenuation and cluster pinning)
         # so reported metrics truthfully reflect the image rendered to the user (R15, R3).
         centers_delivered = (centers + shifts).astype(np.float64)
         metrics = compute_metrics(
