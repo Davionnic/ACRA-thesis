@@ -153,10 +153,10 @@ def run_full_pipeline(
     max_proc_pixels: int = 1_500_000,
     fast_conflicts: bool = False,
     compute_validation_metrics: bool = True,
-    target_de: float = 30.0,
-    target_rg_l_gap: float = 32.0,
+    target_de: float = 24.0,
+    target_rg_l_gap: float = 30.0,
     allow_chroma_shift: bool = True,
-    max_delta_l: float = 46.0,
+    max_delta_l: float = 38.0,
     max_delta_chroma: float = 10.0,
     refinement_passes: int = 3,
 ) -> Tuple[np.ndarray, Dict]:
@@ -337,16 +337,20 @@ def run_full_pipeline(
         cluster_labels=seg_class_names,
         pinned_indices=pinned_indices,
     )
-    from .reencoding import _effective_target_gap
+    from .reencoding import _effective_target_gap, _is_neutral
     effective_rg_gap = _effective_target_gap(severity, cvd_type, target_rg_l_gap)
 
-    # Safety net - only enforce separation on active conflicts, respecting natural polarity
+    # Safety net - only enforce separation on active conflicts, respecting natural polarity and drift budget
     mod_centers = enforce_rg_separation(
         mod_centers,
         target_gap=effective_rg_gap,
         conflict_pairs=conflicts,
         cluster_labels=seg_class_names,
         pinned_indices=pinned_indices,
+        original_centers=centers,
+        max_delta_l=max_delta_l,
+        severity=severity,
+        cvd_type=cvd_type,
     )
     _lap("reencoding")
 
@@ -357,16 +361,16 @@ def run_full_pipeline(
         shifts = np.zeros_like(shifts)
 
     # Retain a portion of chromatic shift so Tier 3 orthogonal blue-yellow exploration
-    # takes effect, while preserving natural hues.
-    _CHROMA_SHIFT_RETAIN = 0.30
+    # takes effect, while preserving natural hues (15% per Chapter 3).
+    _CHROMA_SHIFT_RETAIN = 0.15
     shifts[:, 1] *= _CHROMA_SHIFT_RETAIN
     shifts[:, 2] *= _CHROMA_SHIFT_RETAIN
-    # Pin background, person, paper, and text clusters - shifting them would alter
-    # non-target regions and destroy glyph legibility.
+    # Pin background, person, paper, and neutral text clusters - shifting them would alter
+    # non-target regions and destroy glyph legibility. Chromatic text (roi-text) retains its shift.
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
             nl = name.lower()
-            if i == 0 or 'person' in nl or 'exclude' in nl or 'background' in nl or 'paper' in nl or 'text' in nl:
+            if i == 0 or 'person' in nl or 'exclude' in nl or 'background' in nl or 'paper' in nl or ('text' in nl and _is_neutral(centers[i])):
                 shifts[i] = 0.0
     W_sharp    = W.astype(np.float32)
     W_sharp    = W_sharp * W_sharp              # square - gentler transition than cube
@@ -433,8 +437,10 @@ def run_full_pipeline(
 
     img_lab_orig = future_img_lab_orig_hr.result()
     corrected_lab = img_lab_orig + pixel_shifts
-    # Bicubic-upscaled shifts can push L* outside the valid CIELAB range.
+    # Shifts applied across resolutions can push coordinates outside valid CIELAB range.
     corrected_lab[..., 0] = np.clip(corrected_lab[..., 0], 0.0, 100.0)
+    corrected_lab[..., 1] = np.clip(corrected_lab[..., 1], -128.0, 127.0)
+    corrected_lab[..., 2] = np.clip(corrected_lab[..., 2], -128.0, 127.0)
 
     corrected_lab_full = corrected_lab
     _lap("reconstruction")
@@ -467,10 +473,14 @@ def run_full_pipeline(
             m_size  = (max(1, int(m_w * m_scale)), max(1, int(m_h * m_scale)))
             m_lab_orig = _resize_lab_f32(m_lab_orig, m_size, Image.Resampling.BOX)
             m_lab_corr = _resize_lab_f32(m_lab_corr, m_size, Image.Resampling.BOX)
+
+        # Pass delivered centers (incorporating the 0.30 chroma attenuation and cluster pinning)
+        # so reported metrics truthfully reflect the image rendered to the user (R15, R3).
+        centers_delivered = (centers + shifts).astype(np.float64)
         metrics = compute_metrics(
             m_lab_orig.astype(np.float64), m_lab_corr.astype(np.float64),
             severity, cvd_type,
-            centers_orig=centers, centers_sim=sim_centers, centers_corr=mod_centers,
+            centers_orig=centers, centers_sim=sim_centers, centers_corr=centers_delivered,
             cluster_weights=cluster_weights,
             use_fast=fast_conflicts,
             cluster_labels=seg_class_names,
