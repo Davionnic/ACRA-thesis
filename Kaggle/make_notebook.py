@@ -26,6 +26,7 @@ the previous run's output becomes unreachable from the CLI. Separate slugs
 It also means a push can never disturb a job that is still running.
 """
 
+import os
 import ast
 import builtins
 import json
@@ -37,7 +38,15 @@ HERE = Path(__file__).parent
 SRC = HERE / "kaggle_train.py"
 NBROOT = HERE / "notebooks"
 
-OWNER = "johnandreimartinez"
+# Which account gets the kernel AND the dataset (line 125 builds the dataset
+# slug from this too, so both move together). Override without editing:
+#     KAGGLE_OWNER=zeref824 python Kaggle/make_notebook.py 33
+# Each account has its own 30 h weekly GPU quota. When one runs dry the work
+# moves to the other -- but the dataset has to exist there as well, because a
+# private dataset cannot be attached across accounts. Upload it first:
+#     cd Kaggle/upload/<name> && kaggle datasets create -p .
+# after setting "id" in its dataset-metadata.json to the new owner.
+OWNER = os.environ.get("KAGGLE_OWNER", "johnandreimartinez")
 # v2-v19 ran under zeref824 with the dataset attached as a Kaggle Dataset.
 # Roboflow mode needs the ROBOFLOW_API_KEY Secret, and that lives on the MAIN
 # account -- proven by johnandreimartinez/acra-train-v1, the last run that

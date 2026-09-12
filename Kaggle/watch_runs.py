@@ -29,6 +29,7 @@ habit would score the worse half of the run.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -37,7 +38,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = (Path.home() / ".kaggle" / "access_token").read_text(encoding="utf-8").strip()
-OWNER = "johnandreimartinez"
+# Which account the run lives under. Override without editing this file:
+#     KAGGLE_OWNER=zeref824 python Kaggle/watch_runs.py v33
+# The two accounts each get their own 30 h weekly GPU quota, so runs move
+# between them when one is spent -- and a watcher polling the wrong account
+# just reports the run missing, which reads exactly like a failed push.
+OWNER = os.environ.get("KAGGLE_OWNER", "johnandreimartinez")
 API = "https://www.kaggle.com/api/v1"
 
 DATA = ROOT / "Kaggle" / "bench" / "data.yaml"      # the UNPADDED 50-image split

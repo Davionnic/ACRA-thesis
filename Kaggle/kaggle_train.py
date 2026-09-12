@@ -59,6 +59,16 @@ keeps whichever actually scored higher, instead of assuming Stage 2 wins.
 # %% [Cell 1] Install
 # !pip install -q "ultralytics>=8.0,<9" roboflow
 
+# Session start. GPU_BUDGET_H is measured from HERE, not from the training
+# cell, because Kaggle's 12 h kill counts from the moment the session begins.
+# The budget used to start its clock at Cell 5, which left the install, the
+# dataset mount, the COCO person relabel (yolov8m over ~1,250 images) and the
+# roi-text filter uncharged -- 20 to 40 minutes that the arithmetic could not
+# see. With the budget set to 12 that gap is the difference between finishing
+# and being killed mid-export, which is how v27 lost its notebook.
+import time as _t0mod
+NB_T0 = _t0mod.time()
+
 # %% [Cell 2] Run configuration -- change these here, nowhere else
 # No Roboflow call and no API key. The dataset is uploaded to Kaggle as a
 # Dataset and mounted read-only under /kaggle/input, which means:
@@ -189,8 +199,34 @@ MAX_STAGE2 = 50   # v11 peaked at epoch 45 of 50, same story. Contrast v5, which
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 9.0
-# Raised from 4.5 for this run because the TEAM export is ~3x the images of the
+GPU_BUDGET_H = 12.0
+# v37/v38: cut from 12 for THIS PAIR ONLY, and the reason is the pairing,
+# not the run. Two kernels training at the same time each draw their own
+# quota, so a 12 h ceiling twice over wants 24 h. The account had 10 h 39 m
+# left, and mary+andrei is about twice the images of drei (621 MB vs 301 MB
+# of export), so epochs are slower here than the 2.52 min v17 measured.
+# 5.0 x 2 lands at ~10 h: the whole remaining allowance, with both runs
+# finishing instead of both dying part-way. Cell 5 still measures the real
+# per-epoch cost and shrinks the schedule to fit, so this is a ceiling.
+# Put it back to 12 for a single run on drei.
+# Set to Kaggle's session kill exactly. This is only safe because the clock now
+# starts at NB_T0 in Cell 1 rather than at Cell 5 -- otherwise the install,
+# mount, COCO relabel and text filter would sit outside the budget and push the
+# real total past 12 h.
+#
+# For the drei dataset this number does nothing: MAX_STAGE1 70 + MAX_STAGE2 50
+# = 120 epochs, and at v17's measured 2.52 min/epoch (1536 x batch 4, 1,203
+# images) that is 5.03 h. The epoch caps bind first, so 9 and 12 schedule the
+# identical run. It matters only for the TEAM export, which is ~3x the images.
+#
+# Residual risk worth knowing: at 12.0 the worst case lands on 12 h with no
+# margin, and Kaggle kills at 12 h. Both stages set `patience` so they normally
+# stop early, and RESERVE_MIN holds back 25 min for the tail -- but if a run
+# ever does go the distance, the export is the thing that gets cut. Drop this to
+# 11 for a genuinely long run.
+#
+# The note below is kept for its measurement, which is still the one to plan
+# from -- the TEAM export is ~3x the images of the
 # drei one (3,600 training vs 1,203). v17 measured 2.52 min/epoch at 1536xbatch4
 # on 1,203 images, so expect roughly 7.5 here -- 4.5 h would have bought about
 # 32 epochs total across both stages, which is underfit, and an underfit model
@@ -705,6 +741,28 @@ RELABEL_PERSON = True
 COCO_CONF = 0.25          # the value that produced 0.561; lower finds more people
                           # but starts drawing boxes around illustrated figures
 
+MERGE_PERSON_GROUPS = False
+# Whether touching person boxes collapse into one panel. This used to be on with
+# no way to turn it off, and it is why exclude-person looked broken.
+#
+# What it does: _union(gap=0.35) takes 134 people in a group photo and writes ONE
+# box around the lot. The model then learns to predict one panel. Graded against
+# the hand-drawn answer key, which wants 134 separate boxes, that correct panel
+# matches nothing -- v29 scored 0.0099 and v31 0.0226 on this class.
+#
+# Models trained WITHOUT the merge, on the same bench: v17 0.7670, v27 0.6080.
+# So this switch alone is worth roughly +0.7 AP on exclude-person, and about
+# +0.13 on the overall mAP50 once it is averaged across the five classes.
+#
+# The merge is not stupid -- ACRA protects pixels, not people, and one panel
+# covers the gaps between bodies that tight boxes miss (measured: the merged
+# v29 still protected 93.7% of person pixels). But a training target the metric
+# cannot see is a target nobody can defend in a viva. Protect the whole panel at
+# INFERENCE instead: segmentation.py:250 already ORs every person box into one
+# mask, so the panel comes back for free without corrupting the score.
+COCO_DEDUP_IOU = 0.45     # a COCO box overlapping a hand-drawn one this much is
+                          # the same person twice -- keep the human's version
+
 if RELABEL_PERSON:
     from PIL import Image as _PILImage
     from ultralytics import YOLO as _YOLO
@@ -742,6 +800,15 @@ if RELABEL_PERSON:
         return [(min(b[0] for b in g), min(b[1] for b in g),
                  max(b[2] for b in g), max(b[3] for b in g)) for g in groups.values()]
 
+    def _iou(a, b):
+        """Overlap area over combined area. 0 = disjoint, 1 = identical."""
+        ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+        ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+        iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+        inter = iw * ih
+        ua = (a[2]-a[0])*(a[3]-a[1]) + (b[2]-b[0])*(b[3]-b[1]) - inter
+        return inter / ua if ua > 0 else 0.0
+
     def _pad(b, W, H, f=0.04):
         """Breathing room -- a face box usually clips hair and shoulders."""
         w, h = b[2] - b[0], b[3] - b[1]
@@ -767,7 +834,7 @@ if RELABEL_PERSON:
     print(f"relabelling exclude-person across {len(_imgs):,} images "
           f"(conf {COCO_CONF}) -- other classes untouched")
 
-    _st = dict(human=0, coco=0, written=0, gained=0, still_empty=0)
+    _st = dict(human=0, coco=0, written=0, gained=0, still_empty=0, dup=0)
     for _n, _ip in enumerate(_imgs, 1):
         _lp = _ip.parent.parent / "labels" / (_ip.stem + ".txt")
         _W, _H = _PILImage.open(_ip).size
@@ -787,7 +854,19 @@ if RELABEL_PERSON:
         _res = _coco.predict(str(_ip), conf=COCO_CONF, classes=[0],
                              verbose=False, imgsz=640)[0]
         _machine = [tuple(map(float, b)) for b in _res.boxes.xyxy.cpu().numpy()]
-        _merged = _union([_pad(b, _W, _H) for b in _humans + _machine])
+        if MERGE_PERSON_GROUPS:
+            _merged = _union([_pad(b, _W, _H) for b in _humans + _machine])
+        else:
+            # Every hand-drawn box survives exactly as drawn. COCO only fills
+            # gaps: a detection sitting on someone an annotator already marked
+            # is the same person twice, so it is dropped rather than stacked.
+            _merged = [_pad(b, _W, _H) for b in _humans]
+            for _mb in _machine:
+                _pb = _pad(_mb, _W, _H)
+                if all(_iou(_pb, _kb) < COCO_DEDUP_IOU for _kb in _merged):
+                    _merged.append(_pb)
+                else:
+                    _st["dup"] += 1
 
         _st["human"] += len(_humans); _st["coco"] += len(_machine)
         _st["written"] += len(_merged)
@@ -813,10 +892,117 @@ if RELABEL_PERSON:
     print(f"  region boxes written          {_st['written']:,}")
     print(f"  images that gained a person   {_st['gained']:,}")
     print(f"  images still with no people   {_st['still_empty']:,}")
+    print(f"  COCO boxes dropped as dupes   {_st['dup']:,}")
+    print(f"  group merge                   "
+          f"{'ON - one panel per photo' if MERGE_PERSON_GROUPS else 'OFF - one box per person'}")
     print("\nOVERSAMPLE is 1, so Cell 4 made no duplicate copies and there is no")
     print("stale-label ordering problem. If you ever raise it, move this cell")
     print("ABOVE the oversampling block -- otherwise it picks which images to")
     print("duplicate using person labels this cell is about to replace.")
+
+# %% [Cell 4c] Drop roi-text boxes whose glyphs are black, white or grey
+#
+# WHY: the annotation rule is "only mark text that is not black or white",
+# because black-on-white body copy is never a CVD problem -- a dichromat reads
+# it exactly as anyone else does. Coloured text is the problem. But the older
+# half of the data was annotated before that rule, so the class currently mixes
+# both, and the model spends capacity learning that plain paragraphs are
+# roi-text. This applies the rule to the pixels instead of re-annotating 1,100
+# images by hand.
+#
+# WHY IT RUNS ON TEST TOO, when the person relabel deliberately does not: that
+# one used a MODEL to invent boxes and changed how many boxes one object gets,
+# so it rewrote the answer key with guesses. This deletes boxes by measuring the
+# actual pixels an annotator was looking at, and applies one definition to every
+# split. Under the new definition a black-text box is simply a wrong label, in
+# train and in test alike. Filtering only train would recreate exactly the
+# mismatch that made exclude-person read 0.0099.
+#
+# CONSEQUENCE, say it out loud in the write-up: roi-text now means "coloured
+# text". Its AP is no longer comparable with v17/v27/v29/v31, which were scored
+# on a class that included black-and-white text. Everything else still is.
+#
+# HOW THE MEASUREMENT WORKS: saturation is the "how much colour" axis -- 0 is
+# grey at any brightness, 255 a pure hue. Measuring the whole crop does not
+# work: these are posters, the panel behind the text is itself brightly
+# coloured, and a first attempt returned 215/255 for almost every box, old and
+# new alike. That was the background talking. So find the ink first -- ink is
+# whatever sits furthest from the crop's usual brightness, which catches dark
+# text on light paper and light text on dark paper in one rule -- then ask how
+# colourful only those pixels are.
+DROP_MONO_TEXT = True
+MONO_SAT_THRESH = 60.0    # median ink saturation below this = black/white/grey
+MONO_INK_PCT = 75.0       # how much of the brightness tail counts as ink
+MONO_MIN_PX = 3           # smaller than this and there is nothing to measure
+
+if DROP_MONO_TEXT:
+    # numpy is not imported until Cell 5; this cell runs before it.
+    import numpy as np
+    from PIL import Image as _PILImg2
+
+    _TEXT_ID = _names.index("roi-text")
+
+    def _ink_is_grey(_im, _cx, _cy, _w, _h):
+        _W, _H = _im.size
+        _x1 = max(0, int((_cx - _w / 2) * _W)); _x2 = min(_W, int((_cx + _w / 2) * _W))
+        _y1 = max(0, int((_cy - _h / 2) * _H)); _y2 = min(_H, int((_cy + _h / 2) * _H))
+        if _x2 - _x1 < MONO_MIN_PX or _y2 - _y1 < MONO_MIN_PX:
+            return False                      # too small to judge -- keep it
+        _hsv = np.asarray(_im.crop((_x1, _y1, _x2, _y2)).convert("HSV"))
+        _sat = _hsv[:, :, 1].astype(np.float32)
+        _val = _hsv[:, :, 2].astype(np.float32)
+        _dist = np.abs(_val - np.median(_val))
+        _ink = _dist >= np.percentile(_dist, MONO_INK_PCT)
+        if not _ink.any():
+            return False
+        return float(np.median(_sat[_ink])) < MONO_SAT_THRESH
+
+    _tstat = {sp: [0, 0] for sp in ("train", "valid", "test")}   # [kept, dropped]
+    for _sp in ("train", "valid", "test"):
+        _idir = DATA_ROOT / _sp / "images"
+        if not _idir.is_dir():
+            continue
+        for _ip in sorted(_idir.glob("*.*")):
+            if _ip.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+                continue
+            _lp = _ip.parent.parent / "labels" / (_ip.stem + ".txt")
+            if not _lp.exists():
+                continue
+            _lines = _lp.read_text().splitlines()
+            if not any(_l.split() and int(_l.split()[0]) == _TEXT_ID
+                       for _l in _lines):
+                continue                      # no text here, do not open the image
+            with _PILImg2.open(_ip) as _raw:
+                _rgb = _raw.convert("RGB")
+                _out = []
+                for _l in _lines:
+                    _f = _l.split()
+                    if len(_f) < 5:
+                        continue
+                    if int(_f[0]) != _TEXT_ID:
+                        _out.append(_l.strip())
+                        continue
+                    _c = [float(v) for v in _f[1:5]]
+                    if _ink_is_grey(_rgb, *_c):
+                        _tstat[_sp][1] += 1
+                    else:
+                        _tstat[_sp][0] += 1
+                        _out.append(_l.strip())
+            _lp.write_text("\n".join(_out) + ("\n" if _out else ""))
+
+    print("\n--- roi-text monochrome filter ---")
+    for _sp, (_k, _d) in _tstat.items():
+        _tot = _k + _d
+        _pct = (_d / _tot * 100) if _tot else 0.0
+        print(f"  {_sp:6s} kept {_k:6,}   dropped {_d:6,}   ({_pct:.1f}% were grey)")
+    _alld = sum(v[1] for v in _tstat.values())
+    _allk = sum(v[0] for v in _tstat.values())
+    print(f"  roi-text now means COLOURED text only "
+          f"({_allk:,} boxes, was {_allk + _alld:,})")
+    if _allk < 500:
+        print("  WARNING: under 500 boxes left. The threshold is probably too "
+              "aggressive -- raise MONO_SAT_THRESH or turn this off.")
+
 
 # %% [Cell 5] Time probe -- TWO epochs, then do the arithmetic
 # Never budget a run from someone else's numbers. Measure one unit of the
@@ -868,7 +1054,7 @@ print(f"\n{PER_EPOCH/60:.1f} min/epoch (steady state)")
 # Fit the schedule to the quota. The probe has already spent some of it, and
 # the tail of the notebook (test val, ONNX export, label mining) needs a
 # reserve -- charge both against the budget before dividing.
-spent_s = time.time() - CELL5_T0
+spent_s = time.time() - NB_T0   # whole session so far, not just this cell
 avail_s = GPU_BUDGET_H * 3600 - spent_s - RESERVE_MIN * 60
 budget_epochs = int(avail_s // PER_EPOCH)
 
