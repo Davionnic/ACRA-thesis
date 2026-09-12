@@ -163,7 +163,7 @@ def detect_conflicts(
     centers_sim: np.ndarray,
     cvd_type: str,
     threshold: float = 20.0,
-    rg_separation_threshold: float = 24.0,
+    rg_separation_threshold: float = 35.0,
     rg_luminance_threshold: float = 22.0,
     rg_original_luminance_threshold: float = 28.0,
     use_fast: bool = False,
@@ -188,7 +188,7 @@ def detect_conflicts(
     threshold : float
         ΔE threshold below which a pair is flagged as conflicting (default 20).
     rg_separation_threshold : float
-        Red/green conflict threshold in simulated ΔE00 (default 24).
+        Red/green conflict threshold in simulated ΔE00 (default 35, per Chapter 3).
     rg_luminance_threshold : float
         Minimum simulated L* separation for red/green pairs to skip re-encoding
         (default 22).
@@ -219,6 +219,7 @@ def detect_conflicts(
             cluster_weights = np.ones(centers_sim.shape[0], dtype=np.float64)
 
     index_map = np.arange(centers_sim.shape[0], dtype=np.int32)
+    bg_cluster_idx = 0
     if max_clusters is not None and max_clusters > 0:
         n_total = centers_sim.shape[0]
         if n_total > max_clusters:
@@ -231,6 +232,9 @@ def detect_conflicts(
             index_map = index_map[keep]
             if cluster_labels is not None and len(cluster_labels) == n_total:
                 cluster_labels = [cluster_labels[idx] for idx in keep]
+            if pinned_indices:
+                pinned_indices = {new for new, old in enumerate(keep) if old in pinned_indices}
+            bg_cluster_idx = int(np.where(keep == 0)[0][0]) if 0 in keep else -1
 
     n_clusters = centers_sim.shape[0]
     candidates = []
@@ -250,7 +254,9 @@ def detect_conflicts(
             # 1. Achromatic check:
             thresh_i = _achromatic_threshold(L_orig_i)
             thresh_j = _achromatic_threshold(L_orig_j)
-            is_opposing_hue = (a_i * a_j < 0.0 and abs(a_i) > 3.0 and abs(a_j) > 3.0)
+            a_min_opp_i = _rg_a_min(L_orig_i) * 0.6
+            a_min_opp_j = _rg_a_min(L_orig_j) * 0.6
+            is_opposing_hue = (a_i * a_j < 0.0 and abs(a_i) > a_min_opp_i and abs(a_j) > a_min_opp_j)
 
             if not is_opposing_hue:
                 if orig_chroma[i] < thresh_i and orig_chroma[j] < thresh_j:
@@ -264,13 +270,15 @@ def detect_conflicts(
                 lbl_i = cluster_labels[i].lower() if i < len(cluster_labels) else ""
                 lbl_j = cluster_labels[j].lower() if j < len(cluster_labels) else ""
 
-                is_print_i = ("text" in lbl_i) or ("paper" in lbl_i)
-                is_print_j = ("text" in lbl_j) or ("paper" in lbl_j)
+                # Protect paper and neutral/achromatic text (black ink, paper),
+                # while allowing colored/chromatic text (roi-text) to resolve conflicts.
+                is_print_i = ("paper" in lbl_i) or ("text" in lbl_i and orig_chroma[i] < thresh_i)
+                is_print_j = ("paper" in lbl_j) or ("text" in lbl_j and orig_chroma[j] < thresh_j)
                 if is_print_i or is_print_j:
                     continue
 
-                is_pinned_i = (i == 0) or ("person" in lbl_i) or ("exclude" in lbl_i) or (pinned_indices and i in pinned_indices)
-                is_pinned_j = (j == 0) or ("person" in lbl_j) or ("exclude" in lbl_j) or (pinned_indices and j in pinned_indices)
+                is_pinned_i = (i == bg_cluster_idx) or ("person" in lbl_i) or ("exclude" in lbl_i) or (pinned_indices and i in pinned_indices)
+                is_pinned_j = (j == bg_cluster_idx) or ("person" in lbl_j) or ("exclude" in lbl_j) or (pinned_indices and j in pinned_indices)
                 if is_pinned_i and is_pinned_j:
                     continue
 

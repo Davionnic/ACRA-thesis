@@ -16,8 +16,7 @@ import numpy as np
 from typing import Dict, List, Tuple, Optional
 import csv
 
-from .conflict import delta_e_ciede2000, detect_conflicts
-from .conflict import delta_e_cie76
+from .conflict import delta_e_ciede2000, detect_conflicts, delta_e_cie76, _rg_chroma_min, _rg_a_min
 from .cvd_simulation import get_simulation_matrix
 from .reencoding import _simulate_lab_center
 
@@ -195,14 +194,18 @@ def compute_metrics(
             de_post = delta_e_fn(centers_corr_sim[i], centers_corr_sim[j])
             c1, c2 = centers_orig[i], centers_orig[j]
             chroma1, chroma2 = _chroma(c1), _chroma(c2)
-            is_red1 = (float(c1[1]) > 10.0) and (chroma1 > 15.0)
-            is_green1 = (float(c1[1]) < -10.0) and (chroma1 > 15.0)
-            is_red2 = (float(c2[1]) > 10.0) and (chroma2 > 15.0)
-            is_green2 = (float(c2[1]) < -10.0) and (chroma2 > 15.0)
+            a_min1 = _rg_a_min(float(c1[0]))
+            c_min1 = _rg_chroma_min(float(c1[0]))
+            a_min2 = _rg_a_min(float(c2[0]))
+            c_min2 = _rg_chroma_min(float(c2[0]))
+            is_red1 = (float(c1[1]) > a_min1) and (chroma1 > c_min1)
+            is_green1 = (float(c1[1]) < -a_min1) and (chroma1 > c_min1)
+            is_red2 = (float(c2[1]) > a_min2) and (chroma2 > c_min2)
+            is_green2 = (float(c2[1]) < -a_min2) and (chroma2 > c_min2)
             is_rg = (is_red1 and is_green2) or (is_green1 and is_red2)
             
             is_resolved_by_detector = (i, j) not in pairs_after_set
-            is_resolved_by_separation = (de_post >= 24.0 if is_rg else de_post >= 20.0)
+            is_resolved_by_separation = (de_post >= 35.0 if is_rg else de_post >= 20.0)
             is_resolved_by_luminance = False
             if is_rg:
                 green_idx = i if is_green1 else j
@@ -305,7 +308,7 @@ def compute_metrics(
     pass_de_improvement = (
         already_accessible
         or de_improvement > 15.0
-        or (len(conflict_pairs) > 0 and de_after_mean >= 20.0)
+        or (len(conflict_pairs) > 0 and de_after_mean >= 20.0 and de_improvement > 0.0)
     )
 
     return {
