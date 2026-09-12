@@ -1,7 +1,14 @@
 import numpy as np
 from typing import List, Tuple, Optional
 
-from .conflict import delta_e_cie76, delta_e_ciede2000, detect_conflicts, _achromatic_threshold
+from .conflict import (
+    delta_e_cie76,
+    delta_e_ciede2000,
+    detect_conflicts,
+    _achromatic_threshold,
+    _rg_chroma_min,
+    _rg_a_min,
+)
 from .cvd_simulation import get_simulation_matrix
 
 
@@ -10,6 +17,8 @@ from .cvd_simulation import get_simulation_matrix
 # The orthogonal direction v_c_perp = [-0.4062, 0.9139] points along the blue-yellow
 # axis (intact S-cone pathway). Shifting conflicting colors along this axis creates
 # vivid chromatic separation in CVD simulation with zero loss of natural lightness.
+# For protans, the confusion axis is [0.9785, -0.2065]; its exact perpendicular is
+# [0.2065, 0.9785]. The vector [0.0, 1.0] provides the canonical S-cone / b* shift.
 ORTHOGONAL_DIRECTIONS = {
     "protan": np.array([0.0, 1.0], dtype=np.float64),
     "deutan": np.array([-0.4062, 0.9139], dtype=np.float64),
@@ -18,7 +27,9 @@ ORTHOGONAL_DIRECTIONS = {
 
 def _effective_target_gap(severity: float, cvd_type: str, base_target: float = 30.0) -> float:
     """Scale required lightness separation dynamically based on CVD severity."""
-    s = float(np.clip(severity, 0.1, 1.0))
+    if severity <= 0.0:
+        return 0.0
+    s = float(np.clip(severity, 0.0, 1.0))
     if cvd_type == "protan":
         return float(18.0 + (base_target - 18.0) * s)
     return float(14.0 + (base_target - 14.0) * s)
@@ -27,8 +38,9 @@ def _effective_target_gap(severity: float, cvd_type: str, base_target: float = 3
 def _simulate_lab_center(lab_centers: np.ndarray, sim_matrix: np.ndarray) -> np.ndarray:
     """Simulate CIELAB cluster centers through CVD in linear RGB.
 
-    Matches the pixel path: linear RGB → Machado matrix → clip → CIELAB.
-    Avoids an extra LAB→sRGB→linear round-trip that clips saturated colors.
+    Matches the pixel path: linear RGB → Viénot simulation matrix → clip → CIELAB
+    (Viénot, Brettel & Mollon, 1999). Avoids an extra LAB→sRGB→linear round-trip
+    that clips saturated colors.
     """
     is_1d = lab_centers.ndim == 1
     if is_1d:
@@ -48,28 +60,36 @@ def _chroma(center: np.ndarray) -> float:
 
 
 def _is_red(center: np.ndarray) -> bool:
-    return float(center[1]) > 5.0 and _chroma(center) > 8.0
+    l_star = float(center[0])
+    return float(center[1]) > _rg_a_min(l_star) and _chroma(center) > _rg_chroma_min(l_star)
 
 
 def _red_strength(center: np.ndarray) -> float:
     """Return 0..1 strength for how red a center is (a* and chroma)."""
+    l_star = float(center[0])
+    a_min = _rg_a_min(l_star)
+    c_min = _rg_chroma_min(l_star)
     a = float(center[1])
     c = _chroma(center)
-    a_score = np.clip((a - 5.0) / 22.0, 0.0, 1.0)
-    c_score = np.clip((c - 8.0) / 28.0, 0.0, 1.0)
+    a_score = np.clip((a - a_min) / 22.0, 0.0, 1.0)
+    c_score = np.clip((c - c_min) / 28.0, 0.0, 1.0)
     return float(0.6 * a_score + 0.4 * c_score)
 
 
 def _is_green(center: np.ndarray) -> bool:
-    return float(center[1]) < -5.0 and _chroma(center) > 8.0
+    l_star = float(center[0])
+    return float(center[1]) < -_rg_a_min(l_star) and _chroma(center) > _rg_chroma_min(l_star)
 
 
 def _green_strength(center: np.ndarray) -> float:
     """Return 0..1 strength for how green a center is (a* and chroma)."""
+    l_star = float(center[0])
+    a_min = _rg_a_min(l_star)
+    c_min = _rg_chroma_min(l_star)
     a = float(center[1])
     c = _chroma(center)
-    a_score = np.clip((-a - 5.0) / 24.0, 0.0, 1.0)
-    c_score = np.clip((c - 8.0) / 30.0, 0.0, 1.0)
+    a_score = np.clip((-a - a_min) / 24.0, 0.0, 1.0)
+    c_score = np.clip((c - c_min) / 30.0, 0.0, 1.0)
     return float(0.6 * a_score + 0.4 * c_score)
 
 
@@ -115,8 +135,11 @@ def _candidate_center(
     out[0] = np.clip(float(base[0]) + delta_l, 5.0, 95.0)
     if ortho_dir is not None and abs(ortho_step) > 1e-5:
         shift_mag = min(max_delta_chroma * 0.5, 6.0) * ortho_step
-        out[1] = np.clip(out[1] + shift_mag * ortho_dir[0], -80.0, 80.0)
-        out[2] = np.clip(out[2] + shift_mag * ortho_dir[1], -80.0, 80.0)
+        # Bound coordinates to full CIELAB range [-128.0, 127.0] rather than an arbitrary
+        # [-80.0, 80.0] box, which dragged saturated sRGB primaries inwards. Gamut overflow
+        # is penalised by _clipping_penalty during search.
+        out[1] = np.clip(out[1] + shift_mag * ortho_dir[0], -128.0, 127.0)
+        out[2] = np.clip(out[2] + shift_mag * ortho_dir[1], -128.0, 127.0)
     return out
 
 
@@ -198,7 +221,7 @@ def reencode(
         for idx, lbl in enumerate(cluster_labels):
             if idx < len(protected):
                 nl = lbl.lower()
-                if idx == 0 or "person" in nl or "exclude" in nl or "paper" in nl or "text" in nl or "background" in nl:
+                if idx == 0 or "person" in nl or "exclude" in nl or "paper" in nl or "background" in nl or ("text" in nl and _is_neutral(original_centers[idx])):
                     protected[idx] = True
     if pinned_indices is not None:
         for idx in pinned_indices:
@@ -220,26 +243,22 @@ def reencode(
     ortho_steps = np.array([0.0, 1.0, -1.0]) if ortho_dir is not None else np.array([0.0])
 
     def _pair_is_flagged(ci: int, cj: int) -> bool:
-        current_sim = _simulate_lab_center(modified_centers, sim_matrix)
-        flagged = detect_conflicts(
-            modified_centers,
-            current_sim,
-            cvd_type,
-            use_fast=use_fast,
-            max_conflicts=None,
-            cluster_labels=cluster_labels,
-            pinned_indices=pinned_indices,
-        )
-        return (ci, cj) in flagged or (cj, ci) in flagged
+        if protected[ci] and protected[cj]:
+            return False
+        sim_i = _simulate_lab_center(modified_centers[ci], sim_matrix)
+        sim_j = _simulate_lab_center(modified_centers[cj], sim_matrix)
+        de_sim = delta_e_fn(sim_i, sim_j)
+        _, _, is_rg = _classify_pair(original_centers, ci, cj)
+        pair_thresh = 35.0 if is_rg else 20.0
+        l_thresh = 22.0 if is_rg else 20.0
+        if de_sim >= pair_thresh or abs(float(sim_i[0]) - float(sim_j[0])) >= l_thresh:
+            return False
+        return True
 
     for pass_idx in range(max(1, refinement_passes)):
         changed = False
 
         for ci, cj in conflict_pairs:
-            current_de = delta_e_fn(
-                _simulate_lab_center(modified_centers[ci], sim_matrix),
-                _simulate_lab_center(modified_centers[cj], sim_matrix),
-            )
             if not _pair_is_flagged(ci, cj):
                 continue
 
@@ -414,7 +433,6 @@ def reencode(
                     break
 
                 modified_centers = best_candidate
-                changed = True
                 retry_changed = True
 
         if not retry_changed:
@@ -425,47 +443,59 @@ def reencode(
 
 def enforce_rg_separation(
     centers: np.ndarray,
-    target_gap: float = 30.0,
-    l_min: float = 10.0,
-    l_max: float = 90.0,
+    target_gap: Optional[float] = None,
+    l_min: float = 5.0,
+    l_max: float = 95.0,
     conflict_pairs: Optional[List[Tuple[int, int]]] = None,
     cluster_labels: Optional[List[str]] = None,
     pinned_indices: Optional[set] = None,
     severity: float = 1.0,
     cvd_type: str = "deutan",
+    original_centers: Optional[np.ndarray] = None,
+    max_delta_l: Optional[float] = None,
 ) -> np.ndarray:
     """
     Safety net: guarantee required lightness gap between red and green clusters.
 
     Respects natural polarity: if green was naturally darker than red, green stays dark
     and red stays light. Never forces green to invert over red when green is a dark background.
+    Bounds total lightness drift against original_centers when max_delta_l is provided.
 
     Parameters
     ----------
-    centers        : (K, 3) cluster centers in CIELAB
-    target_gap     : minimum L* gap to enforce
-    conflict_pairs : list of active conflict pairs, or None for image-wide fallback
-    cluster_labels : semantic labels for background/text protection
-    pinned_indices : indices of clusters that must not move
-    severity       : CVD severity level
-    cvd_type       : 'deutan' or 'protan'
+    centers          : (K, 3) cluster centers in CIELAB
+    target_gap       : minimum L* gap to enforce (computed from severity if None)
+    l_min            : floor for L* (default 5.0)
+    l_max            : ceiling for L* (default 95.0)
+    conflict_pairs   : list of active conflict pairs, or None for image-wide fallback
+    cluster_labels   : semantic labels for background/text protection
+    pinned_indices   : indices of clusters that must not move
+    severity         : CVD severity level (0.0 to 1.0)
+    cvd_type         : 'deutan' or 'protan'
+    original_centers : ground-truth pre-reencoding cluster centers for polarity and drift bounds
+    max_delta_l      : maximum total lightness shift allowed from original_centers
     """
     out = centers.copy().astype(np.float64)
     if out.shape[0] == 0:
         return out
+
+    if target_gap is None:
+        target_gap = _effective_target_gap(severity, cvd_type, base_target=30.0)
+
+    orig = original_centers if original_centers is not None else centers
 
     if conflict_pairs is not None:
         if len(conflict_pairs) == 0:
             return out  # No conflicts detected - no-op
 
         for ci, cj in conflict_pairs:
-            c1_red, c1_green = _is_red(out[ci]), _is_green(out[ci])
-            c2_red, c2_green = _is_red(out[cj]), _is_green(out[cj])
+            c1_red, c1_green = _is_red(orig[ci]), _is_green(orig[ci])
+            c2_red, c2_green = _is_red(orig[cj]), _is_green(orig[cj])
             is_rg = (c1_red and c2_green) or (c1_green and c2_red)
             if not is_rg:
                 continue
 
-            dark_i, light_i, _ = _classify_pair(out, ci, cj)
+            dark_i, light_i, _ = _classify_pair(orig, ci, cj)
             dark_l = float(out[dark_i, 0])
             light_l = float(out[light_i, 0])
             current_gap = light_l - dark_l
@@ -478,34 +508,44 @@ def enforce_rg_separation(
             if cluster_labels is not None:
                 nl_dark = cluster_labels[dark_i].lower() if dark_i < len(cluster_labels) else ""
                 nl_light = cluster_labels[light_i].lower() if light_i < len(cluster_labels) else ""
-                if "background" in nl_dark or "text" in nl_dark or "paper" in nl_dark:
+                if "background" in nl_dark or "paper" in nl_dark or ("text" in nl_dark and _is_neutral(orig[dark_i])):
                     is_pinned_dark = True
-                if "background" in nl_light or "text" in nl_light or "paper" in nl_light:
+                if "background" in nl_light or "paper" in nl_light or ("text" in nl_light and _is_neutral(orig[light_i])):
                     is_pinned_light = True
 
             if is_pinned_dark and is_pinned_light:
                 continue
 
-            if is_pinned_dark:
-                out[light_i, 0] = float(np.clip(light_l + shortfall, l_min, l_max))
-            elif is_pinned_light:
-                out[dark_i, 0] = float(np.clip(dark_l - shortfall, l_min, l_max))
+            # Bound drift against original_centers and max_delta_l (R2)
+            if max_delta_l is not None:
+                dark_l_min = max(l_min, float(orig[dark_i, 0]) - max_delta_l)
+                dark_l_max = min(l_max, float(orig[dark_i, 0]) + max_delta_l)
+                light_l_min = max(l_min, float(orig[light_i, 0]) - max_delta_l)
+                light_l_max = min(l_max, float(orig[light_i, 0]) + max_delta_l)
             else:
-                dark_headroom = max(0.0, dark_l - l_min)
-                light_headroom = max(0.0, l_max - light_l)
+                dark_l_min, dark_l_max = l_min, l_max
+                light_l_min, light_l_max = l_min, l_max
+
+            if is_pinned_dark:
+                out[light_i, 0] = float(np.clip(light_l + shortfall, light_l_min, light_l_max))
+            elif is_pinned_light:
+                out[dark_i, 0] = float(np.clip(dark_l - shortfall, dark_l_min, dark_l_max))
+            else:
+                dark_headroom = max(0.0, dark_l - dark_l_min)
+                light_headroom = max(0.0, light_l_max - light_l)
                 total_headroom = dark_headroom + light_headroom
                 if total_headroom > 1e-4:
                     shift_down = shortfall * (dark_headroom / total_headroom)
                     shift_up = shortfall * (light_headroom / total_headroom)
                 else:
                     shift_down = shift_up = shortfall / 2.0
-                out[dark_i, 0] = float(np.clip(dark_l - shift_down, l_min, l_max))
-                out[light_i, 0] = float(np.clip(light_l + shift_up, l_min, l_max))
+                out[dark_i, 0] = float(np.clip(dark_l - shift_down, dark_l_min, dark_l_max))
+                out[light_i, 0] = float(np.clip(light_l + shift_up, light_l_min, light_l_max))
         return out
 
     # Legacy fallback when conflict_pairs is None
-    red_idx = [i for i in range(out.shape[0]) if _is_red(out[i])]
-    green_idx = [i for i in range(out.shape[0]) if _is_green(out[i])]
+    red_idx = [i for i in range(out.shape[0]) if _is_red(orig[i])]
+    green_idx = [i for i in range(out.shape[0]) if _is_green(orig[i])]
     if not red_idx or not green_idx:
         return out
 
@@ -526,9 +566,11 @@ def enforce_rg_separation(
         else:
             shift_down = shift_up = shortfall / 2.0
         for i in red_idx:
-            out[i, 0] = float(np.clip(out[i, 0] - shift_down, l_min, l_max))
+            r_min = max(l_min, float(orig[i, 0]) - max_delta_l) if max_delta_l is not None else l_min
+            out[i, 0] = float(np.clip(out[i, 0] - shift_down, r_min, l_max))
         for i in green_idx:
-            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, l_max))
+            g_max = min(l_max, float(orig[i, 0]) + max_delta_l) if max_delta_l is not None else l_max
+            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, g_max))
     else:
         dark_headroom = max(0.0, green_l - l_min)
         light_headroom = max(0.0, l_max - red_l)
@@ -539,7 +581,9 @@ def enforce_rg_separation(
         else:
             shift_down = shift_up = shortfall / 2.0
         for i in green_idx:
-            out[i, 0] = float(np.clip(out[i, 0] - shift_down, l_min, l_max))
+            g_min = max(l_min, float(orig[i, 0]) - max_delta_l) if max_delta_l is not None else l_min
+            out[i, 0] = float(np.clip(out[i, 0] - shift_down, g_min, l_max))
         for i in red_idx:
-            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, l_max))
+            r_max = min(l_max, float(orig[i, 0]) + max_delta_l) if max_delta_l is not None else l_max
+            out[i, 0] = float(np.clip(out[i, 0] + shift_up, l_min, r_max))
     return out
