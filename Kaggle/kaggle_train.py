@@ -291,8 +291,57 @@ MIN_SIDE_PX = 2.0 # a box thinner than this at IMGSZ is a clipping artifact
 #
 # Check README.roboflow.txt of any NEW export before trusting this comment --
 # the augmentation list is chosen per Roboflow version and can change.
-AUG = dict()   # reproducing the OLD recipe: nothing beyond what Roboflow
-               # already baked into the export.
+# ---- augmentation presets -------------------------------------------------
+# AUG used to be an empty dict, which does NOT mean "no augmentation" -- it
+# means "whatever Ultralytics defaults to", and that is mosaic=1.0, fliplr=0.5,
+# scale=0.5, translate=0.1, erasing=0.4. Combined with Roboflow's baked 3x
+# export the data was being augmented twice, by two systems neither of which
+# knew about the other.
+#
+# Two of those defaults are wrong for posters specifically:
+#   mosaic stitches FOUR images into one collage. A poster is a layout; a
+#   collage of four poster quarters teaches the model that unrelated panels sit
+#   next to each other, and clips boxes at the seams.
+#   fliplr mirrors half the images. Mirrored text never occurs at inference,
+#   and roi-text is the most common class in the set.
+#
+# Prefer exporting from Roboflow with NO augmentation and choosing a preset
+# here: live augmentation is re-rolled every epoch, so the model sees far more
+# variety than three frozen copies, and an experiment becomes a one-line change
+# instead of a new export and upload.
+AUG_PRESET = "default"
+
+_AUG_PRESETS = {
+    # exactly what every run up to v40 used (Ultralytics defaults, unstated)
+    "default": dict(),
+    # nothing at all -- the control that says how much augmentation is worth
+    "off": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
+                hsv_h=0.0, hsv_s=0.0, hsv_v=0.0,
+                degrees=0.0, translate=0.0, scale=0.0, shear=0.0,
+                perspective=0.0, fliplr=0.0, flipud=0.0),
+    # colour and exposure only. Geometry untouched, because a poster's geometry
+    # is the signal -- panels are axis-aligned rectangles in a grid.
+    "photometric": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
+                        hsv_h=0.015, hsv_s=0.7, hsv_v=0.4,
+                        degrees=0.0, translate=0.0, scale=0.0, shear=0.0,
+                        perspective=0.0, fliplr=0.0, flipud=0.0),
+    # the one I would bet on: colour freely, move gently, never mirror, never
+    # collage. Keeps a little scale/translate so the model tolerates framing.
+    "poster": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
+                   hsv_h=0.015, hsv_s=0.7, hsv_v=0.4,
+                   degrees=0.0, translate=0.05, scale=0.2, shear=0.0,
+                   perspective=0.0, fliplr=0.0, flipud=0.0),
+    # defaults minus the two poster-hostile ones, to attribute the difference
+    "no-mosaic-no-flip": dict(mosaic=0.0, fliplr=0.0),
+    # reproduces Roboflow's baked geometry LIVE, for a raw (un-augmented) export
+    "roboflow-live": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
+                          hsv_h=0.028, hsv_s=0.15, hsv_v=0.4,
+                          degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
+                          perspective=0.0, fliplr=0.5, flipud=0.0),
+}
+assert AUG_PRESET in _AUG_PRESETS, f"unknown AUG_PRESET {AUG_PRESET!r}"
+AUG = dict(_AUG_PRESETS[AUG_PRESET])
+print(f"augmentation preset: {AUG_PRESET} -> {AUG or 'ultralytics defaults'}")
 # NOT changed, deliberately, so this run isolates the geometry fix:
 #   fliplr stays 0.5 even though mirrored text never occurs at inference. It
 #   was on for every previous run; turning it off here would mean v23 differs
