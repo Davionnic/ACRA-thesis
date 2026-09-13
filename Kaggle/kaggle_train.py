@@ -114,7 +114,7 @@ NB_T0 = _t0mod.time()
 # measurements above say disagree with the first 501. If v29 (501 images) beats
 # v30 (1,116 images), the extra data is doing harm and the finding stands on its
 # own two runs rather than on an argument.
-DATASET_NAME = "acra-drei-v3-pad"    # Kaggle Dataset slug; make_notebook reads this and
+DATASET_NAME = "acra-mary-andrei-raw"    # Kaggle Dataset slug; make_notebook reads this and
                     # attaches it, so there is one place to change the dataset.
                     # EMPTY STRING = do not attach anything, pull from Roboflow
                     # instead using the settings just below.
@@ -153,8 +153,8 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1536      # production default. v39/v40 dropped this to 640 -- the size
-                  # code/best.pt trained at -- to ask whether the extra pixels were
+IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
+                  # never changed the RANKING in anything measured, only the score,
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
                   # question nobody asked -- two variables moved at once and the
@@ -173,8 +173,8 @@ IMGSZ = 1536      # production default. v39/v40 dropped this to 640 -- the size
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 4      # 4 is what fits at 1536 on a T4. At 640 use 16, which is what
-                  # code/best.pt used and what v39/v40 ran for both architectures.
+BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
+                  # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
                   #
                   # 8 fits at 640 on a T4; at 1024 halve it to 4 or the run dies
@@ -195,15 +195,16 @@ BATCH = 4      # 4 is what fits at 1536 on a T4. At 640 use 16, which is what
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 70      # production ceiling. v39/v40 pinned 25 instead, copying
-                  # code/best.pt's own schedule read out of its checkpoint.
+MAX_STAGE1 = 50      # The raw exports hold 893 training images; the old 3x-baked
+                  # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
                   # stage1 should lift both. roi-text is the class that needs
                   # stage2 (unfrozen) most: every run where stage1 won scored
                   # ~0.79 on it, versus 0.871 when stage2 won.
-MAX_STAGE2 = 50      # production ceiling; v39/v40 used 30, same source. At 640 the
-                  # caps -- not the clock -- decide the schedule, since 640 is cheap.
+MAX_STAGE2 = 110      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
+                  # 893x160 = 143k. Live augmentation makes the extra epochs fresh
+                  # rolls rather than replays, which is the whole point.
                   # peaked at 34 of 75 and then slid backwards for 40 epochs --
                   # that is what an actual ceiling looks like, and it is why
                   # patience=20 stays on to stop this run if it turns over.
