@@ -78,6 +78,17 @@ CANDIDATES = {
     "v39-stage2":  "Kaggle/models/v39/stage2_best.pt",
     "v40-stage1":  "Kaggle/models/v40/stage1_best.pt",
     "v40-stage2":  "Kaggle/models/v40/stage2_best.pt",
+    # Round 1: raw un-augmented datasets, augmentation done live by the trainer.
+    # These four are comparable to EACH OTHER only -- against v40 both the data
+    # volume and the augmentation source moved at once.
+    "v41-stage1":  "Kaggle/models/v41/stage1_best.pt",   # mary+andrei raw
+    "v41-stage2":  "Kaggle/models/v41/stage2_best.pt",
+    "v42-stage1":  "Kaggle/models/v42/stage1_best.pt",   # andrei only
+    "v42-stage2":  "Kaggle/models/v42/stage2_best.pt",
+    "v43-stage1":  "Kaggle/models/v43/stage1_best.pt",   # final-v1, full team set
+    "v43-stage2":  "Kaggle/models/v43/stage2_best.pt",
+    "v44-stage1":  "Kaggle/models/v44/stage1_best.pt",   # mary+andrei raw, padded
+    "v44-stage2":  "Kaggle/models/v44/stage2_best.pt",
 }
 
 LATENCY_REPEATS = 9   # median of 9, same protocol MODEL_COMPARISON.md used
