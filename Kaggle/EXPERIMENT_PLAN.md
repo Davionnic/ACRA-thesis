@@ -1,0 +1,154 @@
+# Dataset experiment plan
+
+What to export from Roboflow, and the runs to put through it.
+
+---
+
+## First: export RAW. Let the trainer augment.
+
+**Export every dataset with augmentation OFF and 0 output images per training
+example.** Three reasons, in order of how much they matter.
+
+**Baked augmentation is frozen.** Roboflow's "3 versions of each image" makes
+three fixed variants and the model sees those same three every epoch. YOLO
+re-rolls its augmentation each epoch, so 1116 images give the model more variety
+than 3900 frozen ones. A photocopy of a photocopy versus a new photo each time.
+
+**Baked settings cannot be varied.** Testing `rotate=0` against `rotate=15`
+currently needs two exports, two uploads, two Kaggle datasets. With
+augmentation done at train time it is one line, so a ten-run matrix is possible.
+
+**It costs 3x download, disk and epoch time** for that smaller amount of variety.
+
+### Export settings to use
+
+| setting | value | why |
+|---|---|---|
+| Preprocessing → Auto-Orient | **on** | strips EXIF rotation; harmless and prevents sideways images |
+| Preprocessing → Resize | **Fit within 1536x1536** | matches how the backend letterboxes at `segmentation.py:105`. Never Stretch - measured to cost 0.08 mAP when it disagrees with inference |
+| Preprocessing → anything else | **off** | |
+| Augmentation | **all off** | the trainer does this now, per epoch |
+| Outputs per training example | **1** | |
+| Format | **YOLOv8** | |
+
+One more thing worth knowing: **the augmentation was never the difference
+between your datasets.** Read from the Roboflow API, v6 and v10/v11 have
+byte-identical augmentation settings. Only geometry ever changed.
+
+---
+
+## What was already being applied, and why some of it is wrong
+
+`AUG = dict()` in `kaggle_train.py` did **not** mean no augmentation. It meant
+Ultralytics defaults, which are `mosaic=1.0, fliplr=0.5, scale=0.5,
+translate=0.1, erasing=0.4`. So the data was augmented twice - Roboflow's baked
+3x and Ultralytics on top - by two systems neither of which knew about the other.
+
+Two defaults look actively wrong for posters:
+
+**`mosaic=1.0`** stitches four images into one collage. A poster is a *layout* -
+panels in a grid. A collage of four poster quarters teaches the model that
+unrelated panels sit beside each other, and clips boxes at the seams. This is my
+main suspect for "a random box just there".
+
+**`fliplr=0.5`** mirrors half the images. Mirrored text does not occur at
+inference, and `roi-text` is the most common class in the set.
+
+### Presets now available
+
+Set `AUG_PRESET` in `kaggle_train.py`:
+
+| preset | what it does |
+|---|---|
+| `default` | Ultralytics defaults - what every run up to v40 used |
+| `off` | nothing at all; the control that prices augmentation |
+| `photometric` | colour and exposure only, geometry untouched |
+| `poster` | colour freely, move gently, never mirror, never collage |
+| `no-mosaic-no-flip` | defaults minus the two poster-hostile ones |
+| `roboflow-live` | reproduces Roboflow's baked geometry live, for a raw export |
+
+---
+
+## The datasets to export
+
+Six exports, each raw per the table above.
+
+All created over the API on 13 Sep 2026, every one with `"augmentation": {}`
+and Fit within 1536 unless noted. Verified `AUG=none` and no 3x multiplier.
+
+| name | project / version | images | why |
+|---|---|---|---|
+| `mary-andrei-raw` | `acra-thesis-detection-main` / **12** | 1116 | the biggest annotated set |
+| `mary-andrei-stretch` | `acra-thesis-detection-main` / **13** | 1116 | Stretch 1536 - the geometry control |
+| `andrei-raw` | `acra-thesis-detection-andrei-v2` / **5** | 501 | one annotator; does consistency beat volume |
+| `final-v1-raw` | `acra-thesis-detection-final-v1` / **1** | 1500 | never trained on, not once |
+| `mary-andrei-raw-pad` | built locally from v12 | 1116 | 8% box padding; unsettled (+0.015 on drei, -0.016 on mary+andrei) |
+
+**`team-raw` is not possible and was dropped.** A new version is generated from
+the project's CURRENT image pool, and `acra-thesis-detection-main` now holds
+1116 images, not the 1300 that v10 was built from. A "team-raw" export would be
+byte-identical to `mary-andrei-raw`. The real annotation-source axis is the
+separate PROJECTS, not old versions of one project.
+
+---
+
+## The runs
+
+**Screen at 640, confirm at 1536.** A 640 medium run is about 1.5-2 h; 1536 is
+5-8 h. Ten screening runs cost roughly one account's weekly quota; ten at 1536
+would cost four weeks. Resolution changes the score but has not changed the
+*ranking* in anything measured so far, so screen cheap and pay for the winner.
+
+Everything below is medium, batch 16, freeze=10 for 25 then freeze=0 for 30,
+changing exactly one thing from the baseline.
+
+### Round 1 - which annotation source (5 runs, ~9 h)
+
+| run | dataset | preset | tests |
+|---|---|---|---|
+| A1 | `mary-andrei-raw` | `default` | baseline |
+| A3 | `andrei-raw` | `default` | does one careful annotator beat more images |
+| A4 | `final-v1-raw` | `default` | the never-used 1500 |
+| A5 | `mary-andrei-raw-pad` | `default` | settles padding |
+
+### Round 2 - augmentation, on round 1's winner (5 runs, ~9 h)
+
+| run | preset | tests |
+|---|---|---|
+| B1 | `off` | how much is augmentation worth at all |
+| B2 | `photometric` | colour only |
+| B3 | `poster` | the one I would bet on |
+| B4 | `no-mosaic-no-flip` | attributes the gain to those two specifically |
+| B5 | `roboflow-live` | does Roboflow's recipe help when applied live |
+
+If B4 beats A1 by a clear margin, mosaic and flip were hurting and that answers
+the "random boxes" complaint directly.
+
+### Round 3 - geometry and resolution (3 runs, ~14 h)
+
+| run | change | tests |
+|---|---|---|
+| C1 | `mary-andrei-stretch` | Stretch vs Fit, trained not just evaluated |
+| C2 | winner at **1536** | confirms the 640 screening carried over |
+| C3 | winner at 1536, nano | is nano viable at high resolution |
+
+**Total: 13 runs, roughly 32 h of GPU.** Two accounts at 30 h/week each, two
+runs in parallel - about a week.
+
+---
+
+## How the winner gets judged
+
+Not by mAP alone. The bench split IS `acra-drei-v3/test`, and the current models
+train on that same annotation convention, so mAP scores agreement with today's
+labelling rather than quality. See `bench/WHY_THE_BOXES_ARE_WRONG.md`.
+
+Report three numbers per run:
+
+1. **mAP50** on the bench, for continuity with everything already measured.
+2. **The error mix** - random / off-position / wrong-class percentages from the
+   same script that produced v34's 11.5 / 10.4 / 3.8. This is what John actually
+   sees on a poster.
+3. **Predicted-vs-true class counts.** `code/best.pt` scores badly partly because
+   it predicts 1114 `roi-text` where 205 exist. A model can have decent mAP and
+   still be wildly miscalibrated.
