@@ -43,6 +43,15 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass                                    # the page polls; keep the console readable
 
+    def end_headers(self):
+        # Never let the browser cache anything from this dev server. Editing
+        # viewer.html and reloading used to serve the OLD javascript from cache,
+        # which looked exactly like the edit having no effect -- an hour was
+        # spent debugging working code because the browser never fetched it.
+        # results.json goes stale the same way after every scoring run.
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        super().end_headers()
+
     def _json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload).encode()
         self.send_response(code)
