@@ -89,6 +89,13 @@ CANDIDATES = {
     "v43-stage2":  "Kaggle/models/v43/stage2_best.pt",
     "v44-stage1":  "Kaggle/models/v44/stage1_best.pt",   # mary+andrei raw, padded
     "v44-stage2":  "Kaggle/models/v44/stage2_best.pt",
+    # Round 2: same data as v41, only AUG_PRESET moves. v41=default,
+    # v45=no-mosaic-no-flip, v46=poster. This is what separates "raw data
+    # helped" from "live augmentation helped".
+    "v45-stage1":  "Kaggle/models/v45/stage1_best.pt",
+    "v45-stage2":  "Kaggle/models/v45/stage2_best.pt",
+    "v46-stage1":  "Kaggle/models/v46/stage1_best.pt",
+    "v46-stage2":  "Kaggle/models/v46/stage2_best.pt",
 }
 
 LATENCY_REPEATS = 9   # median of 9, same protocol MODEL_COMPARISON.md used
