@@ -114,7 +114,7 @@ NB_T0 = _t0mod.time()
 # measurements above say disagree with the first 501. If v29 (501 images) beats
 # v30 (1,116 images), the extra data is doing harm and the finding stands on its
 # own two runs rather than on an argument.
-DATASET_NAME = "acra-mary-andrei-raw"    # Kaggle Dataset slug; make_notebook reads this and
+DATASET_NAME = "acra-mary-andrei-stretch"    # Kaggle Dataset slug; make_notebook reads this and
                     # attaches it, so there is one place to change the dataset.
                     # EMPTY STRING = do not attach anything, pull from Roboflow
                     # instead using the settings just below.
@@ -153,7 +153,7 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
+IMGSZ = 1536      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
@@ -173,7 +173,7 @@ IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
+BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
                   # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
                   #
@@ -195,14 +195,14 @@ BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 50      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 25      # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
                   # stage1 should lift both. roi-text is the class that needs
                   # stage2 (unfrozen) most: every run where stage1 won scored
                   # ~0.79 on it, versus 0.871 when stage2 won.
-MAX_STAGE2 = 110      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
+MAX_STAGE2 = 55      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
                   # 893x160 = 143k. Live augmentation makes the extra epochs fresh
                   # rolls rather than replays, which is the whole point.
                   # peaked at 34 of 75 and then slid backwards for 40 epochs --
@@ -310,7 +310,7 @@ MIN_SIDE_PX = 2.0 # a box thinner than this at IMGSZ is a clipping artifact
 # here: live augmentation is re-rolled every epoch, so the model sees far more
 # variety than three frozen copies, and an experiment becomes a one-line change
 # instead of a new export and upload.
-AUG_PRESET = "poster"
+AUG_PRESET = "default"
 
 _AUG_PRESETS = {
     # exactly what every run up to v40 used (Ultralytics defaults, unstated)

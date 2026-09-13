@@ -166,11 +166,32 @@ The value lives at `code/pipeline/segmentation.py:511`,
 
 ## 6. Still unproven, worth testing next
 
-**Rotate +-15 and shear +-5 on posters.** Posters are axis-aligned grids. YOLO
-boxes stay axis-aligned, so rotating a poster 15 degrees forces every box to grow
-to cover its tilted content. The model is literally trained on loose boxes. This
-is in *every* dataset version, old and new, so it cannot explain the difference
-between models - but it is a strong candidate for why boxes are loose in general.
+**MOSAIC: PREDICTED WRONG, MEASURED, REFUTED.** I argued mosaic was
+manufacturing the random boxes - it stitches four images into one collage, which
+looked like an obvious way to teach a model that unrelated panels sit together.
+Measured on the same data with only AUG_PRESET changing:
+
+| run | preset | mAP50 | mAP50-95 |
+|---|---|---|---|
+| v41 | `default` (mosaic + flip ON) | **0.8304** | **0.7203** |
+| v46 | `poster` (no mosaic, no flip, gentle) | 0.7750 | 0.6208 |
+| v45 | `no-mosaic-no-flip` | 0.7465 | 0.5903 |
+
+Mosaic is worth about 0.13 mAP50-95. Removing it cost more than any other single
+change in the experiment. The tell is stage 1 vs stage 2: in v45 and v46 stage 1
+scores HIGHER than stage 2 (0.8157 vs 0.7465, 0.8161 vs 0.7750), and stage 2 is
+the one that unfreezes the whole network. A stage that gets worse with more
+capacity is overfitting. With 893 training images mosaic is a regulariser doing
+real work - it invents a new layout every epoch so the network cannot memorise
+893 posters. v41 is the only run where stage 2 improves on stage 1.
+
+So Round 1's gain came from the raw data and the live augmentation volume, not
+from removing anything. Keep mosaic.
+
+**Rotate +-15 and shear +-5 on posters.** Still untested. Posters are
+axis-aligned grids, and YOLO boxes stay axis-aligned, so rotating a poster 15
+degrees forces every box to grow to cover its tilted content. Given how badly
+the mosaic prediction did, treat this as a guess until it is measured.
 
 Test: export one dataset version with `rotate=0, shear=0`, train the same recipe,
 compare median IoU on correct boxes (0.832 today). If it climbs, this is real.
