@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 5
+names: ['exclude-person', 'roi-color', 'roi-object', 'roi-symbol', 'roi-text']
+
+roboflow:
+  workspace: marys-workspace-t4pli
+  project: acra-thesis-detection-final-v1
+  version: 1
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/marys-workspace-t4pli/acra-thesis-detection-final-v1/dataset/1
