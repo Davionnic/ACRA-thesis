@@ -508,7 +508,16 @@ def run_yolo_segmentation(
     img_uint8: np.ndarray,
     img_lab: np.ndarray,
     model_path: Optional[str] = None,
-    conf_threshold: float = 0.25,
+    # 0.45, not 0.25. Measured on the 50-image bench with v34: dropping the
+    # floor's junk costs little and buys a visibly cleaner page.
+    #   conf   random boxes   off-position   wrong class   recall
+    #   0.25       11.5%          10.4%          3.8%       79.9%
+    #   0.45        8.5%           9.0%          3.1%       74.4%
+    # A quarter of the spurious boxes disappear for 5.5 points of recall. That
+    # trade favours re-encoding: a false box RECOLOURS a region that should not
+    # be touched and the user sees it, while a missed box only leaves a region
+    # alone. See Kaggle/bench/WHY_THE_BOXES_ARE_WRONG.md.
+    conf_threshold: float = 0.45,
     soft_edge_radius: float = 3.0,
     imgsz: Optional[int] = None,
     require_red_green: bool = True,

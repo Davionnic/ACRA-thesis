@@ -1,6 +1,17 @@
 export const DEFAULT_CVD_SETTINGS = { cvd_subtype: 'deuteranomaly', severity: 0.8 }
 
-export const PROCESS_DEFAULTS = { conf_threshold: 0.30, seg_soft: 8.0 }
+// conf_threshold 0.45, raised from 0.30. This is the value the backend actually
+// uses -- main.py takes it as a required Form field, so the default in
+// segmentation.py never applies in production and changing that alone does
+// nothing. Measured on the 50-image bench with v34:
+//   conf   random boxes   off-position   wrong class   recall
+//   0.30       ~11%           ~10%           3.8%       ~79%
+//   0.45        8.5%           9.0%          3.1%       74.4%
+// A quarter of the spurious boxes go away for about 5 points of recall. That
+// trade favours re-encoding: a false box recolours a region that should have
+// been left alone and the user sees it, while a missed box just leaves that
+// region uncorrected. See Kaggle/bench/WHY_THE_BOXES_ARE_WRONG.md.
+export const PROCESS_DEFAULTS = { conf_threshold: 0.45, seg_soft: 8.0 }
 
 // The severity the backend will actually be sent. Deuteranopia means "no green
 // cone at all", which is severity 1.0 by definition -- the subtype buttons are
