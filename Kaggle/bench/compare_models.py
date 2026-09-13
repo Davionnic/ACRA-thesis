@@ -12,7 +12,7 @@ Run:
 """
 from __future__ import annotations
 
-import argparse, json, shutil, statistics, time
+import argparse, json, os, shutil, statistics, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +37,12 @@ CANDIDATES = {
     # would score the worse half of the run.
     "v23-stage1":  "Kaggle/results/v23/runs/stage1/weights/best.pt",
     "code-best":   "code/best.pt",
+    # Same weights as code-best, but the ONNX export carries CORRECTED class
+    # names. best.pt's embedded names are wrong -- it calls channel 4
+    # exclude-person when channel 4 actually fires on text-shaped boxes. The
+    # bench reads a model's own names to build its answer key, so code-best has
+    # been graded against a scrambled key. This row measures the difference.
+    "code-best-onnx": "code/best.onnx",
     # v24 finished locally but was never benched.
     "v24-stage1":  "Kaggle/results/v24/runs/stage1/weights/best.pt",
     # v27/v28 are NOT the two-stage 1536 pipeline -- they are the older
@@ -44,6 +50,34 @@ CANDIDATES = {
     # the same 50 images as everything else, rather than their own val split.
     "v27-medium":  "Kaggle/models/v27/acra_medium_best.onnx",
     "v28-medium":  "Kaggle/models/v28/acra_medium_best.onnx",
+    # v33 onward carry the person-relabel fix (test excluded, boxes no longer
+    # merged) and the grey-text filter. Both stages are listed because stage 1
+    # has beaten stage 2 since v14 -- taking stage 2 by habit scores the worse
+    # half of the run.
+    "v31-stage1":  "Kaggle/models/v31/stage1_best.pt",
+    "v31-stage2":  "Kaggle/models/v31/stage2_best.pt",
+    "v33-stage1":  "Kaggle/models/v33/stage1_best.pt",
+    "v33-stage2":  "Kaggle/models/v33/stage2_best.pt",
+    "v34-stage1":  "Kaggle/models/v34/stage1_best.pt",
+    "v34-stage2":  "Kaggle/models/v34/stage2_best.pt",
+    # v35 is the unpadded control for v34; v36 lowered COCO_CONF to 0.15.
+    "v35-stage1":  "Kaggle/models/v35/stage1_best.pt",
+    "v35-stage2":  "Kaggle/models/v35/stage2_best.pt",
+    "v36-stage1":  "Kaggle/models/v36/stage1_best.pt",
+    "v36-stage2":  "Kaggle/models/v36/stage2_best.pt",
+    # v37/v38 are the mary+andrei pair (padded / unpadded). The 5 h budget on a
+    # dataset twice the size cut them to 16 and 15 stage-1 epochs, and v37 died
+    # before stage 2 -- so these two are under-trained, not a clean comparison.
+    "v37-stage1":  "Kaggle/models/v37/stage1_best.pt",
+    "v38-stage1":  "Kaggle/models/v38/stage1_best.pt",
+    "v38-stage2":  "Kaggle/models/v38/stage2_best.pt",
+    # v39/v40 put code/best.pt's own recipe -- 640, batch 16, freeze=10 for 25
+    # epochs then freeze=0 for 30 -- on the CURRENT padded data. They differ from
+    # each other in one line only, BASE_MODEL, so nano vs medium is isolated.
+    "v39-stage1":  "Kaggle/models/v39/stage1_best.pt",
+    "v39-stage2":  "Kaggle/models/v39/stage2_best.pt",
+    "v40-stage1":  "Kaggle/models/v40/stage1_best.pt",
+    "v40-stage2":  "Kaggle/models/v40/stage2_best.pt",
 }
 
 LATENCY_REPEATS = 9   # median of 9, same protocol MODEL_COMPARISON.md used
@@ -169,7 +203,11 @@ def score(name: str, path: Path, skip_latency: bool) -> dict:
         "precision": round(p, 4), "recall": round(r, 4),
         "F1": round(2 * p * r / (p + r), 4) if p + r else 0.0,
         # index i belongs to THIS model's order, so name it from there
-        "per_class": {order[i]: round(float(v), 4) for i, v in enumerate(b.maps[:len(order)])},
+        # b.maps is per-class mAP50-95; per-class AP50 is b.ap50. They are not
+        # the same number and reading one as the other understates every class
+        # by roughly 0.15, so both are stored under names that say which.
+        "per_class_map50_95": {order[i]: round(float(v), 4) for i, v in enumerate(b.maps[:len(order)])},
+        "per_class_ap50": {order[i]: round(float(v), 4) for i, v in enumerate(b.ap50[:len(order)])},
     }
     if not skip_latency:
         lat = measure_latency(path, imgsz)
@@ -200,9 +238,34 @@ def main() -> None:
             print(f"  FAILED: {type(e).__name__}: {e}")
             rows.append({"model": name, "error": f"{type(e).__name__}: {e}"})
 
-    ok = [r for r in rows if "error" not in r]
+    # MERGE into whatever is already scored, never replace it. Running with
+    # --only used to overwrite the whole file, so scoring three new models threw
+    # away every other model's numbers -- including runs whose weights are no
+    # longer on this machine and would have to be re-downloaded and re-scored.
+    # A model scored again simply replaces its own row.
+    out_path = BENCH / "results.json"
+    previous = {}
+    if out_path.exists():
+        try:
+            previous = {r["model"]: r for r in json.loads(out_path.read_text())
+                        if isinstance(r, dict) and "model" in r}
+        except Exception as e:
+            print(f"  could not read existing results.json ({type(e).__name__}); "
+                  f"keeping a copy at results.json.bak and starting fresh")
+            shutil.copy2(out_path, out_path.with_suffix(".json.bak"))
+    for r in rows:
+        previous[r["model"]] = r
+
+    merged = list(previous.values())
+    ok = [r for r in merged if "error" not in r]
     ok.sort(key=lambda r: r["mAP50"], reverse=True)
-    (BENCH / "results.json").write_text(json.dumps(ok + [r for r in rows if "error" in r], indent=2))
+    payload = json.dumps(ok + [r for r in merged if "error" in r], indent=2)
+
+    # Write to a temp file and rename over the target. A crash midway through a
+    # direct write leaves a truncated results.json and the scoreboard is gone.
+    tmp = out_path.with_suffix(".json.tmp")
+    tmp.write_text(payload)
+    os.replace(tmp, out_path)
 
     hdr = "| model | imgsz | mAP50 | mAP50-95 | P | R | F1 | detect 2-thread |"
     lines = [hdr, "|---" * 8 + "|"]

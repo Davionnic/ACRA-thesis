@@ -142,7 +142,19 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 # Secrets are web-UI-only (no API to create one). v1 used this exact label.
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
-IMGSZ = 1536      # v31: MATCHES v17. This is the whole point of the run. v29 and
+BASE_MODEL = "yolov8m.pt"
+# v39/v40: the architecture is now a knob because code/best.pt -- the model John
+# says still beats every run on real posters -- is a yolov8n at 640, 3.01M
+# params against 25.86M. Its recipe is recorded in its own checkpoint: nano,
+# 640, batch 16, freeze=10 for 25 epochs then freeze=0 for 30. These two runs
+# put that recipe on the CURRENT padded data instead of the v6 data it was
+# trained on, so the only thing changing is the recipe.
+# NOTE: the COCO person relabel further down keeps yolov8m deliberately. That
+# is stock COCO weights used to FIND people, not our detector -- swapping it to
+# nano would quietly make every person label worse in both runs.
+
+IMGSZ = 1536      # production default. v39/v40 dropped this to 640 -- the size
+                  # code/best.pt trained at -- to ask whether the extra pixels were
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
                   # question nobody asked -- two variables moved at once and the
@@ -161,7 +173,8 @@ IMGSZ = 1536      # v31: MATCHES v17. This is the whole point of the run. v29 an
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 4         # v31: 4 at 1536, the same pairing v17 ran. Leaving this at 8
+BATCH = 4      # 4 is what fits at 1536 on a T4. At 640 use 16, which is what
+                  # code/best.pt used and what v39/v40 ran for both architectures.
                   # would OOM on a T4 and would also change a second variable.
                   #
                   # 8 fits at 640 on a T4; at 1024 halve it to 4 or the run dies
@@ -182,13 +195,15 @@ BATCH = 4         # v31: 4 at 1536, the same pairing v17 ran. Leaving this at 8
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 70   # v14 (1536) peaked at epoch 39 of 40 and stage1 WON, scoring
+MAX_STAGE1 = 70      # production ceiling. v39/v40 pinned 25 instead, copying
+                  # code/best.pt's own schedule read out of its checkpoint.
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
                   # stage1 should lift both. roi-text is the class that needs
                   # stage2 (unfrozen) most: every run where stage1 won scored
                   # ~0.79 on it, versus 0.871 when stage2 won.
-MAX_STAGE2 = 50   # v11 peaked at epoch 45 of 50, same story. Contrast v5, which
+MAX_STAGE2 = 50      # production ceiling; v39/v40 used 30, same source. At 640 the
+                  # caps -- not the clock -- decide the schedule, since 640 is cheap.
                   # peaked at 34 of 75 and then slid backwards for 40 epochs --
                   # that is what an actual ceiling looks like, and it is why
                   # patience=20 stays on to stop this run if it turns over.
@@ -1029,7 +1044,7 @@ assert _cap >= (7, 0), (
 
 CELL5_T0 = time.time()
 _t0 = time.time()
-YOLO("yolov8m.pt").train(
+YOLO(BASE_MODEL).train(
     data=str(DATA_YAML), epochs=2, imgsz=IMGSZ, batch=BATCH, freeze=10,
     workers=4, cache="ram", device=0, amp=True,
     project=str(OUT / "runs"), name="probe", exist_ok=True, plots=False, val=True,
@@ -1092,7 +1107,7 @@ assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the b
 # smoother landing. `freeze=10` locks the first 10 backbone layers so early
 # gradients from a randomly-initialised detection head cannot wreck the
 # COCO-pretrained features underneath.
-m1 = YOLO("yolov8m.pt")
+m1 = YOLO(BASE_MODEL)
 r1 = m1.train(
     data=str(DATA_YAML), epochs=STAGE1_EPOCHS, imgsz=IMGSZ, batch=BATCH,
     lr0=0.01, lrf=0.01, cos_lr=True, warmup_epochs=3,
