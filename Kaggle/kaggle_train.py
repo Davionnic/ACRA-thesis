@@ -310,7 +310,7 @@ MIN_SIDE_PX = 2.0 # a box thinner than this at IMGSZ is a clipping artifact
 # here: live augmentation is re-rolled every epoch, so the model sees far more
 # variety than three frozen copies, and an experiment becomes a one-line change
 # instead of a new export and upload.
-AUG_PRESET = "default"
+AUG_PRESET = "poster"
 
 _AUG_PRESETS = {
     # exactly what every run up to v40 used (Ultralytics defaults, unstated)
