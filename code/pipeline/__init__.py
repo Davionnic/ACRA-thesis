@@ -370,6 +370,12 @@ def run_full_pipeline(
         chroma_retain = MILD_CHROMA_RETAIN
     shifts[:, 1] *= chroma_retain
     shifts[:, 2] *= chroma_retain
+
+    # Green naturalness guard: never allow a negative b* shift on green clusters (prevents turning blue in normal vision)
+    for i in range(len(centers)):
+        if float(centers[i, 1]) < -2.0 and float(centers[i, 2]) > 0.0:
+            if shifts[i, 2] < 0.0:
+                shifts[i, 2] = 0.0
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
             nl = name.lower()
