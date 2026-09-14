@@ -27,8 +27,18 @@ import asyncio
 import io
 import os
 import sys
+import threading
 import time
 import uuid
+
+# NumPy (OpenBLAS) and ONNX Runtime each ship an OpenMP runtime. On Windows the
+# second native call (the second image) can access-violate (0xC0000005) and
+# kill the process. The browser then sits until its timeout. These must be set
+# before either library loads.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -469,6 +479,10 @@ def _map_class(class_name: str) -> str:
 
 
 # ── Pipeline runner (blocking - runs in thread pool) ──────────────────────────
+# Native pipeline (OpenBLAS + ONNX) is not safe to run on two images at once.
+_pipeline_lock = threading.Lock()
+
+
 def _run_pipeline_sync(
     img_np: np.ndarray,
     cvd_type: str,
@@ -481,6 +495,19 @@ def _run_pipeline_sync(
 ) -> tuple:
     from pipeline import run_full_pipeline
 
+    with _pipeline_lock:
+        return _run_pipeline_locked(
+            img_np, cvd_type, severity, conf_threshold,
+            use_segmentation, seg_soft, n_clusters, seg_clusters_per_roi,
+            run_full_pipeline,
+        )
+
+
+def _run_pipeline_locked(
+    img_np, cvd_type, severity, conf_threshold,
+    use_segmentation, seg_soft, n_clusters, seg_clusters_per_roi,
+    run_full_pipeline,
+):
     seg_ready = use_segmentation and _ensure_yolo_loaded()
 
     corrected_uint8, raw_metrics = run_full_pipeline(

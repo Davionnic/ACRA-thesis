@@ -7,7 +7,13 @@ import { getCvdMatrix } from '../../lib/cvdSimulation'
 
 function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expired, simulated, filterId, cvdMatrix }) {
   const [loaded, setLoaded] = useState(false)
+  const [useCors, setUseCors] = useState(true)
   const imgRef = useRef(null)
+
+  function bindImg(node) {
+    imgRef.current = node
+    if (node?.complete && node.naturalWidth > 0) setLoaded(true)
+  }
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -34,12 +40,20 @@ function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expire
 
           {src && !expired ? (
             <img
-              ref={imgRef}
+              ref={bindImg}
+              key={useCors ? 'cors' : 'plain'}
               src={src}
               alt={label}
-              loading="lazy"
-              crossOrigin="anonymous"
+              crossOrigin={useCors ? 'anonymous' : undefined}
               onLoad={() => setLoaded(true)}
+              onError={() => {
+                if (useCors) {
+                  setUseCors(false)
+                  setLoaded(false)
+                  return
+                }
+                setLoaded(true)
+              }}
               className={`w-full h-full object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
               style={simulated ? { filter: `url(#${filterId})` } : undefined}
             />

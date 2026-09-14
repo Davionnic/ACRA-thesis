@@ -246,7 +246,6 @@ export function ImageViewer({
           <img
             src={src}
             alt={alt}
-            crossOrigin="anonymous"
             draggable={false}
             onLoad={(e) => setNatSize({ w: e.target.naturalWidth, h: e.target.naturalHeight })}
             className="select-none block w-full h-full object-contain"

@@ -53,11 +53,15 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
   const [loaded,  setLoaded]  = useState(false)
   const [colors,  setColors]  = useState([])
   const [hovered, setHovered] = useState(false)
+  // crossOrigin is only needed so the hover swatches can read pixels. If the
+  // browser rejects that (localhost vs 127.0.0.1), the load fails and the
+  // panel stays at opacity-0 forever. Drop CORS and show the picture anyway.
+  const [useCors, setUseCors] = useState(true)
   const imgRef = useRef(null)
 
   function revealColors() {
     setHovered(true)
-    if (colors.length === 0 && imgRef.current?.complete) {
+    if (colors.length === 0 && imgRef.current?.complete && useCors) {
       setColors(extractColors(imgRef.current, 8, cvdMatrix))
     }
   }
@@ -66,10 +70,25 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
     setHovered(false)
   }
 
-  // Re-extract when image loads on hover/tap
+  // Cached images can finish before React attaches onLoad. Without this
+  // check the panel stays invisible (opacity-0) even though the file loaded.
+  function bindImg(node) {
+    imgRef.current = node
+    if (node?.complete && node.naturalWidth > 0) setLoaded(true)
+  }
+
   function handleLoad() {
     setLoaded(true)
-    if (hovered) setColors(extractColors(imgRef.current, 8, cvdMatrix))
+    if (hovered && useCors) setColors(extractColors(imgRef.current, 8, cvdMatrix))
+  }
+
+  function handleError() {
+    if (useCors) {
+      setUseCors(false)
+      setLoaded(false)
+      return
+    }
+    setLoaded(true)
   }
 
   return (
@@ -105,12 +124,13 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
 
           {src && (
             <img
-              ref={imgRef}
+              ref={bindImg}
+              key={useCors ? 'cors' : 'plain'}
               src={src}
               alt={label}
-              crossOrigin="anonymous"
-              loading="lazy"
+              crossOrigin={useCors ? 'anonymous' : undefined}
               onLoad={handleLoad}
+              onError={handleError}
               className={`w-full h-full object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
               style={simulated && filterId ? { filter: `url(#${filterId})` } : undefined}
             />
