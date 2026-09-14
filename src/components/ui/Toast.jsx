@@ -10,11 +10,14 @@ const icons = {
   info: <Info size={16} className="text-indigo-400 shrink-0" />,
 }
 
+// Semantic colour lives in the border + icon; the body is a frosted
+// material layer (see index.css) so the message stays legible over whatever
+// is scrolling underneath -- a 10% tint alone let busy content bleed through.
 const styles = {
-  success: 'border-sky-500/30 bg-sky-500/10',
-  error: 'border-orange-500/30 bg-orange-500/10',
-  warning: 'border-amber-500/30 bg-amber-500/10',
-  info: 'border-indigo-500/30 bg-indigo-500/10',
+  success: 'border-sky-500/40',
+  error: 'border-orange-500/40',
+  warning: 'border-amber-500/40',
+  info: 'border-indigo-500/40',
 }
 
 function ToastItem({ toast, onDismiss }) {
@@ -28,7 +31,7 @@ function ToastItem({ toast, onDismiss }) {
       role="status"
       aria-live="polite"
       className={[
-        'flex items-start gap-3 px-4 py-3 rounded-lg border shadow-card text-text-primary text-sm max-w-sm w-full animate-slide-up',
+        'material-chrome flex items-start gap-3 px-4 py-3 rounded-lg border shadow-card text-text-primary text-sm max-w-sm w-full animate-slide-up',
         styles[toast.type] ?? styles.info,
       ].join(' ')}
     >
