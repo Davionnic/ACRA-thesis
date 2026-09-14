@@ -22,19 +22,11 @@ CONFUSION_DIRECTIONS = {
 # Note: deutan direction is pre-normalized (magnitude ≈ 1.0)
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  CIE76 - Euclidean ΔE in CIELAB (fast, for real-time use on Pi 5)
-# ═══════════════════════════════════════════════════════════════════════════════
-
 def delta_e_cie76(lab1: np.ndarray, lab2: np.ndarray) -> float:
     """Simple Euclidean distance in CIELAB."""
     diff = np.asarray(lab1, dtype=np.float64) - np.asarray(lab2, dtype=np.float64)
     return float(np.sqrt(np.sum(diff ** 2)))
 
-
-# ═══════════════════════════════════════════════════════════════════════════════
-#  CIEDE2000 - Perceptually accurate ΔE (for final validation)
-# ═══════════════════════════════════════════════════════════════════════════════
 
 def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
     """
@@ -46,7 +38,6 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
     L1, a1, b1 = float(lab1[0]), float(lab1[1]), float(lab1[2])
     L2, a2, b2 = float(lab2[0]), float(lab2[1]), float(lab2[2])
 
-    # Step 1: Compute C'ab and a'
     C1ab = math.sqrt(a1 ** 2 + b1 ** 2)
     C2ab = math.sqrt(a2 ** 2 + b2 ** 2)
     C_ab_bar = (C1ab + C2ab) / 2.0
@@ -60,7 +51,6 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
     C1p = math.sqrt(a1p ** 2 + b1 ** 2)
     C2p = math.sqrt(a2p ** 2 + b2 ** 2)
 
-    # Step 2: Compute h'
     def compute_hp(ap, b):
         if ap == 0.0 and b == 0.0:
             return 0.0
@@ -70,7 +60,6 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
     h1p = compute_hp(a1p, b1)
     h2p = compute_hp(a2p, b2)
 
-    # Step 3: Compute ΔL', ΔC', ΔH'
     dLp = L2 - L1
     dCp = C2p - C1p
 
@@ -85,7 +74,6 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
 
     dHp = 2.0 * math.sqrt(C1p * C2p) * math.sin(math.radians(dhp / 2.0))
 
-    # Step 4: Compute CIEDE2000
     Lp_bar = (L1 + L2) / 2.0
     Cp_bar = (C1p + C2p) / 2.0
 
@@ -123,18 +111,8 @@ def delta_e_ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> float:
     return dE
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  Luminance-scaled thresholds for dark/faded colors
-# ═══════════════════════════════════════════════════════════════════════════════
-
 def _achromatic_threshold(l_star: float) -> float:
-    """Luminance-scaled chroma threshold below which a color is considered achromatic.
-
-    In CIELAB space, the sRGB color gamut narrows sharply toward the black point (L* -> 0).
-    At low lightness (L* < 40), saturated dark primaries physically cannot reach large chroma
-    values. Scaling the threshold down proportionally prevents dark colors from being falsely
-    classified as neutral black ink / paper, while still protecting true black text.
-    """
+    """Luminance-scaled chroma threshold below which a color is considered achromatic."""
     if l_star >= 40.0:
         return 14.0
     return max(3.5, 14.0 * (l_star / 40.0))
@@ -154,10 +132,6 @@ def _rg_a_min(l_star: float) -> float:
     return max(2.0, 5.0 * (l_star / 40.0))
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  Main conflict detection function
-# ═══════════════════════════════════════════════════════════════════════════════
-
 def detect_conflicts(
     centers_orig: np.ndarray,
     centers_sim: np.ndarray,
@@ -173,42 +147,14 @@ def detect_conflicts(
     max_conflicts: Optional[int] = None,
     cluster_labels: Optional[List[str]] = None,
     pinned_indices: Optional[set] = None,
+    after_reencode: bool = False,
 ) -> List[Tuple[int, int]]:
-    """
-    Identify cluster pairs that perceptually collapse under CVD simulation.
+    """Identify cluster pairs that perceptually collapse under CVD simulation.
 
-    Parameters
-    ----------
-    centers_orig : np.ndarray, shape (K, 3)
-        Original cluster centers in CIELAB (from FCM on original image).
-    centers_sim : np.ndarray, shape (K, 3)
-        Simulated cluster centers in CIELAB (from FCM on CVD-simulated image).
-    cvd_type : str
-        'protan' or 'deutan'.
-    threshold : float
-        ΔE threshold below which a pair is flagged as conflicting (default 20).
-    rg_separation_threshold : float
-        Red/green conflict threshold in simulated ΔE00 (default 35, per Chapter 3).
-    rg_luminance_threshold : float
-        Minimum simulated L* separation for red/green pairs to skip re-encoding
-        (default 22).
-    use_fast : bool
-        If True, use CIE76 instead of CIEDE2000 (for real-time Pi 5 updates).
-    cluster_labels : Optional[List[str]]
-        Semantic class names for each cluster (from YOLO segmentation).
-    pinned_indices : Optional[set]
-        Set of cluster indices that are pinned (e.g. background, person).
-
-    Returns
-    -------
-    List[Tuple[int, int]]
-        List of (i, j) conflict pairs where i < j.
-        These pairs are passed directly to Martinez's reencode().
+    after_reencode: when True, do not skip pairs based on original L* gaps.
     """
     if cvd_type not in CONFUSION_DIRECTIONS:
         raise ValueError(f"cvd_type must be 'protan' or 'deutan', got: {cvd_type!r}")
-
-    delta_e_fn = delta_e_cie76 if use_fast else delta_e_ciede2000
 
     orig_chroma = np.sqrt(centers_orig[:, 1] ** 2 + centers_orig[:, 2] ** 2)
     if cluster_weights is None:
@@ -223,7 +169,7 @@ def detect_conflicts(
     if max_clusters is not None and max_clusters > 0:
         n_total = centers_sim.shape[0]
         if n_total > max_clusters:
-            order = np.argsort(centers_orig[:, 0])  # sort by L* for deterministic spacing
+            order = np.argsort(centers_orig[:, 0])
             keep_idx = np.linspace(0, n_total - 1, max_clusters).round().astype(int)
             keep = np.unique(order[keep_idx])
             centers_orig = centers_orig[keep]
@@ -251,7 +197,6 @@ def detect_conflicts(
             L_orig_j = float(centers_orig[j][0])
             a_i, a_j = float(centers_orig[i][1]), float(centers_orig[j][1])
 
-            # 1. Achromatic check:
             thresh_i = _achromatic_threshold(L_orig_i)
             thresh_j = _achromatic_threshold(L_orig_j)
             a_min_opp_i = _rg_a_min(L_orig_i) * 0.6
@@ -265,24 +210,18 @@ def detect_conflicts(
                 if orig_chroma[i] < 4.0 and orig_chroma[j] < 4.0:
                     continue
 
-            # 2. Semantic label filtering:
             if cluster_labels is not None:
                 lbl_i = cluster_labels[i].lower() if i < len(cluster_labels) else ""
                 lbl_j = cluster_labels[j].lower() if j < len(cluster_labels) else ""
-
-                # Protect paper and neutral/achromatic text (black ink, paper),
-                # while allowing colored/chromatic text (roi-text) to resolve conflicts.
                 is_print_i = ("paper" in lbl_i) or ("text" in lbl_i and orig_chroma[i] < thresh_i)
                 is_print_j = ("paper" in lbl_j) or ("text" in lbl_j and orig_chroma[j] < thresh_j)
                 if is_print_i or is_print_j:
                     continue
-
                 is_pinned_i = (i == bg_cluster_idx) or ("person" in lbl_i) or ("exclude" in lbl_i) or (pinned_indices and i in pinned_indices)
                 is_pinned_j = (j == bg_cluster_idx) or ("person" in lbl_j) or ("exclude" in lbl_j) or (pinned_indices and j in pinned_indices)
                 if is_pinned_i and is_pinned_j:
                     continue
 
-                # Cross-ROI awareness:
                 def _roi_scope(lbl: str) -> str:
                     return lbl.split(" #")[0].split(" (")[0].strip()
 
@@ -299,7 +238,6 @@ def detect_conflicts(
             ci_sim = centers_sim[i]
             cj_sim = centers_sim[j]
 
-            # Determine pair thresholds and red/green status with luminance-scaled sensitivity
             w_i, w_j = float(cluster_weights[i]), float(cluster_weights[j])
             a_min_i = _rg_a_min(L_orig_i)
             c_min_i = _rg_chroma_min(L_orig_i)
@@ -317,7 +255,6 @@ def detect_conflicts(
 
             pair_threshold = rg_separation_threshold if is_rg_pair else threshold
 
-            # Primary check: perceptual distance in simulated space
             if not use_fast:
                 de_sim_76 = delta_e_cie76(ci_sim, cj_sim)
                 if de_sim_76 >= pair_threshold + 15.0:
@@ -331,15 +268,14 @@ def detect_conflicts(
                 green_idx = i if is_green_i else j
                 red_l = float(centers_orig[red_idx][0])
                 green_l = float(centers_orig[green_idx][0])
-                if abs(green_l - red_l) >= rg_original_luminance_threshold:
+                if (not after_reencode) and abs(green_l - red_l) >= rg_original_luminance_threshold:
                     continue
-
                 L_i = float(ci_sim[0])
                 L_j = float(cj_sim[0])
                 if abs(L_i - L_j) >= rg_luminance_threshold:
                     continue
             else:
-                if abs(L_orig_i - L_orig_j) >= 20.0 or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 20.0:
+                if ((not after_reencode) and abs(L_orig_i - L_orig_j) >= 20.0) or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 20.0:
                     continue
 
             if is_cross_roi and not is_rg_pair:
@@ -347,14 +283,11 @@ def detect_conflicts(
                     continue
 
             if de_sim >= pair_threshold:
-                continue  # Colors are distinguishable - no conflict
+                continue
 
-            # Secondary check: Were the colors distinguishable originally?
-            # If the two clusters are essentially the same color to a normal viewer
-            # (e.g. two shades of white), they aren't a CVD conflict.
             ci_orig = centers_orig[i]
             cj_orig = centers_orig[j]
-            
+
             if not use_fast:
                 de_orig_76 = delta_e_cie76(ci_orig, cj_orig)
                 if de_orig_76 < 12.0:
@@ -362,13 +295,10 @@ def detect_conflicts(
                 de_orig = delta_e_ciede2000(ci_orig, cj_orig)
             else:
                 de_orig = delta_e_cie76(ci_orig, cj_orig)
-            
+
             if de_orig < 12.0:
                 continue
 
-            # If the perceptual distance didn't drop by at least 6.0 under CVD simulation,
-            # the low contrast is inherent to the original image (e.g. two shades of green)
-            # and is not a CVD-caused conflict.
             if de_sim >= de_orig - 6.0:
                 continue
 

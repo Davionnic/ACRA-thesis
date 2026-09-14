@@ -5,6 +5,7 @@ Performance targets:
   1920×1080 : < 4s
   3300×2550 : < 10s
 """
+import os
 import numpy as np
 from typing import Callable, Tuple, Dict, Optional
 from PIL import Image
@@ -22,6 +23,12 @@ from .conflict import detect_conflicts
 from .reencoding import reencode, enforce_rg_separation, _simulate_lab_center
 from .metrics import compute_metrics
 from .auto_clusters import estimate_n_clusters
+
+
+def _legacy_reencoding_requested(explicit: Optional[bool] = None) -> bool:
+    if explicit is not None:
+        return bool(explicit)
+    return os.environ.get("ACRA_LEGACY_REENCODING", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _srgb_to_linear_f32(img_uint8):
@@ -95,8 +102,6 @@ def _resize_lab_f32(lab: np.ndarray, size: Tuple[int, int], resample: int) -> np
     return np.stack(channels, axis=-1)
 
 
-
-
 def _build_cluster_overlay(
     memberships: np.ndarray,
     centers: np.ndarray,
@@ -108,8 +113,6 @@ def _build_cluster_overlay(
     h, w = shape
     labels = np.argmax(memberships, axis=1).reshape(h, w).astype(np.uint8)
     n_clusters = memberships.shape[1]
-    
-    # Convert centers (CIELAB) to sRGB uint8
     centers_srgb_f32 = _lab_to_srgb_f32(centers.astype(np.float32))
     colors = np.clip(centers_srgb_f32 * 255.0, 0, 255).astype(np.uint8)
 
@@ -159,26 +162,17 @@ def run_full_pipeline(
     max_delta_l: float = 38.0,
     max_delta_chroma: float = 10.0,
     refinement_passes: int = 3,
+    use_legacy_reencoding: Optional[bool] = None,
 ) -> Tuple[np.ndarray, Dict]:
-    """
-    Full CVD re-encoding pipeline (float32 optimized).
+    """Full CVD re-encoding pipeline (float32 optimized).
 
-    Parameters
-    ----------
-    image_input : str path or uint8 RGB ndarray
-    severity    : float [0,1]
-    cvd_type    : 'deutan' or 'protan'
-
-    Returns
-    -------
-    corrected_srgb : uint8 ndarray
-    metrics        : dict
+    Default is the milder mixer plus a whole-image rescan after the first mix.
+    Set use_legacy_reencoding=True or ACRA_LEGACY_REENCODING=1 for today's mixer.
     """
     def report(percent: int, title: str, detail: str = "") -> None:
         if progress_callback is not None:
             progress_callback(percent, title, detail)
 
-    # Per-stage timing - surfaced via metrics['_stage_timings'] for profiling.
     import time as _time
     _timings: Dict[str, float] = {}
     _t_mark = [_time.perf_counter()]
@@ -188,7 +182,6 @@ def run_full_pipeline(
         _timings[stage] = _timings.get(stage, 0.0) + (now - _t_mark[0])
         _t_mark[0] = now
 
-    # Stage 1: load
     import math
     report(5, "Loading image", "Preparing the uploaded image for processing.")
     if isinstance(image_input, str):
@@ -202,9 +195,6 @@ def run_full_pipeline(
         raise TypeError(f"Expected str or uint8 ndarray")
 
     orig_h, orig_w = img_uint8.shape[:2]
-
-    # Auto-downsample large images for speed. Cap at 1.5M pixels for processing.
-    # Corrected output is bicubic-upscaled back to original dimensions.
     n_orig = orig_h * orig_w
     if n_orig > max_proc_pixels:
         scale  = math.sqrt(max_proc_pixels / n_orig)
@@ -215,7 +205,6 @@ def run_full_pipeline(
         img_proc = img_uint8
 
     _lap("load")
-
     report(12, "Normalizing image", "Applying CLAHE on LAB L*, then converting to linear RGB.")
 
     def _compute_high_res_lab(img):
@@ -226,16 +215,12 @@ def run_full_pipeline(
         future_linear_clahe = _ex.submit(_clahe_preprocess_to_linear, img_proc)
         img_linear_clahe = future_linear_clahe.result()
         _lap("normalize")
-
-        # Stage 2 + 3: CVD simulation and CIELAB conversion (run concurrently)
         report(22, "Simulating CVD perception", "Applying the Machado color vision deficiency model.")
         future_sim_srgb = _ex.submit(simulate_cvd, img_linear_clahe, severity, cvd_type)
         future_lab_clahe = _ex.submit(_linear_to_lab_f32, img_linear_clahe)
-        
         img_sim_srgb = future_sim_srgb.result()
         img_lab_clahe = future_lab_clahe.result()
 
-    # Upsample simulation back to original size if needed
     if n_orig > max_proc_pixels:
         sim_uint8 = (np.clip(img_sim_srgb, 0, 1) * 255).astype(np.uint8)
         sim_uint8 = _resize_rgb_uint8(sim_uint8, (orig_w, orig_h), Image.Resampling.BICUBIC)
@@ -243,8 +228,6 @@ def run_full_pipeline(
     _lap("cvd_sim + cielab")
 
     report(32, "Converting color space", "Mapping image colors into CIELAB for perceptual comparison.")
-
-    # Stage 4: Clustering - FCM (color-based) or YOLOv8 (semantic)
     h, w = img_lab_clahe.shape[:2]
     n_pixels = h * w
     seg_class_names = None
@@ -267,7 +250,7 @@ def run_full_pipeline(
         report(60, "Segmentation complete", f"Found {actual_clusters} semantic regions.")
     else:
         if n_pixels < 32 * 32:
-            actual_clusters = 3  # tiny images (icons)
+            actual_clusters = 3
         elif n_clusters is None:
             report(42, "Estimating cluster count", "Analyzing image color complexity.")
             actual_clusters = estimate_n_clusters(img_lab_clahe)
@@ -277,13 +260,8 @@ def run_full_pipeline(
         centers, W = run_fcm(img_lab_clahe, n_clusters=actual_clusters)
 
     cluster_overlay, cluster_legend = _build_cluster_overlay(
-        W,
-        centers,
-        (h, w),
-        (orig_w, orig_h),
+        W, centers, (h, w), (orig_w, orig_h),
     )
-
-    # Enrich legend with semantic class labels when YOLOv8 is used
     if seg_class_names is not None:
         for i, item in enumerate(cluster_legend):
             if i < len(seg_class_names):
@@ -293,7 +271,6 @@ def run_full_pipeline(
     cluster_weights /= max(float(cluster_weights.sum()), 1e-6)
     _lap("segmentation/clustering")
 
-    # Identify pinned clusters (background cluster 0, person/exclude classes)
     pinned_indices = set()
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
@@ -301,7 +278,6 @@ def run_full_pipeline(
             if i == 0 or 'person' in nl or 'exclude' in nl:
                 pinned_indices.add(i)
 
-    # Stage 5: conflict detection
     report(64, "Detecting color conflicts", "Checking which color clusters collapse under CVD simulation.")
     sim_matrix  = get_simulation_matrix(severity, cvd_type)
     sim_centers = _simulate_lab_center(centers, sim_matrix)
@@ -317,116 +293,101 @@ def run_full_pipeline(
         pinned_indices=pinned_indices,
     )
     detected_conflicts_count = len(conflicts)
-    conflict_cap_reached = False
     _lap("conflict_detection")
 
-    # Stage 6: re-encoding
     report(74, "Re-encoding conflicts", f"Optimizing {len(conflicts)} conflicting cluster pairs.")
-    mod_centers = reencode(
-        centers,
-        conflicts,
-        severity,
-        cvd_type,
-        use_fast=fast_conflicts,
-        target_de=target_de,
-        target_rg_l_gap=target_rg_l_gap,
-        allow_chroma_shift=allow_chroma_shift,
-        max_delta_l=max_delta_l,
-        max_delta_chroma=max_delta_chroma,
-        refinement_passes=refinement_passes,
-        cluster_labels=seg_class_names,
-        pinned_indices=pinned_indices,
-    )
+    legacy = _legacy_reencoding_requested(use_legacy_reencoding)
+    rescanned = []
     from .reencoding import _effective_target_gap, _is_neutral
     effective_rg_gap = _effective_target_gap(severity, cvd_type, target_rg_l_gap)
 
-    # Safety net - only enforce separation on active conflicts, respecting natural polarity and drift budget
-    mod_centers = enforce_rg_separation(
-        mod_centers,
-        target_gap=effective_rg_gap,
-        conflict_pairs=conflicts,
-        cluster_labels=seg_class_names,
-        pinned_indices=pinned_indices,
-        original_centers=centers,
-        max_delta_l=max_delta_l,
-        severity=severity,
-        cvd_type=cvd_type,
-    )
+    if legacy:
+        mod_centers = reencode(
+            centers, conflicts, severity, cvd_type,
+            use_fast=fast_conflicts, target_de=target_de, target_rg_l_gap=target_rg_l_gap,
+            allow_chroma_shift=allow_chroma_shift, max_delta_l=max_delta_l,
+            max_delta_chroma=max_delta_chroma, refinement_passes=refinement_passes,
+            cluster_labels=seg_class_names, pinned_indices=pinned_indices,
+        )
+        mod_centers = enforce_rg_separation(
+            mod_centers, target_gap=effective_rg_gap, conflict_pairs=conflicts,
+            cluster_labels=seg_class_names, pinned_indices=pinned_indices,
+            original_centers=centers, max_delta_l=max_delta_l,
+            severity=severity, cvd_type=cvd_type,
+        )
+    else:
+        from .reencoding_mild import (
+            reencode_mild, enforce_rg_separation_mild, rescan_and_reencode_mild,
+        )
+        mod_centers = reencode_mild(
+            centers, conflicts, severity, cvd_type,
+            use_fast=fast_conflicts, target_de=target_de, target_rg_l_gap=target_rg_l_gap,
+            allow_chroma_shift=allow_chroma_shift, max_delta_l=max_delta_l,
+            max_delta_chroma=max_delta_chroma, refinement_passes=refinement_passes,
+            cluster_labels=seg_class_names, pinned_indices=pinned_indices,
+        )
+        mod_centers = enforce_rg_separation_mild(
+            mod_centers, target_gap=effective_rg_gap, conflict_pairs=conflicts,
+            cluster_labels=seg_class_names, pinned_indices=pinned_indices,
+            original_centers=centers, max_delta_l=max_delta_l,
+            severity=severity, cvd_type=cvd_type,
+        )
+        mod_centers, rescanned = rescan_and_reencode_mild(
+            centers, mod_centers, severity, cvd_type,
+            use_fast=fast_conflicts, cluster_labels=seg_class_names,
+            pinned_indices=pinned_indices, cluster_weights=cluster_weights,
+            conflict_max_clusters=conflict_max_clusters, already_seen=conflicts,
+            target_de=target_de, target_rg_l_gap=target_rg_l_gap,
+            allow_chroma_shift=allow_chroma_shift, max_delta_l=max_delta_l,
+            max_delta_chroma=max_delta_chroma, refinement_passes=refinement_passes,
+        )
     _lap("reencoding")
 
-    # Stage 7: IDW-weighted shift reconstruction
     report(82, "Reconstructing image", "Blending modified cluster colors back into every pixel.")
-    shifts     = (mod_centers - centers).astype(np.float32)
-    if len(conflicts) == 0:
+    shifts = (mod_centers - centers).astype(np.float32)
+    if len(conflicts) == 0 and (legacy or len(rescanned) == 0):
         shifts = np.zeros_like(shifts)
 
-    # Retain a portion of chromatic shift so Tier 3 orthogonal blue-yellow exploration
-    # takes effect, while preserving natural hues (15% per Chapter 3).
-    _CHROMA_SHIFT_RETAIN = 0.15
-    shifts[:, 1] *= _CHROMA_SHIFT_RETAIN
-    shifts[:, 2] *= _CHROMA_SHIFT_RETAIN
-    # Pin background, person, paper, and neutral text clusters - shifting them would alter
-    # non-target regions and destroy glyph legibility. Chromatic text (roi-text) retains its shift.
+    if legacy:
+        chroma_retain = 0.15
+    else:
+        from .reencoding_mild import MILD_CHROMA_RETAIN
+        chroma_retain = MILD_CHROMA_RETAIN
+    shifts[:, 1] *= chroma_retain
+    shifts[:, 2] *= chroma_retain
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
             nl = name.lower()
             if i == 0 or 'person' in nl or 'exclude' in nl or 'background' in nl or 'paper' in nl or ('text' in nl and _is_neutral(centers[i])):
                 shifts[i] = 0.0
-    W_sharp    = W.astype(np.float32)
-    W_sharp    = W_sharp * W_sharp              # square - gentler transition than cube
+    W_sharp = W.astype(np.float32)
+    W_sharp = W_sharp * W_sharp
 
-    # Spatially smooth the membership weights before computing shifts.
-    # Unlike blurring the shift map directly (which causes halo outlines at
-    # sharp color edges), blurring the memberships is inherently edge-aware:
-    # the FCM weights already encode color-space proximity, so spatial
-    # smoothing produces gradual transitions that follow object boundaries.
     from scipy.ndimage import uniform_filter
     proc_h, proc_w = img_lab_clahe.shape[:2]
     W_2d = W_sharp.reshape(proc_h, proc_w, -1)
     for ch in range(W_2d.shape[2]):
         W_2d[..., ch] = uniform_filter(W_2d[..., ch], size=3, mode='nearest')
     W_sharp = W_2d.reshape(-1, W_2d.shape[2])
+    W_sharp /= W_sharp.sum(axis=1, keepdims=True).clip(1e-6, None)
 
-    W_sharp   /= W_sharp.sum(axis=1, keepdims=True).clip(1e-6, None)
-    
-    # Calculate pixel shifts at the processing resolution
     pixel_shifts_flat = W_sharp @ shifts
-    proc_h, proc_w = img_lab_clahe.shape[:2]
     pixel_shifts = pixel_shifts_flat.reshape(proc_h, proc_w, 3)
 
-    # Light spatial blur on the shift map to smooth cluster-boundary transitions.
-    # sigma=(1.5, 1.5, 0) blurs spatially but NOT across L/a/b channels.
-    # Only the *corrections* are smoothed - the original image is untouched.
     from scipy.ndimage import gaussian_filter
     pixel_shifts = gaussian_filter(pixel_shifts, sigma=(1.5, 1.5, 0), mode='nearest')
 
-    # ── Hard protection for exclude-person regions ────────────────────────────
-    # Pinning the person CLUSTER above is not enough on its own. Every pixel
-    # carries a weight against every cluster and those weights are normalised to
-    # sum to 1, so a pixel inside a person box still draws part of its shift
-    # from overlapping roi-object / color clusters that are not pinned. Measured
-    # on three magazine pages: 7-23% of the shift leaked through that way, which
-    # is why people came out recolored MORE than the page average.
-    #
-    # Zeroing the shift map is the only place the guarantee holds. Re-encoding
-    # is untouched - the same clusters, conflicts and shifts are computed
-    # exactly as before; protected pixels simply never receive theirs.
     protect = None
     if use_segmentation and yolo_boxes_proc:
         from .segmentation import build_protection_mask
         protect = build_protection_mask(yolo_boxes_proc, proc_h, proc_w, seg_soft)
         if protect is not None:
             pixel_shifts *= (1.0 - protect)[..., None]
+    protect_out = protect
 
-    protect_out = protect      # same mask at output resolution
-
-    # Upscale only the shift map to preserve high-frequency details from original image
     if n_orig > max_proc_pixels:
         pixel_shifts = _resize_lab_f32(pixel_shifts, (orig_w, orig_h), Image.Resampling.BICUBIC)
         if protect is not None:
-            # Bicubic overshoots at sharp edges, which can push a small nonzero
-            # shift back across the protected boundary. Re-apply the gate at
-            # output resolution so the guarantee survives the resize.
             protect_out = np.asarray(
                 Image.fromarray(protect, mode="F").resize(
                     (orig_w, orig_h), Image.Resampling.BILINEAR),
@@ -434,26 +395,16 @@ def run_full_pipeline(
             )
             pixel_shifts *= (1.0 - protect_out)[..., None]
 
-
     img_lab_orig = future_img_lab_orig_hr.result()
     corrected_lab = img_lab_orig + pixel_shifts
-    # Shifts applied across resolutions can push coordinates outside valid CIELAB range.
     corrected_lab[..., 0] = np.clip(corrected_lab[..., 0], 0.0, 100.0)
     corrected_lab[..., 1] = np.clip(corrected_lab[..., 1], -128.0, 127.0)
     corrected_lab[..., 2] = np.clip(corrected_lab[..., 2], -128.0, 127.0)
-
     corrected_lab_full = corrected_lab
     _lap("reconstruction")
 
-    # Stage 8: LAB → sRGB uint8
     report(88, "Converting output", "Returning corrected CIELAB colors to display-ready sRGB.")
     corrected_srgb = (_lab_to_srgb_f32(corrected_lab_full) * 255).astype(np.uint8)
-
-    # The shift is already zero inside protected regions, but sRGB -> linear ->
-    # CIELAB -> sRGB is not bit-exact, so a protected pixel can still land +/-1
-    # off its input value. Paste the original pixels back, weighted by the same
-    # mask, so protected areas are byte-identical to the input. Nothing here
-    # touches re-encoding; it only restores pixels it was told to leave alone.
     if protect_out is not None:
         _a = protect_out[..., None]
         corrected_srgb = np.rint(
@@ -461,11 +412,8 @@ def run_full_pipeline(
         ).astype(np.uint8)
     _lap("lab_to_srgb")
 
-    # Stage 9: metrics
     report(94, "Computing validation metrics", "Measuring conflict resolution and naturalness.")
     if compute_validation_metrics:
-        # Metrics are statistical aggregates - computing them at processing
-        # resolution gives the same numbers at a fraction of the CPU cost.
         m_lab_orig, m_lab_corr = img_lab_orig, corrected_lab
         m_h, m_w = m_lab_orig.shape[:2]
         if m_h * m_w > max_proc_pixels:
@@ -473,24 +421,20 @@ def run_full_pipeline(
             m_size  = (max(1, int(m_w * m_scale)), max(1, int(m_h * m_scale)))
             m_lab_orig = _resize_lab_f32(m_lab_orig, m_size, Image.Resampling.BOX)
             m_lab_corr = _resize_lab_f32(m_lab_corr, m_size, Image.Resampling.BOX)
-
-        # Pass delivered centers (incorporating the 0.15 chroma attenuation and cluster pinning)
-        # so reported metrics truthfully reflect the image rendered to the user (R15, R3).
         centers_delivered = (centers + shifts).astype(np.float64)
         metrics = compute_metrics(
             m_lab_orig.astype(np.float64), m_lab_corr.astype(np.float64),
             severity, cvd_type,
             centers_orig=centers, centers_sim=sim_centers, centers_corr=centers_delivered,
-            cluster_weights=cluster_weights,
-            use_fast=fast_conflicts,
-            cluster_labels=seg_class_names,
-            pinned_indices=pinned_indices,
+            cluster_weights=cluster_weights, use_fast=fast_conflicts,
+            cluster_labels=seg_class_names, pinned_indices=pinned_indices,
         )
         metrics.setdefault('conflict_diagnostics', {}).update({
             'detected_conflicts': int(detected_conflicts_count),
             'sent_to_reencoding': int(len(conflicts)),
             'conflict_cap': None,
             'conflict_cap_reached': False,
+            'rescanned_conflicts': int(len(rescanned) if not legacy else 0),
         })
     else:
         metrics = {}
@@ -503,7 +447,6 @@ def run_full_pipeline(
     if seg_class_names is not None:
         metrics['seg_class_names'] = seg_class_names
 
-    # Scale YOLO boxes from processing resolution back to the original image.
     proc_h, proc_w = img_proc.shape[:2]
     sx = orig_w / max(proc_w, 1)
     sy = orig_h / max(proc_h, 1)
