@@ -5,6 +5,7 @@ import { Card } from '../ui/Card'
 import { Badge } from '../ui/Badge'
 import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdown'
 import { ImageOff, Check, Download } from 'lucide-react'
+import { downloadFile } from '../../lib/downloadFile'
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso)
@@ -100,16 +101,19 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
           </div>
         )}
         {!expired && isExpiringSoon(job.expires_at) && job.corrected_url && (
-          <a
-            href={job.corrected_url}
-            download
-            onClick={(e) => e.stopPropagation()}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              // Same cross-origin reason as everywhere else: fetch, then save.
+              downloadFile(job.corrected_url, `acra-${job.job_id}-corrected.jpg`).catch(() => {})
+            }}
             className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/90 text-black text-[10px] font-semibold"
             title="Download before expiry"
           >
             <Download size={11} aria-hidden="true" />
             Save
-          </a>
+          </button>
         )}
       </div>
 
