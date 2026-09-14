@@ -96,6 +96,12 @@ CANDIDATES = {
     "v45-stage2":  "Kaggle/models/v45/stage2_best.pt",
     "v46-stage1":  "Kaggle/models/v46/stage1_best.pt",
     "v46-stage2":  "Kaggle/models/v46/stage2_best.pt",
+    # Round 3: Round 1 winner at full 1536 resolution, plus the Stretch export
+    # trained (not just evaluated) to test geometry properly.
+    "v47-stage1":  "Kaggle/models/v47/stage1_best.pt",   # mary-andrei-raw @ 1536
+    "v47-stage2":  "Kaggle/models/v47/stage2_best.pt",
+    "v48-stage1":  "Kaggle/models/v48/stage1_best.pt",   # mary-andrei-stretch @ 1536
+    "v48-stage2":  "Kaggle/models/v48/stage2_best.pt",
 }
 
 LATENCY_REPEATS = 9   # median of 9, same protocol MODEL_COMPARISON.md used
