@@ -151,3 +151,25 @@ def test_rescan_and_reencode_mild_runs_second_pass():
     for i in range(3):
         assert abs(float(mod[i, 0]) - float(after_first[i, 0])) <= MILD_MAX_DELTA_L + 1e-6
     assert isinstance(found, list)
+
+
+def test_green_naturalness_not_shifted_to_blue():
+    """Verify that reencode_mild never reduces b* for green clusters (preventing blue/cyan shift in normal vision)."""
+    from pipeline.reencoding_mild import _is_any_green
+
+    green_lab = np.array([55.0, -35.0, 20.0])
+    red_lab = np.array([53.0, 45.0, 25.0])
+    assert _is_any_green(green_lab)
+    assert not _is_any_green(red_lab)
+
+    # Red-green conflict pair
+    centers = np.stack([red_lab, green_lab])
+    mod = reencode_mild(centers, [(0, 1)], 0.8, "deutan")
+
+    # Green is index 1. Its b* must NOT have decreased.
+    orig_b = green_lab[2]
+    mod_b = mod[1, 2]
+    assert mod_b >= orig_b - 1e-5, f"Green b* must not drop below original {orig_b}, got {mod_b}"
+    # Its a* should also remain negative (green)
+    assert mod[1, 1] < -2.0, f"Green a* must remain green, got {mod[1, 1]}"
+
