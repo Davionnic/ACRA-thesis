@@ -1,0 +1,19 @@
+# The SAME 50 bench images, degraded to look like a phone photo of a poster.
+#
+# Built by: python Kaggle/augment_offline.py <bench/data/test as a train split> ... --mult 1 --seed 99
+# Perspective, lamp glare, uneven exposure, motion blur, resample softness,
+# JPEG recompression. Filenames match bench/data exactly, and all 985 boxes
+# survived the warp, so a score here is directly comparable to the clean bench:
+# the only thing that changed is the photo quality.
+#
+# Why this exists: bench/data is clean scans. A model trained to survive real
+# phone conditions can look NO BETTER on clean scans while being much better in
+# the app. Without this split that improvement is invisible and would get
+# thrown away as a failed experiment.
+path: C:/Users/johna/OneDrive/Documents/Portfolio/ACRA/Kaggle/bench/data-rough
+train: test/images
+val: test/images
+test: test/images
+
+nc: 5
+names: ['exclude-person', 'roi-color', 'roi-object', 'roi-symbol', 'roi-text']
