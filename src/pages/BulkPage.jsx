@@ -133,15 +133,18 @@ function MultiDropZone({ onFiles, disabled }) {
 }
 
 // ── Single queue row ──────────────────────────────────────────────────────────
-function QueueRow({ item, onRemove, isRunning, viewKey }) {
+function QueueRow({ item, onRemove, isRunning }) {
   const [expanded, setExpanded] = useState(false)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
 
-  async function handleSave() {
+  // Each row picks its own view. The toolbar's choice drives "Download all"
+  // only -- one image is usually wanted in one particular form, and having to
+  // change a setting at the top of the page to get it is a detour.
+  async function handleSave(key) {
     setSaving(true)
     try {
-      await saveView(viewByKey(viewKey), {
+      await saveView(viewByKey(key), {
         originalUrl:  item.result.original_url,
         correctedUrl: item.result.corrected_url,
         cvdType:      item.result.cvd_type ?? 'deutan',
@@ -155,9 +158,18 @@ function QueueRow({ item, onRemove, isRunning, viewKey }) {
     }
   }
 
+  // Which block sits at the bottom of the row decides who rounds the bottom
+  // corners, now that the wrapper no longer clips them for us.
+  const hasPanelBelow = Boolean((item.status === 'error' && item.error) || (expanded && item.result))
+
   return (
-    <div className="border border-border-default rounded-lg overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3 bg-bg-surface">
+    /* NOT overflow-hidden. That was here to keep the inner panels' square
+       corners inside the rounded border, but it also clips anything hanging
+       out of the row -- including the download menu, which would open and be
+       invisible. The children round their own corners instead. */
+    <div className="border border-border-default rounded-lg">
+      <div className={`flex items-center gap-3 px-4 py-3 bg-bg-surface
+                       ${hasPanelBelow ? 'rounded-t-lg' : 'rounded-lg'}`}>
         {/* Thumbnail */}
         <div className="w-10 h-10 rounded bg-bg-elevated shrink-0 overflow-hidden">
           {item.preview
@@ -195,19 +207,20 @@ function QueueRow({ item, onRemove, isRunning, viewKey }) {
         {/* Actions */}
         <div className="flex items-center gap-1 shrink-0">
           {item.status === 'done' && item.result?.corrected_url && (
-            /* A button, not a link: `download` on an <a> is ignored for a file
-               on another origin, so the old link just opened the Supabase URL
-               in a tab. saveView fetches the bytes and saves them properly. */
-            <button
-              type="button"
-              onClick={handleSave}
+            /* A menu, not a link: `download` on an <a> is ignored for a file on
+               another origin, so a link just opened the Supabase URL in a tab.
+               Picking a view here fetches the bytes and saves them properly.
+               align="right" because this sits at the right edge of the row. */
+            <ViewPicker
+              options={VIEWS}
+              onChange={handleSave}
               disabled={saving}
-              className="p-1.5 rounded text-text-muted hover:text-sky-400 transition-colors disabled:opacity-50"
-              aria-label={`Download ${item.file.name}`}
-              title={`Download ${viewByKey(viewKey).label.toLowerCase()}`}
-            >
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-            </button>
+              align="right"
+              label={`Download ${item.file.name}`}
+              trigger={saving
+                ? <Loader2 size={15} className="animate-spin" />
+                : <Download size={15} />}
+            />
           )}
           {item.status === 'done' && (
             <button
@@ -233,7 +246,7 @@ function QueueRow({ item, onRemove, isRunning, viewKey }) {
 
       {/* Error message */}
       {item.status === 'error' && item.error && (
-        <div className="px-4 py-2 bg-orange-500/5 border-t border-orange-500/20 text-xs text-orange-300">
+        <div className="px-4 py-2 bg-orange-500/5 border-t border-orange-500/20 text-xs text-orange-300 rounded-b-lg">
           {item.error}
         </div>
       )}
@@ -258,7 +271,7 @@ function QueueRow({ item, onRemove, isRunning, viewKey }) {
               </div>
             ))}
           </div>
-          <div className="flex gap-3 px-4 pb-3 pt-1 bg-bg-elevated border-t border-border-subtle">
+          <div className="flex gap-3 px-4 pb-3 pt-1 bg-bg-elevated border-t border-border-subtle rounded-b-lg">
             <div className="flex-1">
               <p className="text-xs text-text-muted mb-1">Original</p>
               <img src={item.result.original_url} alt="Original" className="w-full rounded object-contain max-h-32 bg-bg-base" />
@@ -411,7 +424,6 @@ export default function BulkPage() {
                     item={item}
                     onRemove={removeItem}
                     isRunning={running}
-                    viewKey={downloadView}
                   />
                 </div>
               ))}
