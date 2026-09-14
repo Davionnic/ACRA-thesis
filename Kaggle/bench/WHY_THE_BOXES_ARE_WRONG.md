@@ -164,6 +164,36 @@ The value lives at `code/pipeline/segmentation.py:511`,
 
 ---
 
+## 7. Round 3 confirms the recipe at full resolution -- new best model
+
+The Round 1 winner (raw mary+andrei, live augmentation, mosaic kept, no
+padding) trained at full 1536 resolution, plus the Stretch export trained (not
+just evaluated) as the geometry control:
+
+| run | data | mAP50 | mAP50-95 |
+|---|---|---|---|
+| **v47-stage2** | Fit within 1536 | **0.8843** | **0.7687** |
+| v48-stage2 | Stretch 1536 | 0.8757 | 0.7499 |
+| v47-stage1 | Fit within 1536 | 0.8704 | 0.7345 |
+| v48-stage1 | Stretch 1536 | 0.8494 | 0.7030 |
+
+**v47-stage2 is the best model measured in this project on every number
+tracked**, against the old baseline v34:
+
+| | v34 | v47-stage2 |
+|---|---|---|
+| mAP50 | 0.8030 | **0.8843** |
+| mAP50-95 | 0.5137 | **0.7687** |
+
+The 640 screening ranking held exactly at 1536: Fit beats Stretch by the same
+direction as before, and going to full resolution improved BOTH runs rather
+than reversing anything. Raw data plus live augmentation was not a 640-only
+effect.
+
+**This is the new production candidate.** Weights: `Kaggle/models/v47/stage2_best.pt`.
+
+---
+
 ## 6. Still unproven, worth testing next
 
 **MOSAIC: PREDICTED WRONG, MEASURED, REFUTED.** I argued mosaic was
