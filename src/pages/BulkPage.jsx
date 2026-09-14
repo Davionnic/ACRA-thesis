@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
 import { useBulk, MAX_FILES, MAX_BYTES } from '../lib/BulkContext'
+import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
+import { useToast } from '../components/ui/Toast'
 import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
 
 function fmtEta(seconds) {
@@ -130,8 +132,27 @@ function MultiDropZone({ onFiles, disabled }) {
 }
 
 // ── Single queue row ──────────────────────────────────────────────────────────
-function QueueRow({ item, onRemove, isRunning }) {
+function QueueRow({ item, onRemove, isRunning, viewKey }) {
   const [expanded, setExpanded] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
+
+  async function handleSave() {
+    setSaving(true)
+    try {
+      await saveView(viewByKey(viewKey), {
+        originalUrl:  item.result.original_url,
+        correctedUrl: item.result.corrected_url,
+        cvdType:      item.result.cvd_type ?? 'deutan',
+        severity:     item.result.severity ?? 1.0,
+        prefix:       item.file.name.replace(/\.[^.]+$/, ''),
+      })
+    } catch (err) {
+      toast(err.message || 'Download failed.', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div className="border border-border-default rounded-lg overflow-hidden">
@@ -173,15 +194,19 @@ function QueueRow({ item, onRemove, isRunning }) {
         {/* Actions */}
         <div className="flex items-center gap-1 shrink-0">
           {item.status === 'done' && item.result?.corrected_url && (
-            <a
-              href={item.result.corrected_url}
-              download={`deutan_${item.file.name}`}
-              className="p-1.5 rounded text-text-muted hover:text-sky-400 transition-colors"
-              aria-label={`Download corrected ${item.file.name}`}
-              title="Download corrected"
+            /* A button, not a link: `download` on an <a> is ignored for a file
+               on another origin, so the old link just opened the Supabase URL
+               in a tab. saveView fetches the bytes and saves them properly. */
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="p-1.5 rounded text-text-muted hover:text-sky-400 transition-colors disabled:opacity-50"
+              aria-label={`Download ${item.file.name}`}
+              title={`Download ${viewByKey(viewKey).label.toLowerCase()}`}
             >
-              <Download size={15} />
-            </a>
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            </button>
           )}
           {item.status === 'done' && (
             <button
@@ -257,6 +282,9 @@ export default function BulkPage() {
     runAll, stopAll, retryFailedAndRun, downloadAll,
   } = useBulk()
 
+  // Which of the four renders every Download button in this page saves.
+  const [downloadView, setDownloadView] = useState('corrected')
+
   const pending    = queue.filter((i) => i.status === 'pending').length
   const processing = queue.filter((i) => i.status === 'processing').length
   const done       = queue.filter((i) => i.status === 'done').length
@@ -319,7 +347,17 @@ export default function BulkPage() {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {done > 0 && (
-                  <Button variant="secondary" size="sm" onClick={downloadAll}>
+                  <select
+                    value={downloadView}
+                    onChange={(e) => setDownloadView(e.target.value)}
+                    aria-label="Which view to download"
+                    className="h-8 rounded-md bg-bg-surface border border-border-default text-xs text-text-primary px-2"
+                  >
+                    {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                  </select>
+                )}
+                {done > 0 && (
+                  <Button variant="secondary" size="sm" onClick={() => downloadAll(downloadView)}>
                     <Download size={14} aria-hidden="true" />
                     Download all
                   </Button>
@@ -337,7 +375,7 @@ export default function BulkPage() {
                   </Button>
                 )}
                 {running ? (
-                  <Button variant="danger" size="sm" onClick={stopAll} title="Pause after the current image finishes">
+                  <Button variant="danger" size="sm" onClick={stopAll} title="Pause now - the image in flight is cancelled and stays pending">
                     Pause
                   </Button>
                 ) : (
@@ -375,6 +413,7 @@ export default function BulkPage() {
                     item={item}
                     onRemove={removeItem}
                     isRunning={running}
+                    viewKey={downloadView}
                   />
                 </div>
               ))}
@@ -402,10 +441,20 @@ export default function BulkPage() {
                     </Button>
                   )}
                   {done > 0 && (
-                    <Button variant="primary" size="sm" onClick={downloadAll}>
-                      <Download size={14} aria-hidden="true" />
-                      Download all corrected
-                    </Button>
+                    <>
+                      <select
+                        value={downloadView}
+                        onChange={(e) => setDownloadView(e.target.value)}
+                        aria-label="Which view to download"
+                        className="h-8 rounded-md bg-bg-surface border border-border-default text-xs text-text-primary px-2"
+                      >
+                        {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                      </select>
+                      <Button variant="primary" size="sm" onClick={() => downloadAll(downloadView)}>
+                        <Download size={14} aria-hidden="true" />
+                        Download all
+                      </Button>
+                    </>
                   )}
                   <Button variant="secondary" size="sm" onClick={clearAll}>
                     Start new batch

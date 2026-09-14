@@ -3,6 +3,10 @@ import { processImage, isApiConfigured } from './api'
 import { DEFAULT_CVD_SETTINGS, toProcessArgs } from './processDefaults'
 import { useToast } from '../components/ui/Toast'
 import { ALLOWED_MIME, isAllowedImage } from './fileTypes'
+import { VIEWS, viewByKey, saveView } from './downloadViews'
+import { isAbortError } from './abortError'
+
+export { VIEWS }
 
 export const MAX_FILES        = 50
 export const MAX_BYTES        = 10 * 1024 * 1024
@@ -37,6 +41,7 @@ export function BulkProvider({ children }) {
   const [stopped,  setStopped]  = useState(false)
   const [eta,      setEta]      = useState(null)
   const stopRef    = useRef(false)
+  const abortRef   = useRef(null)
   const timingsRef = useRef([])
 
   useEffect(() => () => {
@@ -137,12 +142,25 @@ export function BulkProvider({ children }) {
       updateItem(item.id, { status: 'processing' })
       const t0 = Date.now()
 
+      abortRef.current = new AbortController()
       try {
-        const result = await processImage(toProcessArgs(item.file, settingsRef.current))
+        const result = await processImage(
+          toProcessArgs(item.file, settingsRef.current),
+          { signal: abortRef.current.signal },
+        )
         updateItem(item.id, { status: 'done', result })
       } catch (err) {
+        if (isAbortError(err)) {
+          // Pause killed this upload part-way. Nothing was produced, so put the
+          // item back to pending -- Resume picks it up again from the start.
+          updateItem(item.id, { status: 'pending' })
+          setStopped(true)
+          break
+        }
         const msg = err.response?.data?.detail ?? err.message ?? 'Processing failed.'
         updateItem(item.id, { status: 'error', error: msg })
+      } finally {
+        abortRef.current = null
       }
 
       timingsRef.current.push(Date.now() - t0)
@@ -157,6 +175,9 @@ export function BulkProvider({ children }) {
 
   function stopAll() {
     stopRef.current = true
+    setStopped(true)
+    // Abort the image that is uploading right now instead of letting it finish.
+    abortRef.current?.abort()
   }
 
   /** Reset failed items to pending so they can be retried without clearing the batch. */
@@ -181,15 +202,37 @@ export function BulkProvider({ children }) {
     await runAll()
   }
 
-  async function downloadAll() {
-    const done = queueRef.current.filter((i) => i.status === 'done' && i.result?.corrected_url)
+  /**
+   * Save every finished image in the batch, in the chosen view.
+   *
+   * The old version built an <a download> pointing straight at Supabase. A
+   * browser ignores `download` when the file sits on another origin, so it
+   * navigated instead of saving -- and since the link was never added to the
+   * page, most of the clicks did nothing at all. saveView fetches the bytes
+   * first, which makes the save same-origin and lets us name the file.
+   */
+  async function downloadAll(viewKey = 'corrected') {
+    const view = viewByKey(viewKey)
+    const done = queueRef.current.filter((i) => i.status === 'done' && i.result)
+    if (!done.length) return
+    let failed = 0
     for (const item of done) {
-      const a = document.createElement('a')
-      a.href = item.result.corrected_url
-      a.download = `deutan_${item.file.name}`
-      a.click()
-      await new Promise((r) => setTimeout(r, 200))
+      try {
+        await saveView(view, {
+          originalUrl:  item.result.original_url,
+          correctedUrl: item.result.corrected_url,
+          cvdType:      item.result.cvd_type ?? 'deutan',
+          severity:     item.result.severity ?? 1.0,
+          prefix:       item.file.name.replace(/\.[^.]+$/, ''),
+        })
+      } catch {
+        failed++
+      }
+      // Browsers throttle rapid-fire saves; a short gap keeps them all landing.
+      await new Promise((r) => setTimeout(r, 250))
     }
+    if (failed) toast(`${failed} of ${done.length} images could not be saved.`, 'warning')
+    else toast(`Saved ${done.length} image${done.length !== 1 ? 's' : ''}.`, 'success')
   }
 
   return (
