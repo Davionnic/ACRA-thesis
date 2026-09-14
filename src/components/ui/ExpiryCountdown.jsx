@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Clock, Download } from 'lucide-react'
+import { downloadFile } from '../../lib/downloadFile'
 
 const listeners = new Set()
 let intervalId = null
@@ -104,14 +105,17 @@ export function ExpiryWarningBanner({ expiresAt, downloadUrl, downloadName }) {
         Images expire in <strong className="text-amber-100">{label}</strong>. Download now to keep a copy.
       </p>
       {downloadUrl && (
-        <a
-          href={downloadUrl}
-          download={downloadName || 'acra-corrected.png'}
+        /* Button, not <a download>: the file lives on Supabase, a different
+           origin, where the download attribute is ignored and the browser
+           navigates to the image instead of saving it. */
+        <button
+          type="button"
+          onClick={() => downloadFile(downloadUrl, downloadName || 'acra-corrected.jpg').catch(() => {})}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-100 text-xs font-medium hover:bg-amber-500/30 transition-colors"
         >
           <Download size={13} aria-hidden="true" />
           Download now
-        </a>
+        </button>
       )}
     </div>
   )

@@ -16,20 +16,20 @@ import { Modal } from '../components/ui/Modal'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob, isApiConfigured } from '../lib/api'
-import { useImageAnalysis } from '../hooks/useImageAnalysis'
+import { useAnalysis } from '../lib/AnalysisContext'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { ScanSearch, RefreshCw, Plus, Trash2, AlertCircle } from 'lucide-react'
 
 export default function SinglePage() {
   const toast = useToast()
   const help = useShortcutsHelp()
+  // State lives in AnalysisProvider, above the router, so leaving this page
+  // for another tab no longer cancels the run or loses the result.
   const {
     file, setFile, settings, setSettings,
     processing, elapsed, error, result, delta,
     createAnother, rerun, submit,
-  } = useImageAnalysis({
-    onSuccess: () => toast('Analysis complete.', 'success'),
-  })
+  } = useAnalysis('single')
 
   const [showDelete, setShowDelete] = useState(false)
   const [deleting,   setDeleting]   = useState(false)

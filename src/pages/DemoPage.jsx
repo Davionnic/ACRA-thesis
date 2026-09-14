@@ -10,7 +10,8 @@ import { ImageViewer } from '../components/ui/ImageViewer'
 import { useToast } from '../components/ui/Toast'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { processImage, isApiConfigured } from '../lib/api'
-import { PROCESS_DEFAULTS } from '../lib/processDefaults'
+import { PROCESS_DEFAULTS, DEFAULT_CVD_SETTINGS, effectiveSeverity } from '../lib/processDefaults'
+import { CVDControls } from '../components/upload/CVDControls'
 import { getCvdMatrix } from '../lib/cvdSimulation'
 
 // ── CVD filter matrices ────────────────────────────────────────────────────────
@@ -995,7 +996,11 @@ export default function DemoPage() {
   const toast = useToast()
   const help = useShortcutsHelp()
   const [file,      setFile]      = useState(null)
-  const [severity,  setSeverity]  = useState(1.0)
+  // Same two-button picker the other pages use, so the walkthrough runs on the
+  // condition the user actually has. Deuteranopia is severity 1.0 by
+  // definition; deuteranomaly keeps the slider.
+  const [settings,  setSettings]  = useState(DEFAULT_CVD_SETTINGS)
+  const severity = effectiveSeverity(settings)
   const [result,    setResult]    = useState(null)   // { deutan }
   const [activeDemo, setActiveDemo] = useState('deutan')
   const [running,   setRunning]   = useState(false)
@@ -1068,16 +1073,7 @@ export default function DemoPage() {
           <Card className="p-6 flex flex-col gap-5">
             <UploadZone file={file} onFile={setFile} disabled={running || !isApiConfigured} />
 
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-text-muted font-medium">Severity - {severity.toFixed(1)}</label>
-              <input
-                type="range" min={0} max={1} step={0.1}
-                value={severity}
-                onChange={(e) => setSeverity(parseFloat(e.target.value))}
-                className="mt-1.5"
-              />
-              <p className="text-xs text-text-muted">Generates Deuteranopia corrections</p>
-            </div>
+            <CVDControls values={settings} onChange={setSettings} disabled={running || !isApiConfigured} />
 
             <Button variant="primary" fullWidth onClick={handleRun} loading={running} disabled={running || !file || !isApiConfigured}>
               {running ? 'Running…' : 'Start Inside ACRA'}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
@@ -17,7 +17,7 @@ import { ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { HowToVideoCard } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
-import { useImageAnalysis } from '../hooks/useImageAnalysis'
+import { useAnalysis } from '../lib/AnalysisContext'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { MAX_FILES } from '../lib/BulkContext'
 import {
@@ -179,15 +179,27 @@ export default function DashboardPage() {
   const [jobsLoading, setJobsLoading] = useState(true)
   const help = useShortcutsHelp()
 
-  const onSuccess = useCallback(() => {
-    getJobs().then(setJobs).catch(() => {})
-  }, [])
-
+  const analysis = useAnalysis('dashboard')
   const {
     file, setFile, settings, setSettings,
     processing, elapsed, error, setError, result, delta,
     createAnother, rerun, submit,
-  } = useImageAnalysis({ onSuccess })
+  } = analysis
+
+  // The analysis state outlives this page now, so entering the dashboard has
+  // to clear it deliberately -- that is the "click Home and get a clean
+  // dashboard" behaviour. A run still in flight is left alone: wiping it would
+  // throw away work the user is waiting for.
+  const analysisRef = useRef(analysis)
+  analysisRef.current = analysis
+  useEffect(() => {
+    if (!analysisRef.current.processing) analysisRef.current.createAnother()
+  }, [])
+
+  // Refresh the recent-jobs list whenever a new job lands.
+  useEffect(() => {
+    if (result?.job_id) getJobs().then(setJobs).catch(() => {})
+  }, [result?.job_id])
 
   useEffect(() => {
     getJobs()

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/ui/Toast'
 import { BulkProvider } from './lib/BulkContext'
+import { AnalysisProvider } from './lib/AnalysisContext'
 import { isApiConfigured } from './lib/api'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -58,13 +59,11 @@ function AppRoutes() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms"   element={<TermsPage />} />
       {/* key={location.key} forces a remount every time this route is entered,
-          including clicking "Home" while already on it. Without it, the URL
-          does not change, so React Router leaves the existing DashboardPage
-          instance in place and whatever job was mid-run or just finished
-          stays on screen -- the only way to clear it was to navigate away and
-          back, which unmounts and remounts for real. location.key changes on
-          every navigation React Router records, even a click to the current
-          path, so this makes "click Home" behave the same as that detour. */}
+          including clicking "Home" while already on it -- without it the URL
+          does not change, so React Router leaves the page instance in place.
+          The analysis state itself now lives in AnalysisProvider so a run
+          survives navigation; DashboardPage clears its own slot on mount
+          (unless it is mid-run), which is what the remount triggers. */}
       <Route path="/dashboard" element={<AuthGuard><DashboardRoute /></AuthGuard>} />
       <Route path="/single"    element={<AuthGuard><SinglePage /></AuthGuard>} />
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
@@ -107,8 +106,10 @@ export default function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ToastProvider>
         <BulkProvider>
-          <DevModeBanner />
-          <AppRoutes />
+          <AnalysisProvider>
+            <DevModeBanner />
+            <AppRoutes />
+          </AnalysisProvider>
         </BulkProvider>
       </ToastProvider>
     </BrowserRouter>

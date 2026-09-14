@@ -144,7 +144,11 @@ api.interceptors.response.use(
 // ---------------------------------------------------------------------------
 // Exported functions - route to mock or real depending on config
 // ---------------------------------------------------------------------------
-export async function processImage(args) {
+// `signal` is an AbortController signal. Axios passes it straight to the
+// underlying request, so aborting it kills the upload mid-flight instead of
+// waiting for the server to answer -- that is what makes "Pause" in a batch
+// stop now rather than after the current image finishes.
+export async function processImage(args, { signal } = {}) {
   if (!API_CONFIGURED) {
     throw new Error(
       'Backend not connected. Create .env.local with VITE_API_URL=http://localhost:8000, start the FastAPI server, then restart npm run dev.'
@@ -160,6 +164,7 @@ export async function processImage(args) {
   const { data } = await api.post('/process', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 180000,
+    signal,
   })
   return data
 }
