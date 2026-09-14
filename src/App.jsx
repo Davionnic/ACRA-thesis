@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/ui/Toast'
 import { BulkProvider } from './lib/BulkContext'
@@ -39,6 +39,11 @@ function AuthGuard({ children }) {
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
 const MOCK_MODE = !SUPABASE_URL || SUPABASE_URL.includes('your-project')
 
+function DashboardRoute() {
+  const location = useLocation()
+  return <DashboardPage key={location.key} />
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -52,7 +57,15 @@ function AppRoutes() {
       <Route path="/about"   element={<AboutPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms"   element={<TermsPage />} />
-      <Route path="/dashboard" element={<AuthGuard><DashboardPage /></AuthGuard>} />
+      {/* key={location.key} forces a remount every time this route is entered,
+          including clicking "Home" while already on it. Without it, the URL
+          does not change, so React Router leaves the existing DashboardPage
+          instance in place and whatever job was mid-run or just finished
+          stays on screen -- the only way to clear it was to navigate away and
+          back, which unmounts and remounts for real. location.key changes on
+          every navigation React Router records, even a click to the current
+          path, so this makes "click Home" behave the same as that detour. */}
+      <Route path="/dashboard" element={<AuthGuard><DashboardRoute /></AuthGuard>} />
       <Route path="/single"    element={<AuthGuard><SinglePage /></AuthGuard>} />
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
       <Route path="/results/:jobId" element={<AuthGuard><ResultsPage /></AuthGuard>} />

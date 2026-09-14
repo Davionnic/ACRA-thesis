@@ -15,5 +15,10 @@ python-dotenv==1.0.1
 scipy>=1.11.0
 scikit-learn>=1.4.0
 supabase>=2.0.0
+# main.py imports this directly now (to catch httpx.TransportError and retry
+# a dropped Supabase connection). It rode in as a transitive dep of supabase
+# before that and was never declared -- pin it so a fresh install cannot lose
+# it if supabase ever changes what it pulls in.
+httpx>=0.27.0
 hypercorn>=0.17.0
 watchdog>=4.0.0
