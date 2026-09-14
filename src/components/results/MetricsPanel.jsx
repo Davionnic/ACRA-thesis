@@ -53,14 +53,14 @@ export function MetricsPanel({ metrics }) {
     {
       label: 'Conflicts Resolved',
       value: noConflicts
-        ? 'None'
+        ? '100%'
         : conflict_resolution_rate != null
           ? `${(conflict_resolution_rate * 100).toFixed(1)}%`
           : '-',
       target: 'Target: > 80%',
       pass: passesResolution(metrics),
       explanation: noConflicts
-        ? 'No conflicting color pairs detected - image is already CVD-safe.'
+        ? 'No conflicting color pairs detected - image is already CVD-safe, so there was nothing to resolve.'
         : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
     },
     {

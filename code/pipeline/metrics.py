@@ -191,29 +191,13 @@ def compute_metrics(
         resolved_pairs = []
         unresolved_pairs = []
         for i, j in sorted(pairs_before_set):
-            de_post = delta_e_fn(centers_corr_sim[i], centers_corr_sim[j])
-            c1, c2 = centers_orig[i], centers_orig[j]
-            chroma1, chroma2 = _chroma(c1), _chroma(c2)
-            a_min1 = _rg_a_min(float(c1[0]))
-            c_min1 = _rg_chroma_min(float(c1[0]))
-            a_min2 = _rg_a_min(float(c2[0]))
-            c_min2 = _rg_chroma_min(float(c2[0]))
-            is_red1 = (float(c1[1]) > a_min1) and (chroma1 > c_min1)
-            is_green1 = (float(c1[1]) < -a_min1) and (chroma1 > c_min1)
-            is_red2 = (float(c2[1]) > a_min2) and (chroma2 > c_min2)
-            is_green2 = (float(c2[1]) < -a_min2) and (chroma2 > c_min2)
-            is_rg = (is_red1 and is_green2) or (is_green1 and is_red2)
-            
-            is_resolved_by_detector = (i, j) not in pairs_after_set
-            is_resolved_by_separation = (de_post >= 35.0 if is_rg else de_post >= 20.0)
-            is_resolved_by_luminance = False
-            if is_rg:
-                green_idx = i if is_green1 else j
-                red_idx = i if is_red1 else j
-                if float(centers_corr[green_idx][0]) - float(centers_corr[red_idx][0]) >= 20.0:
-                    is_resolved_by_luminance = True
-            
-            if is_resolved_by_detector or is_resolved_by_separation or is_resolved_by_luminance:
+            # A pair is resolved only when the SAME conflict detector no longer
+            # flags it on the corrected centers. The earlier ΔE / L* shortcuts
+            # let a pair still flagged afterward count as resolved, which
+            # inflated the resolution rate.
+            is_resolved = (i, j) not in pairs_after_set
+
+            if is_resolved:
                 resolved_pairs.append((i, j))
             else:
                 unresolved_pairs.append((i, j))
