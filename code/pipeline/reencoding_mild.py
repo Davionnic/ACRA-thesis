@@ -41,6 +41,11 @@ MILD_MAX_CHROMA_STEP = 10.0
 MILD_SOFT_L_BUDGET = 6.0
 
 
+def _is_any_green(c: np.ndarray) -> bool:
+    """True for any green shade (a* < -2 and b* > 0)."""
+    return float(c[1]) < -2.0 and float(c[2]) > 0.0
+
+
 def _delivered(centers: np.ndarray, original: np.ndarray) -> np.ndarray:
     """Centers as they actually ship: L* moves in full, a*/b* keep only 45%.
 
@@ -237,6 +242,12 @@ def reencode_mild(
                                 if abs(float(cand_dark[0]) - orig_dark_l) > dark_l_budget:
                                     continue
                                 if abs(float(cand_light[0]) - orig_light_l) > light_l_budget:
+                                    continue
+
+                                # Normal-vision naturalness: green must NEVER be pushed down b* into blue/cyan.
+                                if _is_any_green(original_centers[dark_idx]) and (cand_dark[2] < original_centers[dark_idx][2] - 0.5 or cand_dark[2] < 6.0):
+                                    continue
+                                if _is_any_green(original_centers[light_idx]) and (cand_light[2] < original_centers[light_idx][2] - 0.5 or cand_light[2] < 6.0):
                                     continue
 
                                 # Judge candidates at DELIVERED strength (chroma
