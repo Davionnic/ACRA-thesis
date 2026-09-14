@@ -160,7 +160,13 @@ def run_full_pipeline(
     target_rg_l_gap: float = 30.0,
     allow_chroma_shift: bool = True,
     max_delta_l: float = 38.0,
-    max_delta_chroma: float = 10.0,
+    # Chroma budget per cluster center (a*/b* plane). It bounds BOTH the chroma
+    # rescale and the blue-yellow orthogonal shift (scaled by 0.5 per step, so
+    # the max ortho move equals this value). Was 10.0 -- the thesis cap -- but
+    # at full budget a separated green drifted far enough down b* to read as
+    # BLUE in the deuteranopia view. 7.0 keeps the separation while staying
+    # visibly hue-faithful (and still under the documented <=10 cap).
+    max_delta_chroma: float = 7.0,
     refinement_passes: int = 3,
     use_legacy_reencoding: Optional[bool] = None,
 ) -> Tuple[np.ndarray, Dict]:
