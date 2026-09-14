@@ -1,15 +1,19 @@
 import React from 'react'
 import { Loader2 } from 'lucide-react'
 
+// Every variant is `.pressable` (see index.css): feedback happens on
+// pointer-down as an instant 0.97 scale, then settles back on the iOS spring
+// curve. Press feedback on release instead of press is what makes an
+// interface feel dead.
 const variants = {
   primary:
     'text-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed btn-primary-hover transition-all duration-200',
   secondary:
-    'bg-bg-elevated text-text-primary border border-border-default hover:bg-bg-overlay focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
+    'pressable bg-bg-elevated text-text-primary border border-border-default hover:bg-bg-overlay focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
   ghost:
-    'bg-transparent text-text-secondary hover:text-text-primary hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
+    'pressable bg-transparent text-text-secondary hover:text-text-primary hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
   danger:
-    'bg-fail/10 text-orange-300 border border-fail/30 hover:bg-fail/20 focus-visible:ring-2 focus-visible:ring-fail focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
+    'pressable bg-fail/10 text-orange-300 border border-fail/30 hover:bg-fail/20 focus-visible:ring-2 focus-visible:ring-fail focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
 }
 
 const sizes = {

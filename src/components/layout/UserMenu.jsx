@@ -37,10 +37,13 @@ export function UserMenu({ email, initial, compact = false }) {
     }
   }, [open])
 
+  // `menu-item` hover/focus tint comes from --menu-hover so it stays a
+  // translucent wash over the frosted menu material (an opaque hover colour
+  // would punch a hole in the blur).
   const item =
-    'w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm text-text-secondary ' +
-    'hover:bg-bg-elevated hover:text-text-primary transition-colors ' +
-    'focus:outline-none focus-visible:bg-bg-elevated focus-visible:text-text-primary'
+    'menu-item w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm text-text-secondary ' +
+    'hover:text-text-primary transition-colors ' +
+    'focus:outline-none focus-visible:text-text-primary'
 
   return (
     <div className="relative" ref={wrapRef}>
@@ -49,7 +52,7 @@ export function UserMenu({ email, initial, compact = false }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-bg-elevated transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="pressable flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center text-[10px] font-bold text-white select-none"
@@ -72,10 +75,13 @@ export function UserMenu({ email, initial, compact = false }) {
       </button>
 
       {open && (
+        // The popover scales out of the trigger's corner (transform-origin:
+        // top right) so the spatial relationship between button and menu
+        // stays obvious; the menu itself is a blurred material layer.
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-60 rounded-lg border overflow-hidden shadow-card z-50"
-          style={{ background: 'var(--menu-bg)', borderColor: 'var(--menu-border)' }}
+          className="material-menu popover-anchor-tr absolute right-0 mt-2 w-60 rounded-lg border overflow-hidden shadow-card z-50"
+          style={{ borderColor: 'var(--menu-border)' }}
         >
           <div className="px-3 py-2.5 border-b" style={{ borderColor: 'var(--menu-border)' }}>
             <p className="text-[11px] uppercase tracking-wide text-text-disabled">Signed in as</p>
