@@ -152,3 +152,75 @@ Report three numbers per run:
 3. **Predicted-vs-true class counts.** `code/best.pt` scores badly partly because
    it predicts 1114 `roi-text` where 205 exist. A model can have decent mAP and
    still be wildly miscalibrated.
+
+---
+
+## Round 4 - augmentation I wrote myself (15 Sep 2026)
+
+### The multiplier question, answered
+
+**The multiplier I can *assure* works is the one already running: live, and it
+equals the epoch count.** `AUG_PRESET` re-rolls every epoch, so 110 epochs is
+110 fresh variants per image. Any baked number is smaller than that by
+construction. Roboflow's 3x was never "3x more data" -- it was "the same three
+photocopies, 110 times".
+
+So a baked multiplier only earns its place if it adds something live
+augmentation **cannot produce**. `Kaggle/augment_offline.py` is exactly that
+list, and it comes from one fact: the user is holding a phone up to a printed
+poster.
+
+| effect | why Ultralytics cannot do it |
+|---|---|
+| perspective warp | has `perspective`, but tiny and not paired with the rest |
+| lamp glare on paper | no such transform |
+| uneven exposure across the sheet | `hsv_v` is global, not a gradient |
+| JPEG recompression | none; this one re-encodes for real |
+| resample softness | none |
+
+### What makes the multiplier trustworthy
+
+A baked copy that moves the pixels but not the boxes silently poisons the set.
+The image and all four corners of every box go through **one** homography, so
+they cannot drift apart; a box warped mostly off-canvas is dropped rather than
+kept as a sliver; photometric effects touch no coordinate at all; `valid/` and
+`test/` are copied untouched.
+
+Proven, not asserted: `Kaggle/test_augment_offline.py` paints a red square at a
+known place, warps it 25 different ways, finds where the red pixels *actually*
+landed, and requires the warped label to sit on them at IoU > 0.85. 34 tests
+pass. On the real data, 315 boxes over 24 images, **0 dropped**.
+
+### The runs
+
+Control is **v41** (mary+andrei raw, 640, batch 16, `default`, 50/110 epochs) --
+already measured at 0.8304 / 0.7203.
+
+| run | offline mult | epochs | GPU | isolates |
+|---|---|---|---|---|
+| **v50** | 2 (3x data) | 17 / 37 | same as v41 | augmentation alone - identical images seen |
+| **v51** | 2 (3x data) | 50 / 110 | ~3x v41 | whether the extra GPU buys anything |
+
+v50 is the honest one. Cutting the epochs to a third keeps *samples seen* equal
+to v41's, so the only thing that changed is what those samples look like. v51
+deliberately confounds augmentation with training length, because that is the
+setting a person would actually reach for, and it prices it.
+
+### The trap this round had to solve first
+
+**The bench cannot see the point of this.** `bench/data` is clean scans. A model
+that got better at glare and perspective can score *no better* there while being
+much better in the app -- and would be thrown out as a failed experiment.
+
+So `bench/data-rough` now exists: the same 50 images, same 985 boxes, same
+filenames, degraded by the same augmenter. Score both.
+
+```
+python Kaggle/bench/make_rough_split.py                        # rebuild it
+python Kaggle/bench/compare_models.py --split data-rough       # score it
+```
+
+**Score the EXISTING models on the rough split before judging v50 or v51.** If
+v47 barely drops, real conditions were never the problem and this whole round is
+a dead end -- which is worth knowing for the cost of one scoring pass rather
+than 7 GPU hours.

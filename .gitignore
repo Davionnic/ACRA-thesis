@@ -103,3 +103,8 @@ docs/reviews/*.pdf
 video/out/
 
 .branches/
+
+# The rough-photo bench images are regenerated exactly from the tracked clean
+# split by a seeded script, so 14 MB of them does not need to live in git:
+#   python Kaggle/bench/make_rough_split.py
+Kaggle/bench/data-rough/test/

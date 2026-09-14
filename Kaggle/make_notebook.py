@@ -80,6 +80,27 @@ META = VDIR / "kernel-metadata.json"
 
 # --- build the notebook -----------------------------------------------------
 text = SRC.read_text(encoding="utf-8")
+
+
+# `# INLINE-FILE: x.py` pastes that file's code in place of the marker, so a
+# helper module can stay a real, testable file on disk instead of being copied
+# by hand into the notebook and drifting out of sync. Everything from `def
+# main(` down is dropped: in a notebook __name__ IS "__main__", so a module's
+# argparse entry point would fire on import and eat the kernel's argv.
+#
+# This happens BEFORE ast.parse and the undefined-name check below, so the
+# inlined helpers count as defined and a broken helper fails here rather than
+# an hour into a GPU run.
+def _inline(match):
+    path = HERE / match.group(1)
+    src = path.read_text(encoding="utf-8")
+    cut = src.find("def main(")
+    if cut != -1:
+        src = src[:cut]
+    return "# ---- inlined from %s ----\n%s" % (match.group(1), src.rstrip())
+
+
+text = re.sub(r"(?m)^# INLINE-FILE: (\S+)$", _inline, text)
 tree = ast.parse(text)   # syntax gate: a typo here would cost a full push/queue cycle
 
 
@@ -146,8 +167,11 @@ header = doc.group(1).strip() if doc else ""
 body = text[doc.end():] if doc else text
 
 # Split on the cell markers, keeping the marker with the block that follows it.
-parts = re.split(r"(?m)^# %% \[Cell \d+\][^\n]*$", body)
-titles = re.findall(r"(?m)^# %% \[Cell \d+\]([^\n]*)$", body)
+# \w+ rather than \d+ so a suffixed marker like [Cell 4c] or [Cell 3b] becomes
+# its own cell. With \d+ they matched nothing and were silently swallowed into
+# the previous block, which still ran but made the notebook harder to follow.
+parts = re.split(r"(?m)^# %% \[Cell \w+\][^\n]*$", body)
+titles = re.findall(r"(?m)^# %% \[Cell \w+\]([^\n]*)$", body)
 blocks = [p.strip("\n") for p in parts[1:]]
 assert len(blocks) == len(titles), f"{len(titles)} markers but {len(blocks)} blocks"
 

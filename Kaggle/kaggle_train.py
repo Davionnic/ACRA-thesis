@@ -114,7 +114,7 @@ NB_T0 = _t0mod.time()
 # measurements above say disagree with the first 501. If v29 (501 images) beats
 # v30 (1,116 images), the extra data is doing harm and the finding stands on its
 # own two runs rather than on an argument.
-DATASET_NAME = "acra-mary-andrei-stretch"    # Kaggle Dataset slug; make_notebook reads this and
+DATASET_NAME = "acra-mary-andrei-raw"    # Kaggle Dataset slug; make_notebook reads this and
                     # attaches it, so there is one place to change the dataset.
                     # EMPTY STRING = do not attach anything, pull from Roboflow
                     # instead using the settings just below.
@@ -153,7 +153,7 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1536      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
+IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
@@ -173,7 +173,7 @@ IMGSZ = 1536      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
+BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
                   # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
                   #
@@ -195,14 +195,14 @@ BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 25      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 17      # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
                   # stage1 should lift both. roi-text is the class that needs
                   # stage2 (unfrozen) most: every run where stage1 won scored
                   # ~0.79 on it, versus 0.871 when stage2 won.
-MAX_STAGE2 = 55      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
+MAX_STAGE2 = 37      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
                   # 893x160 = 143k. Live augmentation makes the extra epochs fresh
                   # rolls rather than replays, which is the whole point.
                   # peaked at 34 of 75 and then slid backwards for 40 epochs --
@@ -340,6 +340,25 @@ _AUG_PRESETS = {
                           degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
                           perspective=0.0, fliplr=0.5, flipud=0.0),
 }
+OFFLINE_AUG_MULT = 2
+# Extra BAKED copies per training image, made by augment_offline.py before
+# training starts. 0 = off, which is the right default.
+#
+# Read this before raising it. AUG_PRESET above re-rolls augmentation EVERY
+# EPOCH, so 55 epochs already means 55 fresh variants of each image. Baking N
+# copies gives you N frozen ones, seen over and over -- strictly less variety
+# per epoch. Roboflow's "3x" made exactly that mistake and it is why the raw
+# exports beat the 3x ones.
+#
+# The reason this knob exists anyway: the offline pass does things Ultralytics
+# cannot. Perspective (a poster photographed at an angle), lamp glare on paper,
+# JPEG recompression, resample softness. Those are the actual conditions the app
+# runs in, and no live preset covers them.
+#
+# If you raise it, CUT THE EPOCHS to match. N copies means each epoch is (1+N)x
+# longer, so leaving MAX_STAGE1/2 alone changes augmentation AND training length
+# at once and the result tells you nothing about either.
+assert OFFLINE_AUG_MULT >= 0
 assert AUG_PRESET in _AUG_PRESETS, f"unknown AUG_PRESET {AUG_PRESET!r}"
 AUG = dict(_AUG_PRESETS[AUG_PRESET])
 print(f"augmentation preset: {AUG_PRESET} -> {AUG or 'ultralytics defaults'}")
@@ -512,6 +531,39 @@ DATA_YAML.write_text(_y.safe_dump(_c, sort_keys=False))
 
 print(f"dataset: {DATA_ROOT}   imgsz={IMGSZ} batch={BATCH}")
 print(DATA_YAML.read_text())
+
+# %% [Cell 3b] Offline augmentation (no-op unless OFFLINE_AUG_MULT > 0)
+# The body of Kaggle/augment_offline.py is pasted in here by make_notebook.py,
+# so the script on disk stays the single source of truth and its tests still
+# cover exactly what runs on Kaggle.
+# INLINE-FILE: augment_offline.py
+
+if OFFLINE_AUG_MULT:
+    _aug_root = WORK / "ds_aug"
+    if not (_aug_root / "train" / "images").exists():
+        print(f"baking {OFFLINE_AUG_MULT} extra copies per training image")
+        _st = augment_split(DATA_ROOT / "train", _aug_root / "train", OFFLINE_AUG_MULT, seed=0)
+        for _sp in ("valid", "test"):
+            if (DATA_ROOT / _sp).is_dir():
+                augment_split(DATA_ROOT / _sp, _aug_root / _sp, 0, seed=0)
+        shutil.copy2(DATA_YAML, _aug_root / "data.yaml")
+        _want = _st["originals"] * (1 + OFFLINE_AUG_MULT)
+        _got = len(list((_aug_root / "train" / "images").iterdir()))
+        assert _got == _want, f"expected {_want} augmented train images, got {_got}"
+        print(f"  {_st['originals']} -> {_got} train images, "
+              f"{_st['boxes_dropped']} boxes dropped for warping out of frame")
+    # Everything downstream reads DATA_ROOT, so pointing it here is the whole
+    # switch -- the checks, oversampling and training all follow automatically.
+    DATA_ROOT = _aug_root
+    DATA_YAML = DATA_ROOT / "data.yaml"
+    _c = _y.safe_load(DATA_YAML.read_text())
+    for _k, _sub in (("train", "train"), ("val", "valid"), ("test", "test")):
+        if (DATA_ROOT / _sub / "images").exists():
+            _c[_k] = str(DATA_ROOT / _sub / "images")
+    DATA_YAML.write_text(_y.safe_dump(_c))
+    print(f"training on the augmented copy: {DATA_ROOT}")
+else:
+    print("OFFLINE_AUG_MULT = 0 -- live augmentation only (the usual case)")
 
 # %% [Cell 4] Dataset checks + rare-class oversampling
 # Everything here is cheap and runs BEFORE any GPU time is spent.
