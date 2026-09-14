@@ -6,6 +6,10 @@ Performance targets:
   3300×2550 : < 10s
 """
 import os
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 import numpy as np
 from typing import Callable, Tuple, Dict, Optional
 from PIL import Image
@@ -23,6 +27,9 @@ from .conflict import detect_conflicts
 from .reencoding import reencode, enforce_rg_separation, _simulate_lab_center
 from .metrics import compute_metrics
 from .auto_clusters import estimate_n_clusters
+
+
+_CHROMA_SHIFT_RETAIN = 0.15
 
 
 def _legacy_reencoding_requested(explicit: Optional[bool] = None) -> bool:
@@ -357,7 +364,7 @@ def run_full_pipeline(
         shifts = np.zeros_like(shifts)
 
     if legacy:
-        chroma_retain = 0.15
+        chroma_retain = _CHROMA_SHIFT_RETAIN
     else:
         from .reencoding_mild import MILD_CHROMA_RETAIN
         chroma_retain = MILD_CHROMA_RETAIN

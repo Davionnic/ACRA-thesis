@@ -62,7 +62,7 @@ def test_pillow_can_actually_open_heic():
     )
 
 
-def test_auth_is_off_by_default():
+def test_auth_is_off_by_default(monkeypatch):
     """A missing SKIP_AUTH must not disable authentication.
 
     The default used to be "true", so any deployment that forgot to set the
@@ -71,15 +71,16 @@ def test_auth_is_off_by_default():
     """
     import os
     import importlib
+    import dotenv
     import main as _main
 
-    saved = os.environ.pop("SKIP_AUTH", None)
+    monkeypatch.delenv("SKIP_AUTH", raising=False)
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: None)
     try:
         importlib.reload(_main)
         assert _main.SKIP_AUTH is False, (
             "SKIP_AUTH defaults to on -- an unset variable disables auth."
         )
     finally:
-        if saved is not None:
-            os.environ["SKIP_AUTH"] = saved
+        monkeypatch.undo()
         importlib.reload(_main)
