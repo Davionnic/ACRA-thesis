@@ -45,6 +45,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import httpx
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -209,13 +210,34 @@ def _img_to_jpeg_bytes(img_np: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
+def _sb_retry(fn, *args, **kwargs):
+    """Retry a Supabase call once if the connection was already dead.
+
+    _sb_client (_get_sb) is created ONCE and its underlying httpx connections
+    are kept alive and reused for the server's entire lifetime. Supabase can
+    close an idle one from its side at any moment; the next request to reuse
+    it fails before a single byte reaches Supabase, as
+    httpx.RemoteProtocolError("Server disconnected without sending a
+    response") -- exactly what a batch job reported. It is not a real
+    failure of that request: httpx drops the dead connection and opens a
+    fresh one on retry, and a batch is exactly when this bites, since several
+    uploads fire back to back and one lands on a connection that went stale
+    between jobs.
+    """
+    try:
+        return fn(*args, **kwargs)
+    except httpx.TransportError:
+        return fn(*args, **kwargs)
+
+
 def _upload_image(img_np: np.ndarray, storage_path: str) -> str:
     data = _img_to_jpeg_bytes(img_np)
     if USE_LOCAL:
         local_store.save_image(STATIC_DIR, storage_path, data)
         return local_store.public_url(BASE_URL, storage_path)
     sb = _get_sb()
-    sb.storage.from_(STORAGE_BUCKET).upload(
+    _sb_retry(
+        sb.storage.from_(STORAGE_BUCKET).upload,
         path=storage_path,
         file=data,
         file_options={"content-type": "image/jpeg", "upsert": "true"},
@@ -244,7 +266,7 @@ def _insert_row(table: str, row: dict) -> None:
         else:
             raise ValueError(f"Unknown table: {table}")
         return
-    _get_sb().table(table).insert(row).execute()
+    _sb_retry(_get_sb().table(table).insert(row).execute)
 
 
 async def _to_thread(fn, *args):
