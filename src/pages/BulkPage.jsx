@@ -9,7 +9,7 @@ import {
   Layers, UploadCloud, X, CheckCircle, AlertCircle,
   Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp, RefreshCw,
 } from 'lucide-react'
-import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigured } from '../lib/api'
+import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus, isApiConfigured } from '../lib/api'
 import { useBulk, MAX_FILES, MAX_BYTES } from '../lib/BulkContext'
 import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
 
@@ -217,16 +217,16 @@ function QueueRow({ item, onRemove, isRunning }) {
         <>
           <div className="px-4 py-3 bg-bg-elevated border-t border-border-subtle grid grid-cols-1 xs:grid-cols-3 gap-3">
             {[
-              { label: 'ΔE Improvement',    value: item.result.metrics.delta_e_improvement?.toFixed(1),               pass: passesDeImprovement(item.result.metrics) },
-              { label: 'Conflicts Resolved', value: `${(item.result.metrics.conflict_resolution_rate * 100).toFixed(0)}%`, pass: passesResolution(item.result.metrics) },
-              { label: 'Naturalness (ΔE₀₀)',        value: item.result.metrics.naturalness_preservation?.toFixed(1),           pass: passesNaturalness(item.result.metrics) },
-            ].map(({ label, value, pass }) => (
+              { label: 'ΔE Improvement',    value: item.result.metrics.delta_e_improvement?.toFixed(1),               pass: passesDeImprovement(item.result.metrics), limited: false },
+              { label: 'Conflicts Resolved', value: `${(item.result.metrics.conflict_resolution_rate * 100).toFixed(0)}%`, pass: passesResolution(item.result.metrics), limited: resolutionStatus(item.result.metrics) === 'limited' },
+              { label: 'Naturalness (ΔE₀₀)',        value: item.result.metrics.naturalness_preservation?.toFixed(1),           pass: passesNaturalness(item.result.metrics), limited: false },
+            ].map(({ label, value, pass, limited }) => (
               <div key={label} className="flex flex-col gap-0.5">
                 <span className="text-xs text-text-muted">{label}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-sm font-medium text-text-primary">{value ?? '-'}</span>
-                  <span className={`text-xs font-medium ${pass ? 'text-sky-400' : 'text-orange-400'}`}>
-                    {pass ? 'Pass' : 'Fail'}
+                  <span className={`text-xs font-medium ${pass ? 'text-sky-400' : limited ? 'text-amber-400' : 'text-orange-400'}`}>
+                    {pass ? 'Pass' : limited ? 'Limited' : 'Fail'}
                   </span>
                 </div>
               </div>
