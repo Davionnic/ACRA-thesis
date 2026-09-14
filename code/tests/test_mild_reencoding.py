@@ -93,6 +93,35 @@ def test_detect_conflicts_after_reencode_finds_new_pair():
     assert (0, 2) in found_after or (2, 0) in found_after, found_after
 
 
+def test_resolution_rate_is_honest_when_pair_still_flagged():
+    """A pair still flagged after the mix must NOT count as resolved.
+
+    Regression: the metric used to count a pair resolved on de_post >= 20 even
+    when the same detector still flagged it, printing 100% while the colors
+    still collapsed.
+    """
+    from pipeline.metrics import compute_metrics
+    from pipeline.cvd_simulation import get_simulation_matrix
+    from pipeline.reencoding import _simulate_lab_center
+
+    red = np.array([62.0, 45.0, 20.0])
+    green = np.array([60.0, -42.0, 20.0])
+    centers = np.stack([red, green])
+    sim = _simulate_lab_center(centers, get_simulation_matrix(0.8, "deutan"))
+    img = np.zeros((40, 40, 3), dtype=np.float64)
+    img[..., :] = centers[0]
+
+    m = compute_metrics(
+        img, img, 0.8, "deutan",
+        centers_orig=centers, centers_sim=sim,
+        centers_corr=centers,  # unchanged: pair must still be flagged
+        cluster_weights=np.array([0.5, 0.5]),
+    )
+    assert m["n_conflicts_total"] == 1
+    assert m["conflict_resolution_rate"] == 0.0
+    assert m["conflict_diagnostics"]["unresolved_pairs"] == [[0, 1]]
+
+
 def test_rescan_and_reencode_mild_runs_second_pass():
     """After fixing only pink-green, rescan should handle leftovers without exploding L*."""
     orig = np.array([
