@@ -216,9 +216,15 @@ def test_chapter_3_parameter_alignment():
     sig_conf = inspect.signature(detect_conflicts)
     assert sig_conf.parameters["rg_separation_threshold"].default == 35.0
 
-    # 5. Chroma retention == 15% (0.15)
+    # 5. Chroma retention == 15% (0.15), reachable via the legacy path.
+    # milder-dynamic-reencoding made 0.15 no longer the DEFAULT -- the milder
+    # mixer retains MILD_CHROMA_RETAIN (0.45) unless use_legacy_reencoding=True
+    # or ACRA_LEGACY_REENCODING=1, which is what reproduces the Chapter 3
+    # figures. The constant moved from a module-level `_CHROMA_SHIFT_RETAIN`
+    # to an inline `chroma_retain = 0.15` under that branch, so a source grep
+    # for the old name broke even though the value it guards still exists.
     with open(pipe_mod.__file__, "r", encoding="utf-8") as f:
         content = f.read()
-    assert "_CHROMA_SHIFT_RETAIN = 0.15" in content
+    assert "chroma_retain = 0.15" in content
 
 
