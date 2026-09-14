@@ -1,10 +1,32 @@
-import React, { useEffect, useRef, useCallback, useId } from 'react'
+import React, { useEffect, useRef, useCallback, useId, useState } from 'react'
 import { X } from 'lucide-react'
+
+// Keep the exit animation under this many ms so onClose never feels locked
+// out -- the panel is unmounted only after its mirrored exit path finishes.
+const EXIT_MS = 220
 
 export function Modal({ open, onClose, title, children, className = '' }) {
   const titleId = useId()
   const overlayRef = useRef(null)
   const panelRef = useRef(null)
+
+  // Stay mounted through the exit animation. If `open` flips back true
+  // mid-exit the enter animation simply restarts, so the dialog is never
+  // trapped finishing a close before it can reopen (interruptibility).
+  const [render, setRender] = useState(open)
+  const [exiting, setExiting] = useState(false)
+
+  useEffect(() => {
+    let timer
+    if (open) {
+      setRender(true)
+      setExiting(false)
+    } else if (render) {
+      setExiting(true)
+      timer = setTimeout(() => { setRender(false); setExiting(false) }, EXIT_MS)
+    }
+    return () => clearTimeout(timer)
+  }, [open, render])
 
   const handleKeyDown = useCallback(
     (e) => {
@@ -44,12 +66,15 @@ export function Modal({ open, onClose, title, children, className = '' }) {
     }
   }, [open, handleKeyDown])
 
-  if (!open) return null
+  if (!render) return null
 
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className={[
+        'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
+        exiting ? 'modal-overlay-exit' : 'modal-overlay-enter',
+      ].join(' ')}
       onClick={(e) => { if (e.target === overlayRef.current) onClose() }}
     >
       <div
@@ -58,7 +83,8 @@ export function Modal({ open, onClose, title, children, className = '' }) {
         aria-modal="true"
         aria-labelledby={titleId}
         className={[
-          'bg-bg-surface border border-border-default rounded-xl shadow-card w-full max-w-md animate-fade-in',
+          'bg-bg-surface border border-border-default rounded-xl shadow-card w-full max-w-md',
+          exiting ? 'modal-panel-exit' : 'modal-panel-enter',
           className,
         ].join(' ')}
       >
@@ -68,7 +94,7 @@ export function Modal({ open, onClose, title, children, className = '' }) {
           </h2>
           <button
             onClick={onClose}
-            className="text-text-muted hover:text-text-primary transition-colors p-1 rounded"
+            className="pressable pressable-icon text-text-muted hover:text-text-primary p-1 rounded"
             aria-label="Close dialog"
           >
             <X size={18} />
