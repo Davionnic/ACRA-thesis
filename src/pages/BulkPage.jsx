@@ -13,6 +13,7 @@ import { passesDeImprovement, passesResolution, passesNaturalness, isApiConfigur
 import { useBulk, MAX_FILES, MAX_BYTES } from '../lib/BulkContext'
 import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
 import { useToast } from '../components/ui/Toast'
+import { ViewPicker } from '../components/ui/ViewPicker'
 import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
 
 function fmtEta(seconds) {
@@ -347,14 +348,11 @@ export default function BulkPage() {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {done > 0 && (
-                  <select
+                  <ViewPicker
                     value={downloadView}
-                    onChange={(e) => setDownloadView(e.target.value)}
-                    aria-label="Which view to download"
-                    className="h-8 rounded-md bg-bg-surface border border-border-default text-xs text-text-primary px-2"
-                  >
-                    {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
-                  </select>
+                    options={VIEWS}
+                    onChange={setDownloadView}
+                  />
                 )}
                 {done > 0 && (
                   <Button variant="secondary" size="sm" onClick={() => downloadAll(downloadView)}>
@@ -442,14 +440,11 @@ export default function BulkPage() {
                   )}
                   {done > 0 && (
                     <>
-                      <select
+                      <ViewPicker
                         value={downloadView}
-                        onChange={(e) => setDownloadView(e.target.value)}
-                        aria-label="Which view to download"
-                        className="h-8 rounded-md bg-bg-surface border border-border-default text-xs text-text-primary px-2"
-                      >
-                        {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
-                      </select>
+                        options={VIEWS}
+                        onChange={setDownloadView}
+                      />
                       <Button variant="primary" size="sm" onClick={() => downloadAll(downloadView)}>
                         <Download size={14} aria-hidden="true" />
                         Download all
