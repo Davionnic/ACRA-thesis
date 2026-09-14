@@ -15,6 +15,15 @@ when YOLO finds nothing, ensuring check/X marks are always captured.
 Uses onnxruntime directly - no ultralytics / PyTorch dependency.
 """
 
+import os
+import threading
+
+# See main.py: the second image used to kill the process on Windows.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -27,6 +36,9 @@ except AttributeError:
     _RESAMPLE_NEAREST = Image.NEAREST
 
 _MODEL_CACHE: dict = {}
+# One Run() at a time. The CPU provider is not safe to call from the request
+# thread pool in parallel, and a crash there takes the whole server down.
+_INFER_LOCK = threading.Lock()
 _CODE_DIR = Path(__file__).resolve().parent.parent
 _MODEL_CANDIDATES = ("acra_medium_v7_best.onnx",)
 
@@ -69,6 +81,13 @@ def _load_model(model_path: str):
         import onnxruntime as ort
         opts = ort.SessionOptions()
         opts.log_severity_level = 3  # suppress onnxruntime warnings
+        # One intra-op thread, no memory arena. Reusing the arena across
+        # requests is what access-violated on the second image on Windows.
+        opts.intra_op_num_threads = 1
+        opts.inter_op_num_threads = 1
+        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        opts.enable_cpu_mem_arena = False
+        opts.enable_mem_pattern = False
         _MODEL_CACHE[model_path] = ort.InferenceSession(
             model_path,
             sess_options=opts,
@@ -445,7 +464,8 @@ def _get_yolo_masks(
     input_size = imgsz or _model_size or 640
     blob, scale, pad_x, pad_y = _preprocess(img_uint8, input_size)
     input_name = session.get_inputs()[0].name
-    raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, anchors]
+    with _INFER_LOCK:
+        raw_output = session.run(None, {input_name: blob})[0]  # [1, 4+nc, anchors]
     id_to_name = _get_class_names(session)
     det_boxes, det_confs, det_names = _postprocess(
         raw_output, conf_threshold, 0.45, scale, pad_x, pad_y, h, w, id_to_name
