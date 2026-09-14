@@ -164,9 +164,11 @@ def run_full_pipeline(
     # rescale and the blue-yellow orthogonal shift (scaled by 0.5 per step, so
     # the max ortho move equals this value). Was 10.0 -- the thesis cap -- but
     # at full budget a separated green drifted far enough down b* to read as
-    # BLUE in the deuteranopia view. 7.0 keeps the separation while staying
-    # visibly hue-faithful (and still under the documented <=10 cap).
-    max_delta_chroma: float = 7.0,
+    # BLUE in the deuteranopia view. Measured on the failing demo image:
+    # 7.0 drops conflict resolution to 3/4 (under the 80% gate) because a
+    # red-green pair needs the chroma room to reach its simulated L* exit;
+    # 8.0 restores 4/4 with naturalness unchanged (0.59 vs 0.66, gate is 12).
+    max_delta_chroma: float = 8.0,
     refinement_passes: int = 3,
     use_legacy_reencoding: Optional[bool] = None,
 ) -> Tuple[np.ndarray, Dict]:
