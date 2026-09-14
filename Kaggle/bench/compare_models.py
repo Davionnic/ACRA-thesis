@@ -17,6 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "Kaggle" / "bench"
+
+# Which split to score against. "data" is the clean scans everything so far was
+# measured on; "data-rough" is the SAME 50 images degraded to look like a phone
+# photo of a poster (see data-rough/data.yaml). Set by --split; the results file
+# is named after it so a rough score can never overwrite a clean one.
+SPLIT = "data"
 DATA = BENCH / "data.yaml"
 CLASSES = ["exclude-person", "roi-color", "roi-object", "roi-symbol", "roi-text"]
 
@@ -111,7 +117,7 @@ THREADS = 2           # what the free Hugging Face Space actually gets
 def check_split() -> None:
     """Fail loudly if the test split isn't the one we think it is."""
     counts: dict[int, int] = {}
-    labels = sorted((BENCH / "data" / "test" / "labels").glob("*.txt"))
+    labels = sorted((BENCH / SPLIT / "test" / "labels").glob("*.txt"))
     for f in labels:
         for line in f.read_text().splitlines():
             if line.strip():
@@ -182,14 +188,14 @@ def _dataset_for_order(order: list[str]) -> Path:
     if not lbl_out.exists():
         lbl_out.mkdir(parents=True)
         img_out.mkdir(parents=True)
-        for f in (BENCH / "data" / "test" / "labels").glob("*.txt"):
+        for f in (BENCH / SPLIT / "test" / "labels").glob("*.txt"):
             out = []
             for line in f.read_text().splitlines():
                 p = line.split()
                 if p:
                     out.append(" ".join([str(to_new[int(p[0])])] + p[1:]))
             (lbl_out / f.name).write_text("\n".join(out) + ("\n" if out else ""))
-        for f in (BENCH / "data" / "test" / "images").iterdir():
+        for f in (BENCH / SPLIT / "test" / "images").iterdir():
             shutil.copy(f, img_out / f.name)
 
     yaml = root / "data.yaml"
@@ -243,7 +249,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="comma-separated model names")
     ap.add_argument("--skip-latency", action="store_true")
+    ap.add_argument("--split", default="data", choices=["data", "data-rough"],
+                    help="data = clean scans (default); data-rough = the same 50 "
+                         "images as phone photos")
     args = ap.parse_args()
+
+    global SPLIT, DATA
+    SPLIT = args.split
+    DATA = BENCH / SPLIT / "data.yaml" if SPLIT != "data" else BENCH / "data.yaml"
 
     check_split()
     wanted = set(args.only.split(",")) if args.only else None
@@ -267,7 +280,7 @@ def main() -> None:
     # away every other model's numbers -- including runs whose weights are no
     # longer on this machine and would have to be re-downloaded and re-scored.
     # A model scored again simply replaces its own row.
-    out_path = BENCH / "results.json"
+    out_path = BENCH / ("results.json" if SPLIT == "data" else f"results-{SPLIT}.json")
     previous = {}
     if out_path.exists():
         try:
