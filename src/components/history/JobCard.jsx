@@ -1,6 +1,6 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { passesDeImprovement, passesResolution, passesNaturalness } from '../../lib/api'
+import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus } from '../../lib/api'
 import { Card } from '../ui/Card'
 import { Badge } from '../ui/Badge'
 import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdown'
@@ -19,18 +19,22 @@ function timeAgo(iso) {
 
 function MetricDots({ metrics }) {
   if (!metrics) return null
+  // Middle dot uses the three-tier resolution status so a naturalness-limited
+  // run reads amber instead of a hard red.
   const checks = [
-    passesDeImprovement(metrics),
-    passesResolution(metrics),
-    passesNaturalness(metrics),
+    { pass: passesDeImprovement(metrics), limited: false },
+    { pass: passesResolution(metrics), limited: resolutionStatus(metrics) === 'limited' },
+    { pass: passesNaturalness(metrics), limited: false },
   ]
   return (
     <div className="flex items-center gap-1" aria-label="Metric summary">
-      {checks.map((pass, i) => (
+      {checks.map((c, i) => (
         <span
           key={i}
-          className={`w-2 h-2 rounded-full ${pass ? 'bg-sky-400' : 'bg-orange-400'}`}
-          aria-label={pass ? 'Pass' : 'Fail'}
+          className={`w-2 h-2 rounded-full ${
+            c.pass ? 'bg-sky-400' : c.limited ? 'bg-amber-400' : 'bg-orange-400'
+          }`}
+          aria-label={c.pass ? 'Pass' : c.limited ? 'Limited' : 'Fail'}
         />
       ))}
     </div>

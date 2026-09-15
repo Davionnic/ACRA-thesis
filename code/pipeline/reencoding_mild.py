@@ -41,6 +41,11 @@ MILD_MAX_CHROMA_STEP = 10.0
 MILD_SOFT_L_BUDGET = 6.0
 
 
+def _is_any_green(c: np.ndarray) -> bool:
+    """True for any green shade (a* < -2 and b* > 0)."""
+    return float(c[1]) < -2.0 and float(c[2]) > 0.0
+
+
 def _delivered(centers: np.ndarray, original: np.ndarray) -> np.ndarray:
     """Centers as they actually ship: L* moves in full, a*/b* keep only 45%.
 
@@ -117,8 +122,10 @@ def reencode_mild(
     # pairs get up to +/-11 each; other pairs stay on the soft 6-point nudge.
     dark_steps = np.array([0.0, -2.0, -4.0, -6.0])
     light_steps = np.array([0.0, 2.0, 4.0, 6.0])
-    rg_dark_steps = np.array([0.0, -3.0, -6.0, -8.0, -11.0])
-    rg_light_steps = np.array([0.0, 3.0, 6.0, 8.0, 11.0])
+    rg_dark_steps = np.array([0.0, -3.0, -6.0, -8.0, -10.0, -12.0])
+    rg_light_steps = np.array([0.0, 3.0, 6.0, 8.0, 10.0, 12.0])
+    single_rg_steps_dark = np.array([0.0, -4.0, -8.0, -12.0, -16.0, -20.0, -22.0])
+    single_rg_steps_light = np.array([0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 22.0])
     RG_L_GAP_EXIT = 22.0
     neutral_chroma = [1.0]
     red_chroma = [1.0, 1.08] if allow_chroma_shift else neutral_chroma
@@ -180,7 +187,7 @@ def reencode_mild(
                 dark_chroma_options = other_chroma
                 light_chroma_options = other_chroma
 
-            pair_l_cap = RG_L_GAP_EXIT / 2.0 if is_rg_pair else MILD_SOFT_L_BUDGET
+            pair_l_cap = min(l_cap, 12.0) if is_rg_pair else MILD_SOFT_L_BUDGET
             dark_l_budget = light_l_budget = min(l_cap, pair_l_cap)
             dark_base = modified_centers[dark_idx]
             light_base = modified_centers[light_idx]
@@ -188,10 +195,32 @@ def reencode_mild(
                 pair_dark_steps = np.array([0.0])
                 dark_chroma_options = neutral_chroma
                 dark_l_budget = 0.0
+                if is_rg_pair and not protected[light_idx]:
+                    light_l_budget = min(float(max_delta_l), RG_L_GAP_EXIT)
+                    pair_light_steps = single_rg_steps_light
             if protected[light_idx]:
                 pair_light_steps = np.array([0.0])
                 light_chroma_options = neutral_chroma
                 light_l_budget = 0.0
+                if is_rg_pair and not protected[dark_idx]:
+                    dark_l_budget = min(float(max_delta_l), RG_L_GAP_EXIT)
+                    pair_dark_steps = single_rg_steps_dark
+
+            conflict_set = set(conflict_pairs)
+            unconflicted_dark = [
+                idx for idx in range(len(modified_centers))
+                if idx != dark_idx and idx != light_idx
+                and (min(dark_idx, idx), max(dark_idx, idx)) not in conflict_set
+                and not protected[idx]
+            ]
+            unconflicted_light = [
+                idx for idx in range(len(modified_centers))
+                if idx != dark_idx and idx != light_idx
+                and (min(light_idx, idx), max(light_idx, idx)) not in conflict_set
+                and not protected[idx]
+            ]
+            del_current = _delivered(modified_centers, original_centers)
+            sim_current = _simulate_lab_center(del_current, sim_matrix)
 
             best_score = -np.inf
             best_dark = dark_base.copy()
@@ -213,6 +242,12 @@ def reencode_mild(
                                 if abs(float(cand_dark[0]) - orig_dark_l) > dark_l_budget:
                                     continue
                                 if abs(float(cand_light[0]) - orig_light_l) > light_l_budget:
+                                    continue
+
+                                # Normal-vision naturalness: green must NEVER be pushed down b* into blue/cyan.
+                                if _is_any_green(original_centers[dark_idx]) and (cand_dark[2] < original_centers[dark_idx][2] - 0.5 or cand_dark[2] < 6.0):
+                                    continue
+                                if _is_any_green(original_centers[light_idx]) and (cand_light[2] < original_centers[light_idx][2] - 0.5 or cand_light[2] < 6.0):
                                     continue
 
                                 # Judge candidates at DELIVERED strength (chroma
@@ -263,6 +298,14 @@ def reencode_mild(
                                 score -= max(0.0, mean_drift - 12.0) * 8.0
                                 score -= _clipping_penalty(cand_dark) * 8.0
                                 score -= _clipping_penalty(cand_light) * 8.0
+                                for nb_idx in unconflicted_dark:
+                                    de_nb = delta_e_fn(sim_dark, sim_current[nb_idx])
+                                    if de_nb < 16.0:
+                                        score -= (16.0 - de_nb) * 20.0
+                                for nb_idx in unconflicted_light:
+                                    de_nb = delta_e_fn(sim_light, sim_current[nb_idx])
+                                    if de_nb < 16.0:
+                                        score -= (16.0 - de_nb) * 20.0
                                 if score > best_score:
                                     best_score = score
                                     best_dark = cand_dark
@@ -356,11 +399,11 @@ def enforce_rg_separation_mild(
     # Preserve current polarity (green above red by convention when tied).
     red_down = gap >= 0.0
 
-    def _shift_group(indices: List[int], amount: float, down: bool) -> float:
+    def _shift_group(indices: List[int], amount: float, down: bool, current_cap: float = cap) -> float:
         spent = 0.0
         for i in indices:
-            lo = max(l_min, float(orig[i, 0]) - cap)
-            hi = min(l_max, float(orig[i, 0]) + cap)
+            lo = max(l_min, float(orig[i, 0]) - current_cap)
+            hi = min(l_max, float(orig[i, 0]) + current_cap)
             new_l = float(out[i, 0]) - amount if down else float(out[i, 0]) + amount
             new_l = float(np.clip(new_l, lo, hi))
             spent += abs(new_l - float(out[i, 0]))
@@ -370,12 +413,14 @@ def enforce_rg_separation_mild(
     # Split the shortfall across whichever sides are free to move.
     if red_free and green_free:
         half = shortfall / 2.0
-        _shift_group(red_free, half, down=red_down)
-        _shift_group(green_free, half, down=not red_down)
+        _shift_group(red_free, half, down=red_down, current_cap=cap)
+        _shift_group(green_free, half, down=not red_down, current_cap=cap)
     elif red_free:
-        _shift_group(red_free, shortfall, down=red_down)
+        single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
+        _shift_group(red_free, shortfall, down=red_down, current_cap=single_cap)
     else:
-        _shift_group(green_free, shortfall, down=not red_down)
+        single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
+        _shift_group(green_free, shortfall, down=not red_down, current_cap=single_cap)
     return out
 
 

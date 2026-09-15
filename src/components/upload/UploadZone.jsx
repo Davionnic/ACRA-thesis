@@ -182,10 +182,12 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
           }
         }}
         className={[
-          'relative flex items-center justify-center gap-4 border-2 border-dashed rounded-lg px-5 cursor-pointer transition-colors duration-150',
+          // While a file hovers over the zone it grows a touch -- the UI
+          // hints in the direction of the gesture, toward the drop.
+          'relative flex items-center justify-center gap-4 border-2 border-dashed rounded-lg px-5 cursor-pointer transition-all duration-200',
           grow ? 'flex-1 min-h-[132px] max-h-[260px]' : 'py-6',
           dragging
-            ? 'border-primary bg-primary/5'
+            ? 'border-primary bg-primary/5 scale-[1.01]'
             : 'border-border-default hover:border-primary/50 hover:bg-bg-elevated',
           disabled ? 'opacity-50 cursor-not-allowed' : '',
         ].join(' ')}
@@ -228,9 +230,9 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         }}
         disabled={disabled || busy}
         className={[
-          'mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg',
+          'pressable mt-3 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-lg',
           'border border-border-default bg-bg-elevated text-sm font-medium text-text-primary',
-          'hover:border-primary/50 active:bg-primary/10 transition-colors',
+          'hover:border-primary/50 active:bg-primary/10',
           disabled || busy ? 'opacity-50 cursor-not-allowed' : '',
         ].join(' ')}
       >

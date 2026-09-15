@@ -178,7 +178,7 @@ export function ImageViewer({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(z - 0.25, 0.25))}
-            className="p-2.5 sm:p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors touch-manipulation"
+            className="p-2.5 sm:p-1.5 rounded-lg pressable pressable-icon bg-white/10 hover:bg-white/20 text-white touch-manipulation"
             aria-label="Zoom out"
           >
             <ZoomOut size={18} />
@@ -189,7 +189,7 @@ export function ImageViewer({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(z + 0.25, 5))}
-            className="p-2.5 sm:p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors touch-manipulation"
+            className="p-2.5 sm:p-1.5 rounded-lg pressable pressable-icon bg-white/10 hover:bg-white/20 text-white touch-manipulation"
             aria-label="Zoom in"
           >
             <ZoomIn size={18} />
@@ -197,7 +197,7 @@ export function ImageViewer({
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="p-2.5 sm:p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors ml-0.5 touch-manipulation"
+            className="p-2.5 sm:p-1.5 rounded-lg pressable pressable-icon bg-white/10 hover:bg-white/20 text-white ml-0.5 touch-manipulation"
             aria-label="Reset zoom"
             title="Reset zoom"
           >
@@ -211,7 +211,7 @@ export function ImageViewer({
         <button
           type="button"
           onClick={close}
-          className="p-2.5 sm:p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors shrink-0 touch-manipulation"
+          className="p-2.5 sm:p-1.5 rounded-lg pressable pressable-icon bg-white/10 hover:bg-white/20 text-white shrink-0 touch-manipulation"
           aria-label="Close"
         >
           <X size={20} />
