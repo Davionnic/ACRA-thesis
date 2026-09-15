@@ -29,10 +29,21 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
+
+# The augmenter is pasted into the notebook rather than uploaded, so the rough
+# split is built on Kaggle by the exact code its tests cover. Everything from
+# `def main(` down is dropped: in a notebook __name__ IS "__main__", so its
+# argparse entry point would fire and eat the kernel's argv.
+_AUG_SRC = (HERE / "augment_offline.py").read_text(encoding="utf-8")
+_AUG_SRC = _AUG_SRC[:_AUG_SRC.index("def main(")]
+# A __future__ import is only legal as a file's FIRST statement; pasted into the
+# middle of a cell it is a SyntaxError, and ast.parse does not catch it.
+_AUG_SRC = re.sub(r"(?m)^from __future__ import .*$", "", _AUG_SRC).rstrip()
 OWNER = os.environ.get("KAGGLE_OWNER", "johnandreimartinez")
 RUNS = sys.argv[1:] or ["v33", "v34"]
 SLUG = "score-" + "-".join(RUNS)
@@ -125,6 +136,37 @@ print(f"roi-text in key: kept {kept}, dropped {dropped} "
       f"({dropped/max(kept+dropped,1)*100:.1f}% grey)")
 FILTY = make_yaml(FILT, "filtered")
 
+# --- third split: the SAME 50 images as a phone photo -----------------------
+# bench/data is clean scans. A model that got better at glare and off-angle
+# shots scores no better there, so without this the improvement is invisible
+# and gets thrown away as a failed experiment.
+#
+# Seed 99 and one roll per image is exactly what Kaggle/bench/make_rough_split.py
+# does locally, so the two splits are the same pictures, not merely similar.
+__AUGMENTER__
+
+import random as _random
+ROUGH = TMP / "rough"
+if ROUGH.exists():
+    shutil.rmtree(ROUGH)
+(ROUGH / "test" / "images").mkdir(parents=True)
+(ROUGH / "test" / "labels").mkdir(parents=True)
+_kept = _in = 0
+for _ip in sorted(TEST.iterdir()):
+    if _ip.suffix.lower() not in IMG_EXT:
+        continue
+    _boxes = read_labels(ROOT / "test" / "labels" / (_ip.stem + ".txt"))
+    _in += len(_boxes)
+    with Image.open(_ip) as _im:
+        _aug, _ab = augment_once(_im.convert("RGB"), _boxes, _random.Random(f"99:{_ip.name}"))
+    check_boxes(_ab, _ip.name)
+    _aug.save(ROUGH / "test" / "images" / (_ip.stem + ".jpg"), quality=92)
+    write_labels(ROUGH / "test" / "labels" / (_ip.stem + ".txt"), _ab)
+    _kept += len(_ab)
+print(f"rough split: {len(list((ROUGH/'test'/'images').iterdir()))} images, "
+      f"{_kept} of {_in} boxes survived the warp")
+ROUGHY = make_yaml(ROUGH, "rough")
+
 # --- score every stage of every run, both keys ------------------------------
 rows = []
 for run in RUNS:
@@ -135,7 +177,7 @@ for run in RUNS:
         ck = torch.load(w, map_location="cpu", weights_only=False)
         sz = (ck.get("train_args") or {}).get("imgsz") or 1536
         sz = int(sz[0] if isinstance(sz, (list, tuple)) else sz)
-        for tag, data in (("original", ORIG), ("text-filtered", FILTY)):
+        for tag, data in (("clean", ORIG), ("text-filtered", FILTY), ("rough-photo", ROUGHY)):
             r = YOLO(str(w), task="detect").val(data=str(data), imgsz=sz,
                                                 split="test", verbose=False,
                                                 plots=False)
@@ -159,11 +201,14 @@ print("\\nbaselines on this same split: v17 0.8205, v27 0.8558, v31 0.6896")
 VDIR.mkdir(parents=True, exist_ok=True)
 nb = {
     "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None,
-               "outputs": [], "source": CODE.replace("__RUNS__", repr(RUNS))}],
+               "outputs": [], "source": CODE.replace("__RUNS__", repr(RUNS))
+                                            .replace("__AUGMENTER__", _AUG_SRC)}],
     "metadata": {"kernelspec": {"language": "python", "display_name": "Python 3",
                                 "name": "python3"}},
     "nbformat": 4, "nbformat_minor": 4,
 }
+# compile(), not ast.parse(): only compile() rejects a misplaced __future__.
+compile("".join(nb["cells"][0]["source"]), "score.ipynb", "exec")
 (VDIR / "score.ipynb").write_text(json.dumps(nb, indent=1), encoding="utf-8")
 (VDIR / "kernel-metadata.json").write_text(json.dumps({
     "id": f"{OWNER}/{SLUG}",
