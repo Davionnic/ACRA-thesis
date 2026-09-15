@@ -111,7 +111,9 @@ function RailItem({ to, icon: Icon, label }) {
       } : {}}
       className={({ isActive }) =>
         [
-          'relative flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-150',
+          // pressable pressable-icon: instant scale on pointer-down, settles
+          // back on the spring curve (see index.css).
+          'pressable pressable-icon relative flex items-center justify-center w-10 h-10 rounded-lg',
           isActive
             ? 'text-primary'
             : 'text-text-muted hover:text-text-secondary hover:bg-bg-elevated',
@@ -145,7 +147,7 @@ function TabItem({ to, icon: Icon, short }) {
       to={to}
       className={({ isActive }) =>
         [
-          'flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg transition-colors min-w-0 flex-1',
+          'pressable pressable-icon flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg min-w-0 flex-1',
           isActive ? 'text-primary' : 'text-text-muted active:text-text-primary',
         ].join(' ')
       }
@@ -156,7 +158,8 @@ function TabItem({ to, icon: Icon, short }) {
             <span className="absolute -top-0.5 w-1 h-1 rounded-full bg-primary" aria-hidden="true" />
           )}
           <Icon size={20} aria-hidden="true" />
-          <span className="text-[10px] font-medium leading-none hidden xs:block truncate max-w-full px-0.5">{short}</span>
+          {/* tiny text gets slightly positive tracking for legibility */}
+          <span className="text-[10px] font-medium leading-none tracking-tiny hidden xs:block truncate max-w-full px-0.5">{short}</span>
         </div>
       )}
     </NavLink>
@@ -194,12 +197,11 @@ export function AppShell({ children }) {
       </a>
 
       {/* ── Top bar (md+) ──────────────────────────────────────────────── */}
+      {/* Translucent chrome: the ambient background shows through a blurred
+          material layer instead of an opaque strip (materials & depth). */}
       <header
-        className="hidden md:flex items-center justify-between h-11 px-4 shrink-0 border-b"
-        style={{
-          background: 'linear-gradient(90deg, rgb(var(--bg-elevated) / 0.9) 0%, rgb(var(--bg-surface)) 100%)',
-          borderColor: 'rgba(255,255,255,0.06)',
-        }}
+        className="material-chrome hidden md:flex items-center justify-between h-11 px-4 shrink-0 border-b"
+        style={{ borderColor: 'rgb(var(--border-default) / 0.5)' }}
       >
         {/* Brand */}
         <div className="flex items-center gap-2.5">
@@ -233,7 +235,7 @@ export function AppShell({ children }) {
             <button
               onClick={toggle}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="p-1 rounded-md text-text-disabled hover:text-text-primary hover:bg-bg-elevated transition-colors"
+              className="pressable pressable-icon p-1 rounded-md text-text-disabled hover:text-text-primary hover:bg-bg-elevated"
             >
               {theme === 'dark'
                 ? <Sun  size={13} aria-hidden="true" />
@@ -246,12 +248,13 @@ export function AppShell({ children }) {
       {/* ── Row: icon rail + content ────────────────────────────────────── */}
       <div className="flex flex-1 overflow-hidden">
 
-        {/* Icon rail (md+) */}
+        {/* Icon rail (md+). Structural region, so it gets a HEAVIER material
+            than the interactive chrome -- material weight encodes hierarchy. */}
         <nav
-          className="hidden md:flex flex-col items-center w-12 shrink-0 border-r pt-3 pb-4 gap-1"
+          className="material-chrome hidden md:flex flex-col items-center w-12 shrink-0 border-r pt-3 pb-4 gap-1"
           style={{
-            background: 'linear-gradient(180deg, rgb(var(--bg-elevated) / 0.5) 0%, rgb(var(--bg-surface)) 100%)',
-            borderRightColor: 'rgba(255,255,255,0.06)',
+            '--chrome-alpha': 0.88,
+            borderRightColor: 'rgb(var(--border-default) / 0.5)',
           }}
           aria-label="Main navigation"
         >
@@ -270,15 +273,14 @@ export function AppShell({ children }) {
           ))}
         </nav>
 
-        {/* Content column */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Content column. `relative` anchors the floating mobile tab bar. */}
+        <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
 
           {/* Mobile top bar */}
           <header
-            className="md:hidden flex items-center justify-between px-4 h-12 shrink-0 border-b"
+            className="material-chrome md:hidden flex items-center justify-between px-4 h-12 shrink-0 border-b"
             style={{
-              background: 'linear-gradient(90deg, rgb(var(--bg-elevated) / 0.8) 0%, rgb(var(--bg-surface)) 100%)',
-              borderColor: 'rgba(255,255,255,0.06)',
+              borderColor: 'rgb(var(--border-default) / 0.5)',
               paddingTop: 'env(safe-area-inset-top, 0px)',
             }}
           >
@@ -294,7 +296,7 @@ export function AppShell({ children }) {
               <button
                 onClick={toggle}
                 aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                className="p-2 rounded-lg text-text-muted hover:text-text-primary transition-colors"
+                className="pressable pressable-icon p-2 rounded-lg text-text-muted hover:text-text-primary"
               >
                 {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
               </button>
@@ -302,29 +304,32 @@ export function AppShell({ children }) {
             </div>
           </header>
 
-          {/* Scrollable page content */}
+          {/* Scrollable page content. On mobile it runs UNDER the floating
+              tab bar, so mobile-clear-tabbar reserves the bar's height. */}
           <main
             id="main-content"
             ref={mainRef}
-            className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col"
+            className="mobile-clear-tabbar flex-1 overflow-y-auto p-4 md:p-8 flex flex-col"
             tabIndex={-1}
-            style={{ outline: 'none', paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+            style={{ outline: 'none' }}
           >
             {/* flex-1 on the content pushes the footer to the bottom when a page
                 is short. Without it the footer sits directly under the content
                 and floats in the middle of an empty screen. */}
             <div className="flex-1">{children}</div>
             <SiteFooter />
-            {/* Spacer so last content clears the fixed-feel of bottom tabs */}
-            <div className="md:hidden h-2" aria-hidden="true" />
           </main>
 
-          {/* ── Mobile bottom tab bar ────────────────────────────────────── */}
+          {/* ── Mobile bottom tab bar ──────────────────────────────────────
+              A floating translucent layer with content scrolling underneath,
+              the way iOS tab bars work -- not an opaque strip that consumes a
+              fixed band of the screen. The hairline top edge is light
+              catching the material. */}
           <nav
-            className="md:hidden flex items-stretch border-t bg-bg-surface px-1 py-1 shrink-0"
+            className="material-chrome md:hidden absolute inset-x-0 bottom-0 z-20 flex items-stretch border-t px-1 pt-1"
             aria-label="Main navigation"
             style={{
-              borderColor: 'rgba(255,255,255,0.06)',
+              borderColor: 'rgb(var(--border-default) / 0.5)',
               paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)',
             }}
           >

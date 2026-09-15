@@ -6,6 +6,10 @@ Performance targets:
   3300×2550 : < 10s
 """
 import os
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 import numpy as np
 from typing import Callable, Tuple, Dict, Optional
 from PIL import Image
@@ -23,6 +27,9 @@ from .conflict import detect_conflicts
 from .reencoding import reencode, enforce_rg_separation, _simulate_lab_center
 from .metrics import compute_metrics
 from .auto_clusters import estimate_n_clusters
+
+
+_CHROMA_SHIFT_RETAIN = 0.15
 
 
 def _legacy_reencoding_requested(explicit: Optional[bool] = None) -> bool:
@@ -160,7 +167,15 @@ def run_full_pipeline(
     target_rg_l_gap: float = 30.0,
     allow_chroma_shift: bool = True,
     max_delta_l: float = 38.0,
-    max_delta_chroma: float = 10.0,
+    # Chroma budget per cluster center (a*/b* plane). It bounds BOTH the chroma
+    # rescale and the blue-yellow orthogonal shift (scaled by 0.5 per step, so
+    # the max ortho move equals this value). Was 10.0 -- the thesis cap -- but
+    # at full budget a separated green drifted far enough down b* to read as
+    # BLUE in the deuteranopia view. Measured on the failing demo image:
+    # 7.0 drops conflict resolution to 3/4 (under the 80% gate) because a
+    # red-green pair needs the chroma room to reach its simulated L* exit;
+    # 8.0 restores 4/4 with naturalness unchanged (0.59 vs 0.66, gate is 12).
+    max_delta_chroma: float = 8.0,
     refinement_passes: int = 3,
     use_legacy_reencoding: Optional[bool] = None,
 ) -> Tuple[np.ndarray, Dict]:
@@ -349,12 +364,18 @@ def run_full_pipeline(
         shifts = np.zeros_like(shifts)
 
     if legacy:
-        chroma_retain = 0.15
+        chroma_retain = _CHROMA_SHIFT_RETAIN
     else:
         from .reencoding_mild import MILD_CHROMA_RETAIN
         chroma_retain = MILD_CHROMA_RETAIN
     shifts[:, 1] *= chroma_retain
     shifts[:, 2] *= chroma_retain
+
+    # Green naturalness guard: never allow a negative b* shift on green clusters (prevents turning blue in normal vision)
+    for i in range(len(centers)):
+        if float(centers[i, 1]) < -2.0 and float(centers[i, 2]) > 0.0:
+            if shifts[i, 2] < 0.0:
+                shifts[i, 2] = 0.0
     if use_segmentation and seg_class_names is not None:
         for i, name in enumerate(seg_class_names):
             nl = name.lower()

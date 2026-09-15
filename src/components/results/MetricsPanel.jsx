@@ -1,16 +1,18 @@
 import React from 'react'
 import { Card } from '../ui/Card'
-import { passesDeImprovement, passesResolution, passesNaturalness } from '../../lib/api'
+import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus } from '../../lib/api'
 import { Badge } from '../ui/Badge'
 import { ArrowDown } from 'lucide-react'
 
-function MetricCard({ label, value, target, pass, explanation, lowerIsBetter = false }) {
+function MetricCard({ label, value, target, pass, status, explanation, lowerIsBetter = false }) {
+  const badgeVariant = status === 'limited' ? 'warning' : pass ? 'pass' : 'fail'
+  const badgeLabel = status === 'limited' ? 'Limited' : pass ? 'Pass' : 'Fail'
   return (
     <Card className="p-5 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</p>
-        <Badge variant={pass ? 'pass' : 'fail'} size="sm">
-          {pass ? 'Pass' : 'Fail'}
+        <Badge variant={badgeVariant} size="sm">
+          {badgeLabel}
         </Badge>
       </div>
       <div className="flex items-end gap-2">
@@ -39,6 +41,7 @@ export function MetricsPanel({ metrics }) {
   } = metrics
 
   const noConflicts = conflicts_found === 0
+  const resStatus = resolutionStatus(metrics)
 
   const cards = [
     {
@@ -59,9 +62,12 @@ export function MetricsPanel({ metrics }) {
           : '-',
       target: 'Target: > 80%',
       pass: passesResolution(metrics),
+      status: resStatus,
       explanation: noConflicts
         ? 'No conflicting color pairs detected - image is already CVD-safe, so there was nothing to resolve.'
-        : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
+        : resStatus === 'limited'
+          ? 'Some color pairs could not be separated without pushing the image past the naturalness budget (chroma ≤ 10, mean ΔE₀₀ < 12). The remaining conflicts are reported honestly rather than forced clear.'
+          : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
     },
     {
       label: 'Naturalness (ΔE₀₀)',
