@@ -232,3 +232,64 @@ does not depend on box granularity - for example the fraction of pixels that
 needed re-encoding and got it. An earlier audit found v29 protecting 93.69% of
 person pixels while scoring 0.0099 on boxes, which is the same problem seen from
 the other side.
+
+---
+
+## 8. How much do real photo conditions actually cost? Measured, and it is small
+
+Scored on Kaggle (`zeref824/score-v34-v41-v47`, CPU), the same 50 images twice:
+clean scans, then the same images with perspective, lamp glare, uneven
+exposure, motion blur and JPEG recompression -- seed 99, built in the notebook
+by the same augmenter, so they are the same pictures, not similar ones.
+
+| model | clean mAP50 | rough mAP50 | change | clean mAP50-95 | rough mAP50-95 |
+|---|---|---|---|---|---|
+| **v47-stage2** | 0.8838 | **0.8606** | **-2.6%** | 0.7688 | 0.7128 |
+| v41-stage2 | 0.8290 | 0.8281 | **-0.1%** | 0.7206 | 0.6784 |
+| v34-stage2 | 0.8030 | 0.7468 | -7.0% | 0.5187 | 0.4196 |
+| v47-stage1 | 0.8707 | 0.8115 | -6.8% | 0.7343 | 0.6484 |
+| v41-stage1 | 0.8055 | 0.8071 | +0.2% | 0.6748 | 0.6470 |
+| v34-stage1 | 0.7590 | 0.7142 | -5.9% | 0.4642 | 0.4001 |
+
+**The headline is a negative result, and it is worth more than a positive one
+would have been.** Phone-photo damage is not what is wrong with these models.
+v47 keeps 97% of its clean score under conditions it has never been trained
+for, and v41 does not measurably care at all.
+
+So the ceiling on offline augmentation (v50/v51) is about **2.6 points of mAP50
+and 7 points of mAP50-95** -- and only if it recovers the loss completely,
+which nothing ever does. That is not a dead end, but it is not the big win, and
+it should not get more GPU than the two runs already queued.
+
+### Where the damage actually lands
+
+Per-class AP50, clean -> rough:
+
+| class | v47-stage2 | v41-stage2 | v34-stage2 |
+|---|---|---|---|
+| **exclude-person** | 0.6931 -> 0.6423 (**-0.051**) | 0.4707 -> 0.5052 (+0.035) | 0.6091 -> 0.5054 (**-0.104**) |
+| roi-color | 0.9131 -> 0.8995 | 0.8816 -> 0.8755 | 0.8017 -> 0.7634 |
+| roi-object | 0.9774 -> 0.9596 | 0.9841 -> 0.9820 | 0.9148 -> 0.8992 |
+| roi-symbol | 0.9622 -> 0.9453 | 0.9567 -> 0.9429 | 0.8625 -> 0.8400 |
+| roi-text | 0.8732 -> 0.8561 | 0.8518 -> 0.8351 | 0.8269 -> 0.7260 |
+
+**Almost all of it is `exclude-person`**, and on v34 `roi-text` as well. The four
+ROI classes barely move. That makes sense: a poster panel is a large block of
+flat colour and survives blur and glare, while a person is a soft-edged shape
+the network finds by texture, and a face smeared by motion blur stops looking
+like one.
+
+`exclude-person` is also the class with the machine-generated labels (the COCO
+relabel), so it was the weakest to begin with -- v47 only reaches 0.693 on it
+even on clean scans, against 0.96+ for symbols and objects.
+
+### What this redirects the work toward
+
+1. **`exclude-person` is the weak class, clean or rough.** 0.693 on v47 while
+   every ROI class is above 0.87. That gap is four times larger than anything
+   photo damage costs.
+2. **mAP50-95 falls further than mAP50 everywhere** (v47 -7.3% against -2.6%).
+   Boxes get *looser* under damage rather than disappearing. For re-encoding a
+   loose box is not harmless -- it recolours pixels outside the region.
+3. **Label quality still looks like the biggest lever.** 501 images nearly
+   matched 1116, and 34 images are half-annotated.
