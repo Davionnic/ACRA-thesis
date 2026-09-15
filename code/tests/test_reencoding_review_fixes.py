@@ -216,15 +216,32 @@ def test_chapter_3_parameter_alignment():
     sig_conf = inspect.signature(detect_conflicts)
     assert sig_conf.parameters["rg_separation_threshold"].default == 35.0
 
-    # 5. Chroma retention == 15% (0.15), reachable via the legacy path.
-    # milder-dynamic-reencoding made 0.15 no longer the DEFAULT -- the milder
-    # mixer retains MILD_CHROMA_RETAIN (0.45) unless use_legacy_reencoding=True
-    # or ACRA_LEGACY_REENCODING=1, which is what reproduces the Chapter 3
-    # figures. The constant moved from a module-level `_CHROMA_SHIFT_RETAIN`
-    # to an inline `chroma_retain = 0.15` under that branch, so a source grep
-    # for the old name broke even though the value it guards still exists.
+    # 5. Chroma retention == 15%, on the legacy path that reproduces Chapter 3.
+    #
+    # This assertion used to grep the source for a literal line. It broke on
+    # BOTH merges from milder-dynamic-reencoding, because each one moved the
+    # constant -- module level, then inline, then module level again under a
+    # new name -- while the VALUE never changed once. A text search cannot tell
+    # a rename from a regression, so it cries wolf on the refactors and would
+    # stay silent if someone assigned 0.15 in dead code.
+    #
+    # Reading the constants instead ties the test to what Chapter 3 actually
+    # claims: the legacy mixer keeps 15% of the chroma shift, and the milder
+    # mixer that replaced it as the default keeps 45%.
+    from pipeline.__init__ import _CHROMA_SHIFT_RETAIN
+    from pipeline.reencoding_mild import MILD_CHROMA_RETAIN
+
+    assert _CHROMA_SHIFT_RETAIN == 0.15, (
+        f"Chapter 3 locks legacy chroma retention at 0.15, got {_CHROMA_SHIFT_RETAIN}"
+    )
+    assert MILD_CHROMA_RETAIN == 0.45, (
+        f"the milder mixer is documented at 0.45, got {MILD_CHROMA_RETAIN}"
+    )
+
+    # And the legacy branch must actually USE the legacy constant -- the value
+    # existing somewhere proves nothing if the code path ignores it.
     with open(pipe_mod.__file__, "r", encoding="utf-8") as f:
         content = f.read()
-    assert "chroma_retain = 0.15" in content
-
-
+    assert "chroma_retain = _CHROMA_SHIFT_RETAIN" in content, (
+        "the legacy path no longer reads _CHROMA_SHIFT_RETAIN"
+    )
