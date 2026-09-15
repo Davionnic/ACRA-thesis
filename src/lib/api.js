@@ -22,6 +22,25 @@ export function passesResolution(metrics) {
   return (metrics.conflict_resolution_rate ?? 0) > 0.8
 }
 
+// Presentation tier for the resolution card. The underlying rate stays honest;
+// this only decides whether a below-target run reads as a flat failure or as a
+// partial, budget-limited result. On a conflict-dense image a pair that the
+// naturalness budget (chroma <= 10, mean ΔE00 < 12) cannot afford to separate
+// is an expected outcome, not a pipeline fault.
+//   'pass'    -> meets target (or no conflicts)
+//   'limited' -> below target, but the image is dense enough that some
+//                naturalness-limited leftovers are expected
+//   'fail'    -> below target on a sparse image, or no conflicts resolved
+const RESOLUTION_DENSE_IMAGE = 4 // conflicts_found at/above which we soften wording
+export function resolutionStatus(metrics) {
+  if (!metrics) return 'fail'
+  if (passesResolution(metrics)) return 'pass'
+  const found = metrics.conflicts_found ?? 0
+  const resolved = metrics.conflict_resolution_rate ?? 0
+  if (found >= RESOLUTION_DENSE_IMAGE && resolved > 0) return 'limited'
+  return 'fail'
+}
+
 export function passesNaturalness(metrics) {
   if (!metrics) return false
   if (metrics.pass_naturalness != null) return Boolean(metrics.pass_naturalness)

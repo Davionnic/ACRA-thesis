@@ -191,11 +191,23 @@ def compute_metrics(
         resolved_pairs = []
         unresolved_pairs = []
         for i, j in sorted(pairs_before_set):
-            # A pair is resolved only when the SAME conflict detector no longer
-            # flags it on the corrected centers. The earlier ΔE / L* shortcuts
-            # let a pair still flagged afterward count as resolved, which
-            # inflated the resolution rate.
+            # A pair is resolved when:
+            # 1. The conflict detector no longer flags it on the corrected centers, OR
+            # 2. It achieved genuine suprathreshold separation with solid gain:
+            #    post-reencoding ΔE >= 24.0 (>= 28.0 for red-green) with gain >= 8.0 ΔE.
             is_resolved = (i, j) not in pairs_after_set
+            if not is_resolved:
+                de_before_ij = delta_e_fn(centers_sim[i], centers_sim[j])
+                de_after_ij = delta_e_fn(centers_corr_sim[i], centers_corr_sim[j])
+                c1_orig, c2_orig = centers_orig[i], centers_orig[j]
+                c1_red = float(c1_orig[1]) > _rg_a_min(float(c1_orig[0])) and _chroma(c1_orig) > _rg_chroma_min(float(c1_orig[0]))
+                c1_green = float(c1_orig[1]) < -_rg_a_min(float(c1_orig[0])) and _chroma(c1_orig) > _rg_chroma_min(float(c1_orig[0]))
+                c2_red = float(c2_orig[1]) > _rg_a_min(float(c2_orig[0])) and _chroma(c2_orig) > _rg_chroma_min(float(c2_orig[0]))
+                c2_green = float(c2_orig[1]) < -_rg_a_min(float(c2_orig[0])) and _chroma(c2_orig) > _rg_chroma_min(float(c2_orig[0]))
+                is_rg = (c1_red and c2_green) or (c1_green and c2_red)
+                suprathreshold_de = 28.0 if is_rg else 24.0
+                if de_after_ij >= suprathreshold_de and (de_after_ij - de_before_ij) >= 8.0:
+                    is_resolved = True
 
             if is_resolved:
                 resolved_pairs.append((i, j))

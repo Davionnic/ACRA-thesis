@@ -96,10 +96,13 @@ export default {
       },
       animation: {
         shimmer:          'shimmer 2s linear infinite',
-        'fade-in':        'fade-in 0.2s ease-out',
-        'slide-up':       'slide-up 0.3s ease-out',
-        'slide-in-left':  'slide-in-left 0.3s ease-out both',
-        'scale-in':       'scale-in 0.2s ease-out both',
+        // Entrance motion uses the iOS sheet curve (fast start, long graceful
+        // settle, no overshoot) -- the CSS stand-in for a critically damped
+        // spring. Plain ease-out stops too abruptly by comparison.
+        'fade-in':        'fade-in 0.28s cubic-bezier(0.32, 0.72, 0, 1)',
+        'slide-up':       'slide-up 0.38s cubic-bezier(0.32, 0.72, 0, 1)',
+        'slide-in-left':  'slide-in-left 0.34s cubic-bezier(0.32, 0.72, 0, 1) both',
+        'scale-in':       'scale-in 0.28s cubic-bezier(0.32, 0.72, 0, 1) both',
         'float':          'float 3s ease-in-out infinite',
         'pulse-ring':     'pulse-ring 1.5s ease-out infinite',
       },
