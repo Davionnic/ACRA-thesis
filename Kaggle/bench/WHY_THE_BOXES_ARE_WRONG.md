@@ -323,3 +323,46 @@ unusual.
 **But keep the size honest.** The whole effect is 0.03 mAP50-95 under conditions
 that cost v47 only 0.056 to begin with. exclude-person sitting at 0.693 on CLEAN
 scans is a far bigger hole, which is what v52 goes after.
+
+## 10. v51 answers the multiplier question, and beats the 1536 champion where it counts
+
+v51 is v50 with the epochs left alone -- baked 3x data AND the full 50/110, so
+roughly 3x v41's GPU. The question was whether that extra GPU buys anything.
+
+| run | data | epochs | clean mAP50-95 | rough mAP50-95 |
+|---|---|---|---|---|
+| v41 | raw | 50/110 | 0.7206 | 0.6784 |
+| v50 | baked 3x | 17/37 | 0.7201 | 0.7101 |
+| **v51** | baked 3x | **50/110** | **0.7395** | **0.7285** |
+| v47 (**1536**) | raw | 25/55 | 0.7688 | 0.7128 |
+
+It buys plenty. v51 beats v50 by 0.019 clean and 0.018 rough, so the baked
+copies keep paying as long as you keep training on them -- which is the opposite
+of what a frozen 3x export is supposed to do, and the reason is that three
+DIFFERENT damaged versions of a page still give the live augmenter three
+different starting points to re-roll from every epoch.
+
+The line that matters is the last one. **v51 is a 640 model and it beats v47 --
+a 1536 model -- on rough photos: 0.7285 against 0.7128.** v47 still wins
+comfortably on clean scans (0.7688), as it should at 2.4x the resolution. So
+the two advantages are real and they are separate: resolution wins on clean
+input, the augmentation wins on damaged input, and neither run has both.
+
+### v54 and v55: put them together
+
+Both are v47's recipe at 1536 with the offline augmentation added, differing
+only in how many baked copies:
+
+| run | multiplier | trade |
+|---|---|---|
+| **v54** | 2 extra copies (3x data) | most variety, fewest epochs inside the 12 h budget |
+| **v55** | 1 extra copy (2x data) | less variety, more epochs -- and v51 showed epochs matter |
+
+Cell 5 measures the real per-epoch cost and cuts the ceilings to fit
+`GPU_BUDGET_H`, so these two differ mainly in where they spend a fixed budget:
+on more versions of each page, or on more passes over fewer.
+
+**This is the multiplier question John asked, finally in a form the data can
+answer.** Round 4 could only say "a baked multiplier is worse than live unless
+it adds something live cannot". v50/v51 proved it does add something. v54/v55
+price how much of it to buy.
