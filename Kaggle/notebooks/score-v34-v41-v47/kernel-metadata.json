@@ -1,0 +1,19 @@
+{
+  "id": "zeref824/score-v34-v41-v47",
+  "title": "score-v34-v41-v47",
+  "code_file": "score.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-drei-v3"
+  ],
+  "kernel_sources": [
+    "zeref824/acra-train-v34",
+    "zeref824/acra-train-v41",
+    "zeref824/acra-train-v47"
+  ],
+  "competition_sources": []
+}

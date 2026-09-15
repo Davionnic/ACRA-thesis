@@ -97,11 +97,20 @@ def _inline(match):
     cut = src.find("def main(")
     if cut != -1:
         src = src[:cut]
+    # `from __future__ import ...` is only legal as the FIRST statement of a
+    # file. Pasted into the middle of a cell it is a SyntaxError that kills the
+    # whole cell -- and ast.parse() does NOT catch it, only compile() does,
+    # which is how this reached two queued GPU runs before being noticed.
+    src = re.sub(r"(?m)^from __future__ import .*$", "", src)
     return "# ---- inlined from %s ----\n%s" % (match.group(1), src.rstrip())
 
 
 text = re.sub(r"(?m)^# INLINE-FILE: (\S+)$", _inline, text)
 tree = ast.parse(text)   # syntax gate: a typo here would cost a full push/queue cycle
+# ast.parse alone is not enough: it accepts a __future__ import anywhere, and
+# the interpreter only rejects it at the compile step that follows parsing.
+# Running that step here turns an hour-deep GPU failure into an instant one.
+compile(text, str(SRC), "exec")
 
 
 def undefined_names(tree: ast.AST) -> list[str]:
