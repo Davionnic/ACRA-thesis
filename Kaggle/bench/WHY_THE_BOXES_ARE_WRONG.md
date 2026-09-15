@@ -293,3 +293,33 @@ even on clean scans, against 0.96+ for symbols and objects.
    loose box is not harmless -- it recolours pixels outside the region.
 3. **Label quality still looks like the biggest lever.** 501 images nearly
    matched 1116, and 34 images are half-annotated.
+
+## 9. v50: the offline augmentation works, and it buys robustness, not score
+
+v50 is v41 with three baked copies per training image and the epochs cut to a
+third, so both runs see the same number of samples for the same GPU time. The
+only thing that differs is what those samples look like.
+
+| | clean mAP50 | rough mAP50 | clean mAP50-95 | rough mAP50-95 |
+|---|---|---|---|---|
+| v41 (live augmentation only) | 0.8290 | 0.8281 | 0.7206 | 0.6784 |
+| **v50 (+ baked phone-photo damage)** | 0.8353 | **0.8399** | 0.7201 | **0.7101** |
+| difference | +0.006 | +0.012 | -0.000 | **+0.032** |
+
+Read the last column. On clean scans the two models are **identical** -- 0.7206
+against 0.7201, which is noise on 50 images. Under photo damage v50 is **4.7%
+better at mAP50-95**, and mAP50-95 is the box-tightness measure.
+
+That is exactly the shape the augmentation was built for, and nothing else
+moved, which is the part that makes it believable. It did not make a better
+detector; it made the same detector stop loosening its boxes when the picture
+gets rough. For re-encoding that is the failure that matters, because a loose
+box recolours pixels outside the region and the user sees it.
+
+v50 is also the first model measured here that scores HIGHER on the rough split
+than the clean one (0.8399 vs 0.8353). It has stopped treating damage as
+unusual.
+
+**But keep the size honest.** The whole effect is 0.03 mAP50-95 under conditions
+that cost v47 only 0.056 to begin with. exclude-person sitting at 0.693 on CLEAN
+scans is a far bigger hole, which is what v52 goes after.
