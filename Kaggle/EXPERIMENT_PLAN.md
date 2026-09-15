@@ -224,3 +224,45 @@ python Kaggle/bench/compare_models.py --split data-rough       # score it
 v47 barely drops, real conditions were never the problem and this whole round is
 a dead end -- which is worth knowing for the cost of one scoring pass rather
 than 7 GPU hours.
+
+---
+
+## Round 5 - stop chasing augmentation, go after exclude-person (15 Sep 2026)
+
+The rough-photo scoring settled the augmentation question before v50/v51 even
+finished: v47 loses **2.6%** mAP50 to phone-photo damage and v41 loses **0.1%**.
+There is almost nothing there to win.
+
+The same scoring pass turned up something four times bigger, on the CLEAN split
+where it had been sitting in plain sight all along:
+
+| class | v47-stage2, clean bench AP50 |
+|---|---|
+| roi-object | 0.9774 |
+| roi-symbol | 0.9622 |
+| roi-color | 0.9131 |
+| roi-text | 0.8732 |
+| **exclude-person** | **0.6931** |
+
+Every class a human drew clears 0.87. The one a machine drew sits at 0.69.
+
+| run | change from v47 | tests |
+|---|---|---|
+| **v52** | `COCO_CONF` 0.25 -> 0.15 | are people simply being MISSED by the relabel |
+| **v53** | epoch ceilings 25/55 -> 35/95 | was v47 still climbing when it ran out |
+
+**v52** is the one with a theory behind it. `COCO_CONF` is the confidence floor
+the stock COCO detector must clear before a person box is written. Set too high,
+it finds only the obvious people and quietly drops the rest -- and a person with
+no label does not read as "ignore this", it reads as "this is background". The
+known risk is written in the script already: go too low and it starts boxing
+illustrated figures, which on these posters are everywhere. So this is a
+direction test, not a final value. Only exclude-person should move; if the ROI
+classes move too, the new boxes are landing on drawings.
+
+**v53** costs almost nothing to be wrong about, because `patience=20` stops a
+stage that stalls. If v47 was cut off mid-climb this beats it; if it was not,
+the run ends early and the GPU goes back.
+
+Both hold every other knob at v47's values -- raw mary+andrei, 1536, batch 4,
+`default` preset, no offline augmentation, `MERGE_PERSON_GROUPS` off.

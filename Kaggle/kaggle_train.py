@@ -153,7 +153,7 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
+IMGSZ = 1536      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
@@ -173,7 +173,7 @@ IMGSZ = 640      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
+BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
                   # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
                   #
@@ -195,14 +195,14 @@ BATCH = 16      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 17      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 35      # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
                   # stage1 should lift both. roi-text is the class that needs
                   # stage2 (unfrozen) most: every run where stage1 won scored
                   # ~0.79 on it, versus 0.871 when stage2 won.
-MAX_STAGE2 = 37      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
+MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k and
                   # 893x160 = 143k. Live augmentation makes the extra epochs fresh
                   # rolls rather than replays, which is the whole point.
                   # peaked at 34 of 75 and then slid backwards for 40 epochs --
@@ -340,7 +340,7 @@ _AUG_PRESETS = {
                           degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
                           perspective=0.0, fliplr=0.5, flipud=0.0),
 }
-OFFLINE_AUG_MULT = 2
+OFFLINE_AUG_MULT = 0
 # Extra BAKED copies per training image, made by augment_offline.py before
 # training starts. 0 = off, which is the right default.
 #
@@ -855,7 +855,13 @@ print(f"train images now: {len(list(tr_img.iterdir()))}")
 # Measured on the 640 export previously: 0.139 -> 0.561 mAP50 from this step
 # alone. The other four classes are never touched.
 RELABEL_PERSON = True
-COCO_CONF = 0.25          # the value that produced 0.561; lower finds more people
+COCO_CONF = 0.25          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
+                          # is v47's weak class by a mile -- 0.693 on clean bench
+                          # while every ROI class clears 0.87, and it is the only
+                          # class whose labels a machine wrote. A confidence floor
+                          # that is too high means the relabel simply MISSED
+                          # people, and a missing label trains the model that a
+                          # person is background. 0.25 produced 0.561; lower finds more people
                           # but starts drawing boxes around illustrated figures
 
 MERGE_PERSON_GROUPS = False
