@@ -97,19 +97,22 @@ def _inline(match):
     cut = src.find("def main(")
     if cut != -1:
         src = src[:cut]
-    # `from __future__ import ...` is only legal as the FIRST statement of a
-    # file. Pasted into the middle of a cell it is a SyntaxError that kills the
-    # whole cell -- and ast.parse() does NOT catch it, only compile() does,
-    # which is how this reached two queued GPU runs before being noticed.
+    # `from __future__ import ...` is only legal near the top of a FILE. The
+    # notebook itself is fine either way -- Jupyter compiles one cell at a time,
+    # and inside its own cell the import still sits after nothing but comments
+    # and a docstring, so v50 ran correctly with it. What it breaks is
+    # kaggle_train.py as a .py file: every gate here reads the whole script at
+    # once, and a __future__ line in the middle makes that unparseable.
     src = re.sub(r"(?m)^from __future__ import .*$", "", src)
     return "# ---- inlined from %s ----\n%s" % (match.group(1), src.rstrip())
 
 
 text = re.sub(r"(?m)^# INLINE-FILE: (\S+)$", _inline, text)
 tree = ast.parse(text)   # syntax gate: a typo here would cost a full push/queue cycle
-# ast.parse alone is not enough: it accepts a __future__ import anywhere, and
-# the interpreter only rejects it at the compile step that follows parsing.
-# Running that step here turns an hour-deep GPU failure into an instant one.
+# ast.parse alone is not enough: it accepts a __future__ import anywhere, while
+# the interpreter rejects it at the compile step that follows parsing. Worth
+# knowing in general -- ast.parse proves the code is grammatical, compile proves
+# Python will actually accept it.
 compile(text, str(SRC), "exec")
 
 
