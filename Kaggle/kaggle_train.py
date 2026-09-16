@@ -195,7 +195,7 @@ BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 35      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 60      # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
@@ -855,7 +855,7 @@ print(f"train images now: {len(list(tr_img.iterdir()))}")
 # Measured on the 640 export previously: 0.139 -> 0.561 mAP50 from this step
 # alone. The other four classes are never touched.
 RELABEL_PERSON = True
-COCO_CONF = 0.35          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
+COCO_CONF = 0.25          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
                           # is v47's weak class by a mile -- 0.693 on clean bench
                           # while every ROI class clears 0.87, and it is the only
                           # class whose labels a machine wrote. A confidence floor
