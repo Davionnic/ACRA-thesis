@@ -366,3 +366,43 @@ on more versions of each page, or on more passes over fewer.
 answer.** Round 4 could only say "a baked multiplier is worse than live unless
 it adds something live cannot". v50/v51 proved it does add something. v54/v55
 price how much of it to buy.
+
+## 11. v53 is the new best model; v52's theory about person labels was wrong
+
+| run | change from v47 | clean mAP50 | clean mAP50-95 | rough mAP50 | rough mAP50-95 | exclude-person |
+|---|---|---|---|---|---|---|
+| v47 | -- | 0.8838 | 0.7688 | 0.8606 | 0.7128 | 0.6931 |
+| v52 | `COCO_CONF` 0.25 -> 0.15 | 0.8836 | 0.7698 | 0.8666 | 0.7150 | **0.6625** |
+| **v53** | epochs 25/55 -> 35/95 | **0.8931** | **0.7925** | **0.8781** | **0.7375** | **0.7168** |
+
+### v52: refuted
+
+The theory was that the COCO relabel was *missing* people, so a lower
+confidence floor would find them. It made exclude-person **worse** (-0.031),
+the one class it was aimed at. The extra boxes a 0.15 floor lets through are
+most likely illustrated figures -- the risk the script already warned about --
+and a model taught that drawings are people gets less sure about real ones.
+
+Kept on purpose, same as the mosaic result. The direction is now known, so v57
+tries the opposite: 0.35, fewer but cleaner labels.
+
+### v53: best on every number tracked
+
++0.024 clean mAP50-95 and +0.025 rough over v47, and exclude-person up
+0.693 -> 0.717. v47 was cut off. v53's own curve says exactly where:
+
+- **stage 1** ran 35 of 35 and was best at epoch **35** -- still climbing.
+- **stage 2** ran 95 of 95 and was best at epoch **64**, then slid.
+
+At 1.7 min/epoch the run took about 3.7 h, far under the 12 h budget, so the
+budget was never what limited it. Stage 1 simply ran out.
+
+That makes the next run obvious and cheap: **v56** gives stage 1 sixty epochs and
+leaves stage 2 at 95, since stage 2 already had 31 epochs past its peak. Stage 2
+starts from stage 1's weights, so a better stage 1 should lift both.
+
+### Blocked on quota
+
+zeref824 hit its **30 h weekly GPU cap** after v54/v55. v56 and v57 are built
+(`Kaggle/notebooks/v56`, `v57`) and ready to push the moment it refreshes, or
+on the other account once its dataset exists there.

@@ -1,0 +1,18 @@
+{
+  "id": "zeref824/score-v54-v55",
+  "title": "score-v54-v55",
+  "code_file": "score.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-drei-v3"
+  ],
+  "kernel_sources": [
+    "zeref824/acra-train-v54",
+    "zeref824/acra-train-v55"
+  ],
+  "competition_sources": []
+}
