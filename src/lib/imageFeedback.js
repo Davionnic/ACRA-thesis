@@ -6,8 +6,10 @@
 const LOW_CONF = 0.4
 
 export function imageFeedback(result) {
-  if (!result) return null
-  const boxes = result.boxes ?? []
+  // No boxes field at all (an old or partial row) is not the same as YOLO
+  // finding nothing, so stay quiet instead of warning wrongly.
+  if (!result || !Array.isArray(result.boxes)) return null
+  const boxes = result.boxes
   const content = boxes.filter((b) => b.class !== 'exclude-person')
   const conflicts = result.metrics?.conflicts_found
 

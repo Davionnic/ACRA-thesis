@@ -8,6 +8,7 @@ import { ExpiryCountdown, ExpiryWarningBanner } from '../components/ui/ExpiryCou
 import { ImageComparison } from '../components/results/ImageComparison'
 import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
+import { FeedbackNote } from '../components/results/FeedbackNote'
 import { DownloadButton } from '../components/results/DownloadButton'
 import { Skeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
@@ -102,6 +103,8 @@ export default function ResultsPage() {
             downloadName="acra-corrected.png"
           />
         )}
+
+        {job && <FeedbackNote result={job} />}
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
