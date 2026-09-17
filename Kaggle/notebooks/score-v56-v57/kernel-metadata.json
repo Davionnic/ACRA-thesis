@@ -1,0 +1,18 @@
+{
+  "id": "johnandreimartinez/score-v56-v57",
+  "title": "score-v56-v57",
+  "code_file": "score.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "johnandreimartinez/acra-bench-test"
+  ],
+  "kernel_sources": [
+    "johnandreimartinez/acra-train-v56",
+    "johnandreimartinez/acra-train-v57"
+  ],
+  "competition_sources": []
+}
