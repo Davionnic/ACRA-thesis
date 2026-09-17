@@ -16,7 +16,6 @@ const RegisterPage       = lazy(() => import('./pages/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
 const ResetPasswordPage  = lazy(() => import('./pages/ResetPasswordPage'))
 const DashboardPage      = lazy(() => import('./pages/DashboardPage'))
-const SinglePage         = lazy(() => import('./pages/SinglePage'))
 const BulkPage           = lazy(() => import('./pages/BulkPage'))
 const ResultsPage        = lazy(() => import('./pages/ResultsPage'))
 const HistoryPage        = lazy(() => import('./pages/HistoryPage'))
@@ -82,7 +81,8 @@ function AppRoutes() {
           survives navigation; DashboardPage clears its own slot on mount
           (unless it is mid-run), which is what the remount triggers. */}
       <Route path="/dashboard" element={<AuthGuard><DashboardRoute /></AuthGuard>} />
-      <Route path="/single"    element={<AuthGuard><SinglePage /></AuthGuard>} />
+      {/* Single Analysis was folded into the dashboard; old links land there. */}
+      <Route path="/single"    element={<Navigate to="/dashboard" replace />} />
       <Route path="/bulk"      element={<AuthGuard><BulkPage /></AuthGuard>} />
       <Route path="/results/:jobId" element={<AuthGuard><ResultsPage /></AuthGuard>} />
       <Route path="/history"   element={<AuthGuard><HistoryPage /></AuthGuard>} />

@@ -279,11 +279,11 @@ export default function HistoryPage() {
           <Card className="flex flex-col items-center gap-4 py-16 text-center">
             <Clock size={40} className="text-text-disabled" aria-hidden="true" />
             <p className="font-medium text-text-secondary">No analysis history</p>
-            <p className="text-sm text-text-muted">Start with a single image, a bulk batch, or a quick try on the Dashboard</p>
+            <p className="text-sm text-text-muted">Start with a single image on the Dashboard, or a bulk batch</p>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-              <Link to="/single" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
                 <ScanSearch size={15} aria-hidden="true" />
-                Single Analysis
+                Single analyze
               </Link>
               <Link to="/bulk" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
                 <Layers size={15} aria-hidden="true" />

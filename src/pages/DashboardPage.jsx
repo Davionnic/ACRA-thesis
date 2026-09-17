@@ -21,7 +21,7 @@ import { useAnalysis } from '../lib/AnalysisContext'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { MAX_FILES } from '../lib/BulkContext'
 import {
-  AlertCircle, Layers, RefreshCw, Plus, ScanSearch, ArrowRight,
+  AlertCircle, Layers, RefreshCw, Plus, ArrowRight,
 } from 'lucide-react'
 
 function SectionHeading({ title, sub }) {
@@ -90,7 +90,6 @@ function StatsPanel({ jobs, passRate, avgDe }) {
 
 function QuickActionsCard() {
   const actions = [
-    { to: '/single', icon: ScanSearch, label: 'Single Analysis', desc: 'Focused one-image workspace' },
     { to: '/bulk',   icon: Layers,     label: 'Bulk Processing',  desc: `Up to ${MAX_FILES} images` },
   ]
   return (
@@ -100,7 +99,7 @@ function QuickActionsCard() {
         <h2 className="font-heading font-semibold text-sm text-text-primary">Workspaces</h2>
       </div>
       <p className="text-[11px] text-text-muted -mt-1">
-        Dashboard is your hub + quick try. Use Single for deep review, Bulk for batches.
+        Analyze one image here, or use Bulk for batches.
       </p>
       <div className="flex flex-col gap-2">
         {actions.map(({ to, icon: Icon, label, desc }) => (
@@ -265,8 +264,8 @@ export default function DashboardPage() {
             {!result ? (
               <Card className="p-6 flex flex-col flex-1">
                 <SectionHeading
-                  title="Quick analyze"
-                  sub="Try one image here - open Single Analysis for a focused workspace"
+                  title="Single analyze"
+                  sub="Upload one image to find and fix red-green conflicts"
                 />
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
