@@ -15,6 +15,8 @@ import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
 import { useToast } from '../components/ui/Toast'
 import { ViewPicker } from '../components/ui/ViewPicker'
 import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
+import { StatsPanel, WorkspacesCard, CVDBreakdown } from '../components/dashboard/Panels'
+import { HowToVideoCard } from '../components/ui/HowToVideo'
 
 function fmtEta(seconds) {
   if (seconds < 60)  return `~${Math.ceil(seconds)}s`
@@ -304,6 +306,9 @@ export default function BulkPage() {
   const done       = queue.filter((i) => i.status === 'done').length
   const errored    = queue.filter((i) => i.status === 'error').length
   const totalBytes = queue.reduce((sum, i) => sum + i.file.size, 0)
+  // Finished rows carry the same fields as a /jobs row, so the dashboard's
+  // cards can read this batch directly.
+  const batchJobs  = queue.filter((i) => i.status === 'done' && i.result).map((i) => i.result)
 
   return (
     <AppShell>
@@ -331,6 +336,18 @@ export default function BulkPage() {
             <span>Batch processing continues even if you navigate to another tab - come back any time to check progress. Pause anytime; retry failed items without clearing the batch.</span>
           </div>
         )}
+
+        {batchJobs.length > 0 && (
+          <>
+            <StatsPanel jobs={batchJobs} title="Batch overview" activeLabel="Images done" activeSub="this batch" />
+            <CVDBreakdown jobs={batchJobs} title="CVD type breakdown (this batch)" />
+          </>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <HowToVideoCard />
+          <WorkspacesCard />
+        </div>
 
         {/* CVD controls */}
         <Card className="p-6">
