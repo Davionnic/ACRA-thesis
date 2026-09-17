@@ -144,6 +144,11 @@ for s in (0.8, 1.0):
             r["indep_rg_sep_before"] = round(sep(so), 2)
             r["indep_rg_sep_after"] = round(sep(sc), 2)
             r["normal_rg_sep_before"] = round(sep(lab_o), 2)
+            def own_lab(img8):
+                return P._linear_to_lab_f32(P._srgb_to_linear_f32(
+                    np.rint(simulate_cvd(P._srgb_to_linear_f32(img8), s, "deutan") * 255).astype(np.uint8)))
+            r["own_rg_sep_before"] = round(sep(own_lab(img)), 2)
+            r["own_rg_sep_after"] = round(sep(own_lab(out)), 2)
         rows.append(r)
         say(f"s={s} {ip.name[:36]:36s} {secs:5.1f}s conf={n_tot} res={rep['conflict_resolution_rate']:.2f} "
             f"nat={rep['naturalness_preservation']:.2f} pxnat={r['px_mean_de00_changed']} "

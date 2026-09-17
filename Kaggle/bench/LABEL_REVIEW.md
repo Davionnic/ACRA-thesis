@@ -47,7 +47,7 @@ overlapping boxes and cannot learn one clean rule.
 | 19 | `El-Nino_FINAL-pdf_page_2_png.rf.efb9fb027312186c1ccf94094e58e66f.jpg` | 2 |
 | 20 | `Flyer-BulusanVolcano-Plano-Sa-Paghanda-Kun-May-Ashfall_001_png.rf.435fb2777ff23f406bd725503a657ccb.jpg` | 2 |
 
-Fixing the top 5 alone clears 65 of the 188 flags (35%).
+Fixing the top 5 alone clears 66 of the 188 flags (35%).
 
 Do NOT bulk-delete flagged boxes. Each one is a question, not a verdict -- the
 model can be wrong, and a stray flag on a correct box means the class needs more
