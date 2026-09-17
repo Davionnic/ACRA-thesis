@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useCallback, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 // Keep the exit animation under this many ms so onClose never feels locked
@@ -68,7 +69,10 @@ export function Modal({ open, onClose, title, children, className = '' }) {
 
   if (!render) return null
 
-  return (
+  // Portal to <body>. `fixed inset-0` is only full-screen when no ancestor has
+  // a filter, transform or backdrop-filter; the top bar's blur does, so a modal
+  // opened from the account menu was pinned inside the 44px bar instead.
+  return createPortal(
     <div
       ref={overlayRef}
       className={[
@@ -102,6 +106,7 @@ export function Modal({ open, onClose, title, children, className = '' }) {
         </div>
         <div className="px-6 py-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
