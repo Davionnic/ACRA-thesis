@@ -16,6 +16,9 @@ describe('imageFeedback', () => {
   it('says info when there were no conflicts', () => {
     expect(imageFeedback({ boxes: [box('roi-text')], metrics: { conflicts_found: 0 } }).level).toBe('info')
   })
+  it('stays quiet when boxes are missing', () => {
+    expect(imageFeedback({ metrics: { conflicts_found: 0 } })).toBeNull()
+  })
   it('stays quiet on a normal result', () => {
     expect(imageFeedback({ boxes: [box('roi-text')], metrics: { conflicts_found: 3 } })).toBeNull()
   })

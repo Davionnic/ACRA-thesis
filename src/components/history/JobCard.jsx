@@ -6,6 +6,7 @@ import { Badge } from '../ui/Badge'
 import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdown'
 import { ImageOff, Check, Download } from 'lucide-react'
 import { downloadFile } from '../../lib/downloadFile'
+import { FeedbackNote } from '../results/FeedbackNote'
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso)
@@ -140,6 +141,8 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
         </div>
 
         <ExpiryCountdown expiresAt={job.expires_at} />
+
+        {!expired && <FeedbackNote result={job} compact />}
 
         <div className="flex items-center justify-between">
           <MetricDots metrics={job.metrics} />

@@ -18,11 +18,11 @@ import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { HowToVideoCard } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
-import { imageFeedback } from '../lib/imageFeedback'
+import { FeedbackNote } from '../components/results/FeedbackNote'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { SectionHeading, StatsPanel, WorkspacesCard, CVDBreakdown } from '../components/dashboard/Panels'
 import {
-  AlertCircle, RefreshCw, Plus, Info,
+  AlertCircle, RefreshCw, Plus,
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -167,20 +167,7 @@ export default function DashboardPage() {
 
                 {delta && <MetricDeltaBanner delta={delta} />}
 
-                {(() => {
-                  const fb = imageFeedback(result)
-                  if (!fb) return null
-                  const warn = fb.level === 'warn'
-                  return (
-                    <div className={`flex items-start gap-3 p-4 rounded-lg text-sm border ${warn ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-info/10 border-info/30 text-info'}`} role="status">
-                      {warn ? <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /> : <Info size={16} className="shrink-0 mt-0.5" aria-hidden="true" />}
-                      <div>
-                        <p className="font-medium">{fb.title}</p>
-                        <p className="text-xs mt-0.5 opacity-90">{fb.text}</p>
-                      </div>
-                    </div>
-                  )
-                })()}
+                <FeedbackNote result={result} />
 
                 {processing && (
                   <div className="sticky top-2 z-20">
