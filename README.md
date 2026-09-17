@@ -122,7 +122,7 @@ ACRA/
 ├── code/                       # Python backend (FastAPI)
 │   ├── main.py                 # FastAPI app - all endpoints
 │   ├── pipeline/               # CVD re-encoding pipeline
-│   │   ├── cvd_simulation.py   # Machado 2009 CVD simulation
+│   │   ├── cvd_simulation.py   # Viénot 1999 CVD simulation, severity-blended
 │   │   ├── auto_clusters.py    # Auto cluster-count estimation
 │   │   ├── fcm.py              # Fuzzy C-Means clustering (CIELAB)
 │   │   ├── segmentation.py     # YOLO ROI detection + per-ROI FCM
