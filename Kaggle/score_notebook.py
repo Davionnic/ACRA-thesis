@@ -48,7 +48,7 @@ OWNER = os.environ.get("KAGGLE_OWNER", "johnandreimartinez")
 RUNS = sys.argv[1:] or ["v33", "v34"]
 SLUG = "score-" + "-".join(RUNS)
 VDIR = HERE / "notebooks" / SLUG
-DATASET = "acra-drei-v3"          # its test/ folder is the bench split
+DATASET = os.environ.get("SCORE_DATASET", "acra-drei-v3")   # its test/ folder is the bench split
 
 CODE = '''
 # Score finished ACRA runs on Kaggle GPU. Nothing runs on the local machine.

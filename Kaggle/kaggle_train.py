@@ -195,7 +195,7 @@ BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 60      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 35      # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
@@ -334,6 +334,10 @@ _AUG_PRESETS = {
                    perspective=0.0, fliplr=0.0, flipud=0.0),
     # defaults minus the two poster-hostile ones, to attribute the difference
     "no-mosaic-no-flip": dict(mosaic=0.0, fliplr=0.0),
+    # v58: mosaic measured as worth ~0.13 mAP50-95 (v41 vs v45) because 893
+    # images overfit without it. If more regularisation keeps paying, mixup
+    # (blend two images) should too. Everything else stays at the defaults.
+    "default-mixup": dict(mixup=0.15),
     # reproduces Roboflow's baked geometry LIVE, for a raw (un-augmented) export
     "roboflow-live": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
                           hsv_h=0.028, hsv_s=0.15, hsv_v=0.4,
