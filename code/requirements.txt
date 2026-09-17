@@ -22,3 +22,4 @@ supabase>=2.0.0
 httpx>=0.27.0
 hypercorn>=0.17.0
 watchdog>=4.0.0
+daltonlens>=0.1.5
