@@ -243,7 +243,14 @@ body::before {
 .animate-slide-up,
 .animate-scale-in,
 .animate-slide-in-left {
-  animation-fill-mode: both;
+  /* backwards, NOT both. `both` also holds the LAST frame forever, and that
+     frame is `transform: translateY(0)` -- a transform that moves nothing but
+     still turns every animated section into its own layer and its own frame
+     for fixed-position children. That is what trapped the phone's sticky
+     result bar inside its card and let later cards paint over open menus.
+     `backwards` still hides the section during its stagger delay, then lets
+     go of the transform once the animation ends. */
+  animation-fill-mode: backwards;
 }
 
 /* ── Spectrum accent line ────────────────────────────────────────────────── */
