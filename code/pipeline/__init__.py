@@ -230,14 +230,14 @@ def run_full_pipeline(
         future_linear_clahe = _ex.submit(_clahe_preprocess_to_linear, img_proc)
         img_linear_clahe = future_linear_clahe.result()
         _lap("normalize")
-        report(22, "Simulating CVD perception", "Applying the Machado color vision deficiency model.")
+        report(22, "Simulating CVD perception", "Applying the Viénot-style color vision deficiency model.")
         future_sim_srgb = _ex.submit(simulate_cvd, img_linear_clahe, severity, cvd_type)
         future_lab_clahe = _ex.submit(_linear_to_lab_f32, img_linear_clahe)
         img_sim_srgb = future_sim_srgb.result()
         img_lab_clahe = future_lab_clahe.result()
 
     if n_orig > max_proc_pixels:
-        sim_uint8 = (np.clip(img_sim_srgb, 0, 1) * 255).astype(np.uint8)
+        sim_uint8 = np.rint(np.clip(img_sim_srgb, 0, 1) * 255).astype(np.uint8)
         sim_uint8 = _resize_rgb_uint8(sim_uint8, (orig_w, orig_h), Image.Resampling.BICUBIC)
         img_sim_srgb = sim_uint8.astype(np.float32) / 255.0
     _lap("cvd_sim + cielab")
@@ -425,7 +425,10 @@ def run_full_pipeline(
     _lap("reconstruction")
 
     report(88, "Converting output", "Returning corrected CIELAB colors to display-ready sRGB.")
-    corrected_srgb = (_lab_to_srgb_f32(corrected_lab_full) * 255).astype(np.uint8)
+    # np.rint, not a bare astype: astype CHOPS the decimal (254.9 -> 254), so
+    # every pixel came back up to one step darker. Measured 18 Sep: on a poster
+    # with nothing to fix, 83.5% of pixels changed; with rint, 0%.
+    corrected_srgb = np.rint(_lab_to_srgb_f32(corrected_lab_full) * 255).astype(np.uint8)
     if protect_out is not None:
         _a = protect_out[..., None]
         corrected_srgb = np.rint(

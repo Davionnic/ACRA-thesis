@@ -26,19 +26,19 @@ describe('cvdSimulation', () => {
     }
   })
 
-  it('under full deuteranopia (severity 1.0), row 0 and row 1 match backend Machado model', () => {
+  it('under full deuteranopia (severity 1.0), row 0 and row 1 match backend Viénot-style model', () => {
     const m = parseMatrix(getCvdMatrix(1.0, 'deutan'))
     // Row 0 and Row 1 must match (R_sim == G_sim)
     expect(m[0]).toBeCloseTo(m[5], 4) // R weight
     expect(m[1]).toBeCloseTo(m[6], 4) // G weight
     expect(m[2]).toBeCloseTo(0.0, 4)  // zero blue leakage in R
     expect(m[7]).toBeCloseTo(0.0, 4)  // zero blue leakage in G
-    // Check specific Machado coefficients
+    // Check specific backend coefficients
     expect(m[0]).toBeCloseTo(0.33066, 4)
     expect(m[1]).toBeCloseTo(0.66934, 4)
   })
 
-  it('under full protanopia (severity 1.0), row 0 and row 1 match backend Machado model', () => {
+  it('under full protanopia (severity 1.0), row 0 and row 1 match backend Viénot-style model', () => {
     const m = parseMatrix(getCvdMatrix(1.0, 'protan'))
     expect(m[0]).toBeCloseTo(m[5], 4)
     expect(m[1]).toBeCloseTo(m[6], 4)

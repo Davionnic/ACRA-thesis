@@ -69,3 +69,14 @@ def test_exif_rotated_photo_matches_upright_copy():
     upright.save(a, "PNG")
     sideways.save(b, "PNG", exif=exif)
     assert np.array_equal(_decode(a.getvalue()), _decode(b.getvalue()))
+
+
+def test_nothing_to_fix_returns_the_exact_original():
+    # Regression: the output conversion used astype (truncates), so a poster
+    # with no conflicts still came back with most pixels one step darker.
+    rng = np.random.default_rng(1)
+    img = rng.integers(0, 256, (64, 64, 3), dtype=np.uint8)
+    img[..., :] = img[..., :1]          # greys only: no red-green conflicts possible
+    out, m = run_full_pipeline(img, 1.0, "deutan", use_segmentation=False)
+    assert m["n_conflicts_total"] == 0
+    assert np.array_equal(out, img)
