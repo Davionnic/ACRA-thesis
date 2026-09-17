@@ -18,10 +18,11 @@ import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { HowToVideoCard } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
+import { imageFeedback } from '../lib/imageFeedback'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { SectionHeading, StatsPanel, WorkspacesCard, CVDBreakdown } from '../components/dashboard/Panels'
 import {
-  AlertCircle, RefreshCw, Plus,
+  AlertCircle, RefreshCw, Plus, Info,
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -114,6 +115,14 @@ export default function DashboardPage() {
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
                   <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
 
+                  {!file && (
+                    <ul className="text-xs text-text-muted flex flex-col gap-1 list-disc pl-5">
+                      <li>Use public visual material: posters, signs, charts, maps or infographics.</li>
+                      <li>Take the photo straight on, well lit, with the whole material in frame.</li>
+                      <li>Photos of people or scenery have nothing for ACRA to fix.</li>
+                    </ul>
+                  )}
+
                   {file && (
                     <CVDControls values={settings} onChange={setSettings} disabled={processing || !isApiConfigured} />
                   )}
@@ -157,6 +166,21 @@ export default function DashboardPage() {
                 />
 
                 {delta && <MetricDeltaBanner delta={delta} />}
+
+                {(() => {
+                  const fb = imageFeedback(result)
+                  if (!fb) return null
+                  const warn = fb.level === 'warn'
+                  return (
+                    <div className={`flex items-start gap-3 p-4 rounded-lg text-sm border ${warn ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-info/10 border-info/30 text-info'}`} role="status">
+                      {warn ? <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /> : <Info size={16} className="shrink-0 mt-0.5" aria-hidden="true" />}
+                      <div>
+                        <p className="font-medium">{fb.title}</p>
+                        <p className="text-xs mt-0.5 opacity-90">{fb.text}</p>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {processing && (
                   <div className="sticky top-2 z-20">
