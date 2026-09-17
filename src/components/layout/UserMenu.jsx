@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, KeyRound, LogOut, Trash2, UserCog } from 'lucide-react'
+import { ChevronDown, KeyRound, LogOut, UserCog } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Modal } from '../ui/Modal'
 import { ChangePasswordForm } from '../account/ChangePasswordForm'
@@ -99,15 +99,6 @@ export function UserMenu({ email, initial, compact = false }) {
           <button role="menuitem" className={item} onClick={() => { setOpen(false); setPwOpen(true) }}>
             <KeyRound size={15} aria-hidden="true" />
             Change password
-          </button>
-
-          <button
-            role="menuitem"
-            className={item + ' text-fail hover:text-fail'}
-            onClick={() => { setOpen(false); navigate('/account') }}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-            Delete account
           </button>
 
           <div className="border-t" style={{ borderColor: 'var(--menu-border)' }}>
