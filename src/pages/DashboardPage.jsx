@@ -5,6 +5,7 @@ import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { UploadZone } from '../components/upload/UploadZone'
 import { CVDControls } from '../components/upload/CVDControls'
+import { UploadTips } from '../components/upload/UploadTips'
 import { ProcessingStatus } from '../components/upload/ProcessingStatus'
 import { FourPanelView } from '../components/results/FourPanelView'
 import { CompareSlider } from '../components/results/CompareSlider'
@@ -116,11 +117,7 @@ export default function DashboardPage() {
                   <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
 
                   {!file && (
-                    <ul className="text-xs text-text-muted flex flex-col gap-1 list-disc pl-5">
-                      <li>Use public visual material: posters, signs, charts, maps or infographics.</li>
-                      <li>Take the photo straight on, well lit, with the whole material in frame.</li>
-                      <li>Photos of people or scenery have nothing for ACRA to fix.</li>
-                    </ul>
+                    <UploadTips />
                   )}
 
                   {file && (
