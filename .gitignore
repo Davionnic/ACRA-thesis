@@ -108,3 +108,8 @@ video/out/
 # split by a seeded script, so 14 MB of them does not need to live in git:
 #   python Kaggle/bench/make_rough_split.py
 Kaggle/bench/data-rough/test/
+
+# Local copies of code/model uploaded to Kaggle for audits (the originals live in code/)
+Kaggle/upload/acra-label-check/
+Kaggle/upload/acra-reenc-audit/
+Kaggle/out/v59/
