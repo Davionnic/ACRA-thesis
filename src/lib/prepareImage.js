@@ -1,23 +1,32 @@
 /**
- * Shrink oversized photos before upload.
+ * Shrink a photo in the browser ONLY when it is over the 10 MB upload limit.
  *
- * A phone camera shoots 12 megapixels. That is often 5-8 MB, which either
- * bounces off the 10 MB limit or crawls over mobile data, and the backend
- * downscales it anyway. Shrinking here means a fast upload and the same result.
+ * This used to re-encode anything over 2400 px or 4 MB. Every browser resizes
+ * and JPEG-encodes a little differently, so the same photo reached the server
+ * as slightly different pixels from a PC and from a phone -- and got different
+ * boxes and metrics. Measured 18 Sep on 5 bench posters: identical pixels gave
+ * identical results 5/5, but PC-style vs phone-style re-encodes disagreed on
+ * 1 of 5 (resolution rate 0.667 vs 0.40 on the same poster).
  *
- * Drawing through a canvas fixes rotation for free. The browser applies the
- * photo's EXIF orientation tag while decoding, so the pixels we write out are
- * already upright and carry no tag left to be misread downstream.
+ * The server already downsizes to 1920 px with one fixed method (main.py,
+ * _validate_upload), so sending the original makes the same file give the same
+ * result on every device. Cost: a 3-5 MB phone photo uploads as-is.
+ *
+ * When a shrink does happen, drawing through a canvas also applies the photo's
+ * EXIF orientation, so the pixels written out are already upright.
  */
 
-const MAX_DIM = 2400          // longest side; the model runs at 1536
-const MAX_BYTES = 4 * 1024 * 1024
+const MAX_DIM = 2400          // only used for files over the upload limit
+const UPLOAD_LIMIT = 10 * 1024 * 1024
 const QUALITY = 0.92
 
 export async function prepareImage(file) {
   if (!file || !file.type?.startsWith('image/')) return file
   // Animated GIFs would be flattened to a single frame by a canvas re-encode.
   if (file.type === 'image/gif') return file
+
+  // Under the limit: send the exact file so every device gives the same result.
+  if (file.size <= UPLOAD_LIMIT) return file
 
   let bitmap
   try {
@@ -30,12 +39,6 @@ export async function prepareImage(file) {
 
   const { width, height } = bitmap
   const scale = Math.min(1, MAX_DIM / Math.max(width, height))
-
-  // Already small enough in both pixels and bytes - nothing to gain.
-  if (scale === 1 && file.size <= MAX_BYTES) {
-    bitmap.close?.()
-    return file
-  }
 
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))
