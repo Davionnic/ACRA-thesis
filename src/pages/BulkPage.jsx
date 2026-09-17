@@ -15,6 +15,7 @@ import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
 import { useToast } from '../components/ui/Toast'
 import { ViewPicker } from '../components/ui/ViewPicker'
 import { isAllowedImage, ACCEPT_ATTR } from '../lib/fileTypes'
+import { FeedbackNote } from '../components/results/FeedbackNote'
 
 function fmtEta(seconds) {
   if (seconds < 60)  return `~${Math.ceil(seconds)}s`
@@ -183,6 +184,7 @@ function QueueRow({ item, onRemove, isRunning }) {
           <p className="text-xs text-text-muted">
             {(item.file.size / 1024 / 1024).toFixed(1)} MB
           </p>
+          {item.status === 'done' && <FeedbackNote result={item.result} compact />}
         </div>
 
         {/* Status indicator */}
@@ -254,6 +256,11 @@ function QueueRow({ item, onRemove, isRunning }) {
       {/* Expanded metrics + thumbnails */}
       {expanded && item.result && (
         <>
+          {item.result.boxes && (
+            <div className="px-4 pt-3 bg-bg-elevated border-t border-border-subtle">
+              <FeedbackNote result={item.result} />
+            </div>
+          )}
           <div className="px-4 py-3 bg-bg-elevated border-t border-border-subtle grid grid-cols-1 xs:grid-cols-3 gap-3">
             {[
               { label: 'ΔE Improvement',    value: item.result.metrics.delta_e_improvement?.toFixed(1),               pass: passesDeImprovement(item.result.metrics), limited: false },
