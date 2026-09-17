@@ -9,7 +9,7 @@ export function UploadTips({ className = '' }) {
       <li>Use public visual material: posters, signs, maps or infographics.</li>
       <li>Take the photo straight on, well lit, with the whole material in frame.</li>
       <li>Fixes red-green color blindness. Finds text, symbols, objects and solid red/green blocks; leaves people unchanged.</li>
-      <li>It can't fix photos of people or scenery, scattered or oddly shaped color, or files over 10 MB.</li>
+      <li>It can't fix photos of people or scenery, or files over 10 MB.</li>
     </ul>
   )
 }
