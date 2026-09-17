@@ -12,7 +12,10 @@ export function UploadTips({ className = '' }) {
         <ul className="list-[circle] pl-5 mt-1 flex flex-col gap-1">
           <li>Photos of people or scenery have nothing for ACRA to fix.</li>
           <li>It only fixes red-green color blindness, not blue-yellow (tritan).</li>
-          <li>Files over 10 MB are rejected.</li>
+          <li>People are always left unchanged, even if they wear red or green.</li>
+          <li>It does not read, translate or rewrite text. It only changes colours.</li>
+          <li>Blurry, dark, tilted or far-away photos can make it miss small text and symbols.</li>
+          <li>Images only - no videos or PDFs. Files over 10 MB are rejected.</li>
           <li>Results are deleted after 24 hours, so download what you want to keep.</li>
           <li>The first run after a quiet spell can take ~30 seconds while the server wakes up.</li>
         </ul>
