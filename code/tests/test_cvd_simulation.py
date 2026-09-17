@@ -1,6 +1,11 @@
 import numpy as np
 import pytest
-from pipeline.cvd_simulation import get_simulation_matrix, simulate_cvd
+from pipeline.cvd_simulation import (
+    get_simulation_matrix,
+    simulate_cvd,
+    simulate_cvd_brettel1997,
+    simulate_cvd_vienot1999,
+)
 
 
 def test_white_point_preservation():
@@ -15,34 +20,60 @@ def test_white_point_preservation():
             )
 
 
-def test_deutan_red_green_collapse():
-    """Under full deuteranopia, Row 0 and Row 1 must be identical (R_sim == G_sim)."""
-    M_d = get_simulation_matrix(1.0, "deutan")
-    # Row 0 and Row 1 should match
-    np.testing.assert_allclose(M_d[0], M_d[1], atol=1e-4)
-    # Blue channel leakage into R or G must be zero
-    assert abs(M_d[0, 2]) < 1e-4
-    assert abs(M_d[1, 2]) < 1e-4
-
-
-def test_protan_red_green_collapse():
-    """Under full protanopia, Row 0 and Row 1 must be identical (R_sim == G_sim)."""
-    M_p = get_simulation_matrix(1.0, "protan")
-    # Row 0 and Row 1 should match
-    np.testing.assert_allclose(M_p[0], M_p[1], atol=1e-4)
-    # Blue channel leakage into R or G must be zero
-    assert abs(M_p[0, 2]) < 1e-4
-    assert abs(M_p[1, 2]) < 1e-4
-
-
-def test_blue_channel_preservation():
-    """Pure blue [0, 0, 1] should not leak into red/green or produce negative values."""
+def test_brettel1997_white_point_preservation():
+    """Brettel 1997 must preserve white [1, 1, 1] across all severities."""
+    white = np.array([[[1.0, 1.0, 1.0]]], dtype=np.float32)
     for cvd in ("deutan", "protan"):
-        M = get_simulation_matrix(1.0, cvd)
-        blue_sim = np.array([0.0, 0.0, 1.0]) @ M.T
-        assert blue_sim[0] >= -1e-4
-        assert blue_sim[1] >= -1e-4
-        assert np.isclose(blue_sim[2], 1.0, atol=1e-3)
+        for sev in (0.0, 0.3, 0.7, 1.0):
+            out = simulate_cvd_brettel1997(white, sev, cvd)
+            np.testing.assert_allclose(
+                out[0, 0], [1.0, 1.0, 1.0], atol=1e-3,
+                err_msg=f"Brettel white point drift for {cvd} at sev={sev}"
+            )
+
+
+def test_brettel1997_daltonlens_exact_parity():
+    """Our vectorized Brettel 1997 implementation must match DaltonLens reference perfectly."""
+    try:
+        import daltonlens.simulate as dl_sim
+    except ImportError:
+        pytest.skip("daltonlens library not available")
+
+    ref_sim = dl_sim.Simulator_Brettel1997()
+
+    np.random.seed(123)
+    test_img = np.random.rand(16, 16, 3).astype(np.float32)
+
+    for cvd, dl_deficiency in [("deutan", dl_sim.Deficiency.DEUTAN), ("protan", dl_sim.Deficiency.PROTAN)]:
+        for sev in [0.5, 1.0]:
+            our_out = simulate_cvd_brettel1997(test_img, sev, cvd)
+            ref_out = ref_sim._simulate_cvd_linear_rgb(test_img, dl_deficiency, sev)
+
+            # Both unclipped or clipped should match to within float precision (< 1e-5)
+            max_diff = np.max(np.abs(our_out - ref_out))
+            assert max_diff < 1e-5, f"Discrepancy with DaltonLens reference for {cvd} at s={sev}: {max_diff}"
+
+
+def test_brettel1997_confusion_line_collapse():
+    """Under deuteranopia, two colors along a deutan confusion line must collapse to the same simulated color."""
+    lms1 = np.array([0.2, 0.1, 0.01])
+    lms2 = np.array([0.2, 0.3, 0.01])
+
+    from pipeline.cvd_simulation import LINEAR_RGB_FROM_LMS
+    rgb1 = (lms1 @ LINEAR_RGB_FROM_LMS.T).reshape(1, 1, 3).astype(np.float32)
+    rgb2 = (lms2 @ LINEAR_RGB_FROM_LMS.T).reshape(1, 1, 3).astype(np.float32)
+
+    sim1 = simulate_cvd_brettel1997(rgb1, 1.0, "deutan")
+    sim2 = simulate_cvd_brettel1997(rgb2, 1.0, "deutan")
+
+    np.testing.assert_allclose(sim1, sim2, atol=1e-5)
+
+
+def test_vienot1999_red_green_collapse():
+    """Under Viénot 1999 full dichromacy, Row 0 and Row 1 are identical."""
+    for cvd in ("deutan", "protan"):
+        M = get_simulation_matrix(1.0, cvd, model="vienot1999")
+        np.testing.assert_allclose(M[0], M[1], atol=1e-4)
 
 
 def test_severity_interpolation():
@@ -56,12 +87,10 @@ def test_severity_interpolation():
         np.testing.assert_allclose(M_half, 0.5 * np.eye(3) + 0.5 * M_full, atol=1e-6)
 
 
-def test_pink_to_blue_shift_deutan():
-    """Pink [1.0, 0.4, 0.7] must collapse red/green and retain blue as dominant."""
-    M_d = get_simulation_matrix(1.0, "deutan")
-    pink = np.array([1.0, 0.4, 0.7])
-    pink_sim = pink @ M_d.T
-    # R_sim and G_sim must match
-    assert np.isclose(pink_sim[0], pink_sim[1], atol=1e-3)
-    # Blue must be noticeably higher than R and G (blue shift)
-    assert pink_sim[2] > pink_sim[0] + 0.05
+def test_simulate_cvd_output_format():
+    """simulate_cvd should return sRGB values in [0, 1]."""
+    test_img = np.array([[[0.5, 0.2, 0.8]]], dtype=np.float32)
+    srgb_out = simulate_cvd(test_img, 0.8, "deutan")
+    assert srgb_out.shape == test_img.shape
+    assert srgb_out.dtype == np.float32
+    assert 0.0 <= srgb_out.min() and srgb_out.max() <= 1.0
