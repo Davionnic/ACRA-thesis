@@ -1,0 +1,1 @@
+{"id": "johnandreimartinez/acra-reenc-audit-run", "title": "acra-reenc-audit-run", "code_file": "audit.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": false, "enable_internet": true, "dataset_sources": ["johnandreimartinez/acra-reenc-audit", "johnandreimartinez/acra-bench-test"], "kernel_sources": [], "competition_sources": []}
