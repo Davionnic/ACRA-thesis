@@ -199,7 +199,7 @@ export function AppShell({ children }) {
       {/* Translucent chrome: the ambient background shows through a blurred
           material layer instead of an opaque strip (materials & depth). */}
       <header
-        className="material-chrome hidden md:flex items-center justify-between h-11 px-4 shrink-0 border-b"
+        className="material-chrome relative z-40 hidden md:flex items-center justify-between h-11 px-4 shrink-0 border-b"
         style={{ borderColor: 'rgb(var(--border-default) / 0.5)' }}
       >
         {/* Brand */}
@@ -277,7 +277,7 @@ export function AppShell({ children }) {
 
           {/* Mobile top bar */}
           <header
-            className="material-chrome md:hidden flex items-center justify-between px-4 h-12 shrink-0 border-b"
+            className="material-chrome relative z-40 md:hidden flex items-center justify-between px-4 h-12 shrink-0 border-b"
             style={{
               borderColor: 'rgb(var(--border-default) / 0.5)',
               paddingTop: 'env(safe-area-inset-top, 0px)',
