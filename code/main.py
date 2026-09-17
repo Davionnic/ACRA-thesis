@@ -204,10 +204,35 @@ def _get_sb():
 
 
 # ── Image helpers ──────────────────────────────────────────────────────────────
-def _img_to_jpeg_bytes(img_np: np.ndarray) -> bytes:
+def _img_to_jpeg_bytes(img_np: np.ndarray, quality: int = 92) -> bytes:
     buf = io.BytesIO()
-    Image.fromarray(img_np).save(buf, format="JPEG", quality=92)
+    Image.fromarray(img_np).save(buf, format="JPEG", quality=quality)
     return buf.getvalue()
+
+
+# Longest side of the small preview saved beside each result. Storage cards used
+# to load the full corrected image to fill a ~300 px tile: measured 289-499 KB
+# per card against 38-55 KB for a 480 px thumbnail, so a 12-card page pulled
+# 4-6 MB it did not need. 480 still looks sharp on a 2x (retina) screen.
+THUMB_MAX_SIDE = 480
+
+
+def _thumbnail(img_np: np.ndarray) -> np.ndarray:
+    im = Image.fromarray(img_np)
+    im.thumbnail((THUMB_MAX_SIDE, THUMB_MAX_SIDE))
+    return np.asarray(im)
+
+
+def _thumb_url(corrected_url: Optional[str]) -> Optional[str]:
+    """Where the thumbnail lives, derived from the corrected image's URL.
+
+    Derived, not stored, so no database column is needed. Jobs saved before
+    thumbnails existed have no file at this address; the frontend falls back to
+    the full image when the thumbnail fails to load.
+    """
+    if not corrected_url or "/corrected.jpg" not in corrected_url:
+        return None
+    return corrected_url.replace("/corrected.jpg", "/thumb.jpg")
 
 
 def _sb_retry(fn, *args, **kwargs):
@@ -230,8 +255,8 @@ def _sb_retry(fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
 
-def _upload_image(img_np: np.ndarray, storage_path: str) -> str:
-    data = _img_to_jpeg_bytes(img_np)
+def _upload_image(img_np: np.ndarray, storage_path: str, quality: int = 92) -> str:
+    data = _img_to_jpeg_bytes(img_np, quality)
     if USE_LOCAL:
         local_store.save_image(STATIC_DIR, storage_path, data)
         return local_store.public_url(BASE_URL, storage_path)
@@ -251,7 +276,7 @@ def _delete_images(prefix: str) -> None:
             local_store.delete_images(STATIC_DIR, prefix)
             return
         _get_sb().storage.from_(STORAGE_BUCKET).remove(
-            [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg"]
+            [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg", f"{prefix}/thumb.jpg"]
         )
     except Exception as exc:
         print(f"[ACRA] Storage delete failed for {prefix}: {exc}")
@@ -281,13 +306,18 @@ async def _persist_images_and_row(
     table: str,
     row: dict,
 ) -> dict:
-    """Upload original + corrected in parallel, then insert. Compensating delete on failure."""
+    """Upload original, corrected and a thumbnail in parallel, then insert.
+
+    Compensating delete on failure. The thumbnail's URL is not stored -- see
+    _thumb_url -- so it adds no column and no migration.
+    """
     orig_path = f"{prefix}/original.jpg"
     corr_path = f"{prefix}/corrected.jpg"
     try:
-        orig_url, corrected_url = await asyncio.gather(
+        orig_url, corrected_url, _ = await asyncio.gather(
             _to_thread(_upload_image, orig, orig_path),
             _to_thread(_upload_image, corr, corr_path),
+            _to_thread(_upload_image, _thumbnail(corr), f"{prefix}/thumb.jpg", 80),
         )
         row = {**row, "original_url": orig_url, "corrected_url": corrected_url}
         await _to_thread(_insert_row, table, row)
@@ -637,6 +667,7 @@ def _job_to_response(row: dict) -> Dict[str, Any]:
         "expires_at":           row["expires_at"],
         "original_url":         row["original_url"],
         "corrected_url":        row["corrected_url"],
+        "thumb_url":            _thumb_url(row["corrected_url"]),
         "metrics":              row["metrics"],
         "boxes":                row["boxes"],
     }
@@ -752,17 +783,24 @@ async def process_image(
 @app.get("/jobs")
 async def list_jobs(request: Request):
     user_id = _extract_user_id(request)
-    await _to_thread(_purge_expired)
+    # No cleanup here any more. _purge_expired used to run first on EVERY visit
+    # to Storage -- a select plus a delete against Supabase, plus a storage
+    # delete per expired job -- and the list waited on all of it before a
+    # single card could render. _purge_loop already runs the same cleanup in
+    # the background every PURGE_INTERVAL_S. Expired jobs are simply filtered
+    # out of the query below, so the user still never sees one.
+    now = datetime.now(timezone.utc).isoformat()
 
     if USE_LOCAL:
         rows = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
-        return [_job_to_response(r) for r in rows]
+        return [_job_to_response(r) for r in rows if r["expires_at"] > now]
 
     def _query(uid=user_id):
         return (
             _get_sb().table("jobs")
             .select("*")
             .eq("user_id", uid)
+            .gt("expires_at", now)
             .order("created_at", desc=True)
             .execute()
         )

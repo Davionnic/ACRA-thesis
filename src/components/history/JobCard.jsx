@@ -86,9 +86,19 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
       <div className={`relative bg-bg-elevated ${compact ? 'h-28' : 'h-36'}`}>
         {job.corrected_url && !expired ? (
           <img
-            src={job.corrected_url}
+            // The 480 px thumbnail is ~45 KB against ~400 KB for the full image
+            // this tile used to load. Jobs saved before thumbnails existed have
+            // no thumb.jpg, so if it fails, swap to the full image once --
+            // the dataset flag stops a broken full image from looping forever.
+            src={job.thumb_url || job.corrected_url}
+            onError={(e) => {
+              if (e.currentTarget.dataset.fellBack) return
+              e.currentTarget.dataset.fellBack = '1'
+              e.currentTarget.src = job.corrected_url
+            }}
             alt="Corrected image thumbnail"
             loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
         ) : (
