@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { UploadTips } from '../components/upload/UploadTips'
 import { CVDControls } from '../components/upload/CVDControls'
 import { Badge } from '../components/ui/Badge'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -481,8 +482,9 @@ export default function BulkPage() {
 
         {/* Empty state */}
         {queue.length === 0 && (
-          <div className="text-center py-8 text-text-muted text-sm">
+          <div className="flex flex-col items-center gap-4 py-6 text-text-muted text-sm">
             Add images above to start a batch
+            <UploadTips className="max-w-xl" />
           </div>
         )}
       </div>
