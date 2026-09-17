@@ -266,3 +266,21 @@ the run ends early and the GPU goes back.
 
 Both hold every other knob at v47's values -- raw mary+andrei, 1536, batch 4,
 `default` preset, no offline augmentation, `MERGE_PERSON_GROUPS` off.
+
+## Round 6 - v56/v57 scored (17 Sep 2026)
+
+Bench, 50 images / 985 boxes, stage2, CPU kernel `johnandreimartinez/score-v56-v57`:
+
+| run | change from v53 | clean mAP50 | clean mAP50-95 | rough mAP50-95 | exclude-person AP50 |
+|---|---|---|---|---|---|
+| v53 | - | 0.8931 | 0.7925 | **0.7375** | 0.717 |
+| v56 | stage 1 ceiling 35 -> 60 | 0.8944 | 0.7916 | 0.7278 | 0.724 |
+| **v57** | `COCO_CONF` 0.25 -> 0.35 | **0.9039** | **0.7995** | 0.7301 | **0.776** |
+
+v56: longer stage 1 bought nothing. v57: a STRICTER person relabel helps
+exclude-person by +0.06, the mirror of v52 (0.15) which hurt it. Fewer, surer
+person boxes beat more, noisier ones. Rough-photo dips 0.007 - inside the noise
+of a 50-image split, one seed each.
+
+Next: **v60** = `COCO_CONF` 0.45, to see if the trend keeps going.
+v58 (mixup) and v59 (yolov8l) are training.
