@@ -1,23 +1,39 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { ToastProvider } from './components/ui/Toast'
 import { BulkProvider } from './lib/BulkContext'
 import { AnalysisProvider } from './lib/AnalysisContext'
 import { isApiConfigured } from './lib/api'
+// The login page is where everyone lands, so it stays in the main bundle.
 import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import ResetPasswordPage from './pages/ResetPasswordPage'
-import DashboardPage from './pages/DashboardPage'
-import SinglePage from './pages/SinglePage'
-import BulkPage from './pages/BulkPage'
-import ResultsPage from './pages/ResultsPage'
-import HistoryPage from './pages/HistoryPage'
-import DemoPage from './pages/DemoPage'
-import { PrivacyPage, TermsPage } from './pages/LegalPages'
-import AboutPage from './pages/AboutPage'
-import AccountPage from './pages/AccountPage'
+
+// Every other page is split into its own file and downloaded only when someone
+// navigates to it. Before this the whole app shipped as a single 664 KB
+// JavaScript file, so opening the login screen also downloaded Inside ACRA,
+// Bulk, Storage and the rest before anything could appear.
+const RegisterPage       = lazy(() => import('./pages/RegisterPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const ResetPasswordPage  = lazy(() => import('./pages/ResetPasswordPage'))
+const DashboardPage      = lazy(() => import('./pages/DashboardPage'))
+const SinglePage         = lazy(() => import('./pages/SinglePage'))
+const BulkPage           = lazy(() => import('./pages/BulkPage'))
+const ResultsPage        = lazy(() => import('./pages/ResultsPage'))
+const HistoryPage        = lazy(() => import('./pages/HistoryPage'))
+const DemoPage           = lazy(() => import('./pages/DemoPage'))
+const AboutPage          = lazy(() => import('./pages/AboutPage'))
+const AccountPage        = lazy(() => import('./pages/AccountPage'))
+// LegalPages exports two named components rather than a default one.
+const PrivacyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPage })))
+const TermsPage   = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })))
+
+function PageLoading() {
+  return (
+    <div className="min-h-dvh bg-bg-base flex items-center justify-center" aria-busy="true">
+      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+    </div>
+  )
+}
 
 function AuthGuard({ children }) {
   const { session, loading } = useAuth()
@@ -47,6 +63,7 @@ function DashboardRoute() {
 
 function AppRoutes() {
   return (
+    <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -73,6 +90,7 @@ function AppRoutes() {
       <Route path="/account"   element={<AuthGuard><AccountPage /></AuthGuard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }
 
