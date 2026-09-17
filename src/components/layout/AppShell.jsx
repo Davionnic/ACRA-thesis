@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, ScanSearch, Layers, Clock, LogOut, FlaskConical, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, Layers, Clock, LogOut, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { SiteFooter } from './SiteFooter'
@@ -90,7 +90,6 @@ export function AmbientBackground() {
 
 const mainNavItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', short: 'Home'    },
-  { to: '/single',    icon: ScanSearch,      label: 'Single',    short: 'Single'  },
   { to: '/bulk',      icon: Layers,          label: 'Bulk',      short: 'Bulk'    },
   { to: '/history',   icon: Clock,           label: 'Storage',   short: 'Storage' },
 ]
