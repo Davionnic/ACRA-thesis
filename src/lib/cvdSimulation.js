@@ -1,8 +1,8 @@
-// Machado et al. (2009) CVD simulation matrices, shared by the on-screen SVG
+// Viénot-style (1999) CVD simulation matrices, blended by severity, shared by the on-screen SVG
 // filters and the downloadable renders so the two can never disagree.
 
 /**
- * Compute the 20-value SVG feColorMatrix string for Machado et al. (2009) CVD simulation.
+ * Compute the 20-value SVG feColorMatrix string for the Viénot-style CVD simulation.
  *
  * Mathematically identical to backend cvd_simulation.py:
  * Linear sRGB -> CIE 1931 XYZ -> HPE D65 LMS -> M_sim(s) -> Linear sRGB.

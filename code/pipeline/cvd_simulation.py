@@ -4,7 +4,13 @@ cvd_simulation.py
 Gallo, Dave Andre A. - Track A, Stage 2
 
 Simulates how a CVD user perceives an image.
-Implements Machado et al. (2009) severity interpolation model.
+Dichromat projection in LMS space in the style of Viénot, Brettel & Mollon
+(1999), blended linearly with normal vision by severity.
+
+NOT Machado et al. (2009), which an earlier version of this comment claimed.
+Measured 18 Sep 2026 on 5000 random colours (Kaggle acra-reenc-audit-run):
+median CIEDE2000 1.1 against Viénot 1999 full deuteranopia (daltonlens), but
+5.0 against colour-science's Machado 2009 matrices at severity 1.0.
 
 Pipeline:
     Linear RGB → LMS (HPE D65) → apply M_sim(s) → LMS_sim
