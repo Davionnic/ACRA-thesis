@@ -48,7 +48,12 @@ OWNER = os.environ.get("KAGGLE_OWNER", "johnandreimartinez")
 RUNS = sys.argv[1:] or ["v33", "v34"]
 SLUG = "score-" + "-".join(RUNS)
 VDIR = HERE / "notebooks" / SLUG
-DATASET = os.environ.get("SCORE_DATASET", "acra-drei-v3")   # its test/ folder is the bench split
+# The bench split lives in its own dataset now. acra-drei-v3 was the original
+# home, but it only ever existed under the zeref824 account; building
+# "johnandreimartinez/acra-drei-v3" gives Kaggle a slug that does not exist and
+# it drops the mount with a warning, not an error, so the kernel runs and finds
+# no images. acra-bench-test holds the same 50 images / 985 boxes.
+DATASET = os.environ.get("SCORE_DATASET", "acra-bench-test")
 
 CODE = '''
 # Score finished ACRA runs on Kaggle GPU. Nothing runs on the local machine.

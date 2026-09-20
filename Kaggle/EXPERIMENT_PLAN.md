@@ -311,3 +311,30 @@ Round 7 runs:
   (0.7375 -> 0.7268) come back with baked phone-photo copies?
 - **v63** = COCO_CONF 0.60. Where does the person trend turn over? At some
   point the relabel writes so few boxes that people go unlabelled again.
+
+## Round 8 - queued 21 Sep 2026
+
+v63 finished and is being scored (`johnandreimartinez/score-v63`). v62 was
+cancelled before it produced weights, for the second time in a row after v61 -
+cause still unknown, so it is re-queued unchanged rather than redesigned.
+
+**Scoring was pointing at a dataset that does not exist.** `score_notebook.py`
+built its mount as `johnandreimartinez/acra-drei-v3`, but that dataset only ever
+lived under the `zeref824` account. Kaggle drops an unknown dataset source with
+a *warning*, not an error, so the kernel would have run happily and found no
+test images. Default is now `acra-bench-test`, which holds the same 50 images
+and 985 boxes.
+
+Runs:
+- **v62** (re-queued) = COCO_CONF 0.45 + OFFLINE_AUG_MULT 2. Does the
+  rough-photo loss (0.7375 -> 0.7268) come back with baked phone-photo copies?
+- **v64** = COCO_CONF 0.45 + AUG_PRESET `default-perspective`. The comment
+  block above the presets has said since v23 that perspective is "the real
+  remaining gap": Roboflow's baked augmentation has no keystone warp and
+  Ultralytics defaults it to 0, so no ACRA model has ever seen a poster
+  photographed from an angle. This adds that ONE knob at 0.0005 and keeps
+  mosaic, so any change on the rough-photo split is attributable to it.
+
+v62 and v64 differ from v60 by one knob each and share COCO_CONF 0.45, so both
+compare directly against v60 (clean mAP50 0.9026, rough mAP50-95 0.7268,
+exclude-person 0.812).

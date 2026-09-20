@@ -338,6 +338,14 @@ _AUG_PRESETS = {
     # images overfit without it. If more regularisation keeps paying, mixup
     # (blend two images) should too. Everything else stays at the defaults.
     "default-mixup": dict(mixup=0.15),
+    # v64: the comment block above names perspective as "the real remaining
+    # gap" -- Roboflow's baked list has no keystone warp and Ultralytics
+    # defaults it to 0, so no ACRA model has ever seen a poster photographed
+    # from an angle. This keeps mosaic (measured worth ~0.13 mAP50-95 at v41 vs
+    # v45) and adds ONLY that one knob, so the rough-photo split attributes the
+    # difference to perspective and nothing else. 0.0005 is mid-range for
+    # Ultralytics, whose own limit is 0.001.
+    "default-perspective": dict(perspective=0.0005),
     # reproduces Roboflow's baked geometry LIVE, for a raw (un-augmented) export
     "roboflow-live": dict(mosaic=0.0, mixup=0.0, copy_paste=0.0, erasing=0.0,
                           hsv_h=0.028, hsv_s=0.15, hsv_v=0.4,
