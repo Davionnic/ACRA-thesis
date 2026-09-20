@@ -23,7 +23,8 @@ sends the boxes back.
 You should see:
 
 ```
-serving http://127.0.0.1:8011/viewer.html
+serving C:...Kagglebench
+open http://127.0.0.1:8011/viewer.html
 ```
 
 Open that address in your browser. To stop it, press **Ctrl+C** in the terminal.
