@@ -23,7 +23,7 @@ sends the boxes back.
 You should see:
 
 ```
-serving C:...Kagglebench
+serving C:\Users\johna\OneDrive\Documents\Portfolio\ACRA\Kaggle\bench
 open http://127.0.0.1:8011/viewer.html
 ```
 
