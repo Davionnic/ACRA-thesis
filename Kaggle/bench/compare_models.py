@@ -108,6 +108,15 @@ CANDIDATES = {
     "v47-stage2":  "Kaggle/models/v47/stage2_best.pt",
     "v48-stage1":  "Kaggle/models/v48/stage1_best.pt",   # mary-andrei-stretch @ 1536
     "v48-stage2":  "Kaggle/models/v48/stage2_best.pt",
+    # Round 6-7: only COCO_CONF moves -- the confidence a stock COCO detector
+    # must clear before a person box is written. exclude-person AP50 on the
+    # bench goes 0.717 (v53, 0.25) -> 0.776 (v57, 0.35) -> 0.812 (v60, 0.45)
+    # while the four hand-drawn classes stay flat. v60 is the current best.
+    "v53-stage2":  "Kaggle/models/v53/stage2_best.pt",   # COCO_CONF 0.25
+    "v57-stage1":  "Kaggle/models/v57/stage1_best.pt",   # COCO_CONF 0.35
+    "v57-stage2":  "Kaggle/models/v57/stage2_best.pt",
+    "v60-stage1":  "Kaggle/models/v60/stage1_best.pt",   # COCO_CONF 0.45
+    "v60-stage2":  "Kaggle/models/v60/stage2_best.pt",
 }
 
 LATENCY_REPEATS = 9   # median of 9, same protocol MODEL_COMPARISON.md used
