@@ -56,13 +56,13 @@ const STAGES = [
     ],
   },
   {
-    id: 'cvd', num: '2', title: 'CVD Simulation', subtitle: 'Brettel 1997',
+    id: 'cvd', num: '2', title: 'CVD Simulation', subtitle: 'Machado 2009',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Simulates how the image appears to a CVD viewer at any severity from 0 (normal) to 1.0 (full dichromacy) using the DaltonLens Brettel 1997 dichromat model blended linearly with normal vision by severity.',
+    desc: 'Simulates how the image appears to a CVD viewer at any severity from 0 (normal) to 1.0 (full dichromacy) using the DaltonLens Machado 2009 physiologically-based model with continuous spectral cone shifts.',
     bullets: [
-      'Chain: Linear RGB → LMS (HPE D65) → LMS_sim → Linear RGB → sRGB',
-      'M_sim(s) = (1−s)·I + s·M_deficiency',
-      'Deuteranopia: missing M-cone (most common CVD, ~6% of males)',
+      'Chain: Linear RGB → Machado 2009 spectral cone shift matrix → Linear RGB → sRGB',
+      'Continuous cone peak wavelength shifting in LMS space adapted to sRGB',
+      'Deuteranopia: missing or shifted M-cone (most common CVD, ~6% of males)',
     ],
   },
   {

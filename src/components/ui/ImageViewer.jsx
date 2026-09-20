@@ -165,7 +165,7 @@ export function ImageViewer({
       {simulated && cvdMatrix && (
         <svg width="0" height="0" aria-hidden="true" className="absolute">
           <defs>
-            <filter id={fsFilterId}>
+            <filter id={fsFilterId} colorInterpolationFilters="linearRGB">
               <feColorMatrix type="matrix" values={cvdMatrix} />
             </filter>
           </defs>
