@@ -284,3 +284,30 @@ of a 50-image split, one seed each.
 
 Next: **v60** = `COCO_CONF` 0.45, to see if the trend keeps going.
 v58 (mixup) and v59 (yolov8l) are training.
+
+## Round 7 - the person cutoff keeps paying; the big model does not (20 Sep 2026)
+
+Bench, 50 images, stage2:
+
+| run | change | clean mAP50 | clean mAP50-95 | rough mAP50-95 | exclude-person |
+|---|---|---|---|---|---|
+| v53 | baseline (COCO_CONF 0.25) | 0.8931 | 0.7925 | **0.7375** | 0.717 |
+| v57 | COCO_CONF 0.35 | 0.9039 | 0.7995 | 0.7301 | 0.776 |
+| v58 | + mixup | 0.8970 | 0.7910 | 0.7268 | 0.730 |
+| v59 | yolov8l instead of yolov8m | 0.8876 | 0.7804 | 0.7186 | 0.695 |
+| **v60** | COCO_CONF 0.45 | 0.9026 | 0.7916 | 0.7268 | **0.812** |
+
+**yolov8l is CLOSED.** Worse on every split and ~3x the GPU time. With 893
+training images the extra capacity memorises rather than generalises.
+
+**mixup is CLOSED.** Flat-to-worse; mosaic already does the regularising.
+
+**COCO_CONF is the live lever:** 0.15 -> 0.25 -> 0.35 -> 0.45 gives
+exclude-person 0.662 -> 0.717 -> 0.776 -> 0.812 with the other four classes
+flat. Fewer, surer machine-drawn person boxes beat more, noisier ones.
+
+Round 7 runs:
+- **v62** = v60 (0.45) + OFFLINE_AUG_MULT 2. Does the rough-photo loss
+  (0.7375 -> 0.7268) come back with baked phone-photo copies?
+- **v63** = COCO_CONF 0.60. Where does the person trend turn over? At some
+  point the relabel writes so few boxes that people go unlabelled again.
