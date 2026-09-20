@@ -53,9 +53,10 @@ Before any colour math can be done accurately, the image must be converted from 
 **linear RGB** (removing the gamma). This is the same step that happens inside a professional
 colour-managed graphics pipeline.
 
-### Stage 3 - CVD Simulation (Viénot 1999, severity-blended)
+### Stage 3 - CVD Simulation (DaltonLens Brettel 1997, severity-blended)
 The linear image is passed through a **colour vision deficiency simulation** using the
-Viénot, Brettel & Mollon (1999) dichromat model, blended linearly with normal vision by severity
+Brettel, Viénot & Mollon (1997) two-half-plane dichromat model, as implemented by DaltonLens,
+blended linearly with normal vision by severity
 so it covers deuteranomaly as well as deuteranopia.
 This produces a version of the image that represents what it looks like to someone with the
 specified type and severity of CVD. This simulated view is used in Stage 5 to identify which

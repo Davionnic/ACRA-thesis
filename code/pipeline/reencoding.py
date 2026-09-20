@@ -35,12 +35,16 @@ def _effective_target_gap(severity: float, cvd_type: str, base_target: float = 3
     return float(14.0 + (base_target - 14.0) * s)
 
 
-def _simulate_lab_center(lab_centers: np.ndarray, sim_matrix: np.ndarray) -> np.ndarray:
+def _simulate_lab_center(
+    lab_centers: np.ndarray,
+    sim_matrix: Optional[np.ndarray] = None,
+    severity: float = 1.0,
+    cvd_type: str = "deutan",
+) -> np.ndarray:
     """Simulate CIELAB cluster centers through CVD in linear RGB.
 
-    Matches the pixel path: linear RGB → Viénot simulation matrix → clip → CIELAB
-    (Viénot, Brettel & Mollon, 1999). Avoids an extra LAB→sRGB→linear round-trip
-    that clips saturated colors.
+    Uses DaltonLens Smith & Pokorny (1975) sRGB simulation (Brettel 1997 or Viénot 1999).
+    Avoids an extra LAB→sRGB→linear round-trip that clips saturated colors.
     """
     is_1d = lab_centers.ndim == 1
     if is_1d:
@@ -49,7 +53,12 @@ def _simulate_lab_center(lab_centers: np.ndarray, sim_matrix: np.ndarray) -> np.
     from .__init__ import _lab_to_linear_f32, _linear_to_lab_f32
 
     linear = _lab_to_linear_f32(lab_centers.astype(np.float32))
-    sim_linear = np.clip(linear.reshape(-1, 3) @ sim_matrix.T, 0.0, 1.0)
+    if sim_matrix is not None:
+        sim_linear = np.clip(linear.reshape(-1, 3) @ sim_matrix.T, 0.0, 1.0)
+    else:
+        from .cvd_simulation import simulate_cvd_brettel1997
+        sim_linear = np.clip(simulate_cvd_brettel1997(linear.reshape(-1, 3), severity, cvd_type), 0.0, 1.0)
+
     sim_lab = _linear_to_lab_f32(sim_linear.reshape(lab_centers.shape).astype(np.float32))
 
     return sim_lab[0] if is_1d else sim_lab

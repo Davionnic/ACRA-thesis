@@ -1,2 +1,7 @@
 pytest>=8.0
 httpx>=0.27
+# Reference CVD simulators, used ONLY by test_cvd_simulation.py to check our
+# matrices against DaltonLens. The server ships its own matrices, so this must
+# NOT go in requirements.txt -- it would be installed into every deploy for
+# nothing.
+daltonlens>=0.1.5

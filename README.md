@@ -173,7 +173,7 @@ ACRA/
 ## Pipeline overview
 
 ```
-Upload → Normalize (sRGB→linear) → CVD Simulate (Machado 2009)
+Upload → Normalize (sRGB→linear) → CVD Simulate (DaltonLens Brettel 1997)
        → CIELAB convert → Cluster (FCM or YOLO+FCM)
        → Conflict detect (CIEDE2000) → LCH re-encode (lightness push)
        → Reconstruct (fuzzy membership blend) → sRGB output

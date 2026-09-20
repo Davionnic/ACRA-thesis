@@ -56,9 +56,9 @@ const STAGES = [
     ],
   },
   {
-    id: 'cvd', num: '2', title: 'CVD Simulation', subtitle: 'Viénot 1999',
+    id: 'cvd', num: '2', title: 'CVD Simulation', subtitle: 'Brettel 1997',
     author: 'Gallo, Dave Andre A.',
-    desc: 'Simulates how the image appears to a CVD viewer at any severity from 0 (normal) to 1.0 (full dichromacy) using a Viénot 1999 dichromat model blended linearly with normal vision by severity.',
+    desc: 'Simulates how the image appears to a CVD viewer at any severity from 0 (normal) to 1.0 (full dichromacy) using the DaltonLens Brettel 1997 dichromat model blended linearly with normal vision by severity.',
     bullets: [
       'Chain: Linear RGB → LMS (HPE D65) → LMS_sim → Linear RGB → sRGB',
       'M_sim(s) = (1−s)·I + s·M_deficiency',
