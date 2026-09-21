@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { CONTACT_EMAIL } from '../../pages/LegalPages'
+import { CONTACT_EMAIL } from '../../lib/siteInfo'
 
 // One footer, used by the signed-in shell and by the public sign-in / register
 // pages. Kept in a single component so the two can never drift apart -- a

@@ -133,7 +133,7 @@ api.interceptors.request.use(async (config) => {
         config.headers.Authorization = `Bearer ${session.access_token}`
         return config
       }
-    } catch {}
+    } catch { /* Continue without a session; the server validates authentication. */ }
   }
 
   const raw = localStorage.getItem('acra_mock_session')
@@ -141,7 +141,7 @@ api.interceptors.request.use(async (config) => {
     try {
       const s = JSON.parse(raw)
       if (s?.access_token) config.headers.Authorization = `Bearer ${s.access_token}`
-    } catch {}
+    } catch { /* Ignore malformed cached session data. */ }
   }
   return config
 })
@@ -152,7 +152,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !window.location.search.includes('expired')) {
       localStorage.removeItem('acra_mock_session')
       if (SUPABASE_CONFIGURED) {
-        try { await supabase.auth.signOut() } catch {}
+        try { await supabase.auth.signOut() } catch { /* Redirect to sign-in even if remote sign-out fails. */ }
       }
       window.location.href = '/?expired=1'
     }
@@ -232,33 +232,7 @@ function saveMockTestRuns(runs) {
   localStorage.setItem(MOCK_TEST_RUNS_KEY, JSON.stringify(runs))
 }
 
-function makeMockTestRun({ file, cvd_type, severity }) {
-  const id  = 'tr-mock-' + Date.now()
-  const url = URL.createObjectURL(file)
-  const de  = parseFloat((Math.random() * 22).toFixed(1))
-  const res = parseFloat((Math.random()).toFixed(3))
-  const nat = parseFloat((Math.random() * 20).toFixed(1))
-  return {
-    run_id:         id,
-    filename:       file.name,
-    cvd_type,
-    severity,
-    conf_threshold: 0.34,
-    created_at:     new Date().toISOString(),
-    original_url:   url,
-    corrected_url:  url,
-    metrics: {
-      delta_e_improvement:      de,
-      conflict_resolution_rate: res,
-      naturalness_preservation: nat,
-      boxes_detected:           Math.floor(Math.random() * 6),
-      conflicts_found:          Math.floor(Math.random() * 4),
-      auto_clusters:            4 + Math.floor(Math.random() * 8),
-      inference_ms:             400 + Math.random() * 600,
-    },
-    boxes: [],
-  }
-}
+
 
 function computeMockAnalytics(runs) {
   if (!runs.length) return { total: 0, runs: [] }

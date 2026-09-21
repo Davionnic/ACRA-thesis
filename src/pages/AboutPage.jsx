@@ -1,5 +1,6 @@
 import React from 'react'
-import { Shell, Section, P, CONTACT_EMAIL } from './LegalPages'
+import { Shell, Section, P } from '../components/layout/PublicPage'
+import { CONTACT_EMAIL } from '../lib/siteInfo'
 
 import andreiPhoto from '../assets/team/andrei.webp'
 import davePhoto from '../assets/team/dave.webp'

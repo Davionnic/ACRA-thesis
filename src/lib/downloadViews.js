@@ -8,7 +8,7 @@
 //
 // Shared by the results page and the storage list so both offer the same four.
 import { downloadFile } from './downloadFile'
-import { CVD_FILTERS, getCvdMatrix, renderSimulatedBlob } from './cvdSimulation'
+import { getCvdMatrix, renderSimulatedBlob } from './cvdSimulation'
 
 export const VIEWS = [
   { key: 'original',      label: 'Original',              sim: false, from: 'original'  },
