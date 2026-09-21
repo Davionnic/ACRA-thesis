@@ -56,8 +56,8 @@ def _simulate_lab_center(
     if sim_matrix is not None:
         sim_linear = np.clip(linear.reshape(-1, 3) @ sim_matrix.T, 0.0, 1.0)
     else:
-        from .cvd_simulation import simulate_cvd_brettel1997
-        sim_linear = np.clip(simulate_cvd_brettel1997(linear.reshape(-1, 3), severity, cvd_type), 0.0, 1.0)
+        from .cvd_simulation import simulate_cvd_machado2009
+        sim_linear = np.clip(simulate_cvd_machado2009(linear.reshape(-1, 3), severity, cvd_type), 0.0, 1.0)
 
     sim_lab = _linear_to_lab_f32(sim_linear.reshape(lab_centers.shape).astype(np.float32))
 

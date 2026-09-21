@@ -34,7 +34,7 @@ export default function LoginPage() {
     if (params.get('expired') === '1') {
       toast('Session expired. Please sign in again.', 'warning')
     }
-  }, []) // intentionally empty - only on mount
+  }, [params, toast])
 
   function validate() {
     const e = {}

@@ -40,7 +40,7 @@ export default function HistoryPage() {
       .then(setJobs)
       .catch(() => toast('Failed to load storage.', 'error'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [toast])
 
   const filtered = useMemo(() => {
     let list = [...jobs]

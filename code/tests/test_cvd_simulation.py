@@ -3,21 +3,45 @@ import pytest
 from pipeline.cvd_simulation import (
     get_simulation_matrix,
     simulate_cvd,
+    simulate_cvd_machado2009,
     simulate_cvd_brettel1997,
     simulate_cvd_vienot1999,
+    MACHADO_MATRICES,
 )
 
 
 def test_white_point_preservation():
     """White [1, 1, 1] must map to [1, 1, 1] under all severities and CVD types."""
     for cvd in ("deutan", "protan"):
-        for sev in (0.0, 0.5, 1.0):
+        for sev in (0.0, 0.3, 0.5, 0.8, 1.0):
             M = get_simulation_matrix(sev, cvd)
             white_sim = np.array([1.0, 1.0, 1.0]) @ M.T
             np.testing.assert_allclose(
                 white_sim, [1.0, 1.0, 1.0], atol=1e-3,
                 err_msg=f"White point not preserved for {cvd} at sev={sev}"
             )
+
+
+def test_machado2009_daltonlens_exact_parity():
+    """Our vectorized Machado 2009 implementation must match DaltonLens reference perfectly."""
+    try:
+        import daltonlens.simulate as dl_sim
+    except ImportError:
+        pytest.skip("daltonlens library not available")
+
+    ref_sim = dl_sim.Simulator_Machado2009()
+
+    np.random.seed(42)
+    test_img = np.random.rand(16, 16, 3).astype(np.float32)
+
+    for cvd, dl_deficiency in [("deutan", dl_sim.Deficiency.DEUTAN), ("protan", dl_sim.Deficiency.PROTAN)]:
+        for sev in [0.0, 0.2, 0.5, 0.8, 1.0]:
+            our_out = simulate_cvd_machado2009(test_img, sev, cvd)
+            ref_out = ref_sim._simulate_cvd_linear_rgb(test_img, dl_deficiency, sev)
+
+            # Check exact match (< 1e-6)
+            max_diff = np.max(np.abs(our_out - ref_out))
+            assert max_diff < 1e-6, f"Discrepancy with DaltonLens Machado for {cvd} at s={sev}: {max_diff}"
 
 
 def test_brettel1997_white_point_preservation():
@@ -77,14 +101,21 @@ def test_vienot1999_red_green_collapse():
 
 
 def test_severity_interpolation():
-    """Severity 0.0 must be the identity transform; 1.0 is full dichromacy."""
+    """Severity 0.0 must be identity; intermediate values match DaltonLens Machado tables."""
     for cvd in ("deutan", "protan"):
         M_0 = get_simulation_matrix(0.0, cvd)
         np.testing.assert_allclose(M_0, np.eye(3), atol=1e-6)
 
         M_half = get_simulation_matrix(0.5, cvd)
+        np.testing.assert_allclose(M_half, MACHADO_MATRICES[cvd][5], atol=1e-6)
+
         M_full = get_simulation_matrix(1.0, cvd)
-        np.testing.assert_allclose(M_half, 0.5 * np.eye(3) + 0.5 * M_full, atol=1e-6)
+        np.testing.assert_allclose(M_full, MACHADO_MATRICES[cvd][10], atol=1e-6)
+
+        # Brettel model still linearly interpolates
+        M_brettel_half = get_simulation_matrix(0.5, cvd, model="brettel1997")
+        M_brettel_full = get_simulation_matrix(1.0, cvd, model="brettel1997")
+        np.testing.assert_allclose(M_brettel_half, 0.5 * np.eye(3) + 0.5 * M_brettel_full, atol=1e-6)
 
 
 def test_simulate_cvd_output_format():
