@@ -380,3 +380,60 @@ The notebook is built and verified at `Kaggle/notebooks/v65/` but could not be
 pushed - GPU quota. Push it after the weekly reset:
 
     cd Kaggle/notebooks/v65 && kaggle kernels push -p .
+
+## Round 8 continued - perspective is CLOSED; the quota theory is confirmed (21 Sep 2026)
+
+Bench, 50 images, stage2, clean split:
+
+| run | change from v60 | mAP50 | mAP50-95 | person | roi-color | roi-text |
+|---|---|---|---|---|---|---|
+| v60 | COCO_CONF 0.45 | 0.9026 | 0.7916 | 0.8120 | 0.9031 | 0.8468 |
+| **v63** | COCO_CONF 0.60 | **0.9141** | **0.7923** | **0.8345** | 0.9050 | 0.8762 |
+| v64 | + perspective 0.0005 | 0.9006 | 0.7229 | 0.7684 | **0.9236** | 0.8691 |
+
+**perspective is CLOSED.** v64 finds roughly the same boxes as v60 - mAP50 is
+nearly flat at 0.9006 vs 0.9026 - but mAP50-95 collapses, 0.7916 -> 0.7229.
+That pattern means the boxes are still in the right places and no longer fit
+tightly. It is the expected consequence, missed when the run was queued: a
+keystone warp turns a rectangular panel into a trapezoid, and the axis-aligned
+box that must contain it is looser than the one the annotator drew. Training on
+warped copies teaches loose boxes. roi-color did improve (0.9031 -> 0.9236),
+which is the one class where a warp plausibly helps, but it does not pay for the
+rest. Rough-photo also fell, 0.7268 -> 0.7005, so it did not even buy the thing
+it was queued to buy.
+
+### The v61/v62/v63 cancellations were the GPU quota
+
+v62 was RUNNING when a v65 push returned `Maximum weekly GPU quota of 30.00
+hours reached`. Checked again minutes later, v62 had flipped to
+`CANCEL_ACKNOWLEDGED` with no log - the third time. That is direct evidence, not
+the inference recorded above: **Kaggle kills a running GPU session when the
+weekly allowance runs out.** Check remaining hours before starting a ~10 hour
+two-stage run, or it dies near the end having burned the time anyway.
+
+v62's experiment (COCO_CONF 0.45 + OFFLINE_AUG_MULT 2) has now been killed three
+times and has never produced a number.
+
+### Training moved to the second Kaggle account
+
+The johnandreimartinez quota is spent for the week. v65 and v66 run on
+**zeref824**, which has its own copy of `acra-mary-andrei-raw`.
+
+- **v65** = COCO_CONF 0.75
+- **v66** = COCO_CONF 0.90
+
+Two points, to bracket where the person trend finally turns over. 0.60 is still
+climbing, and at some cutoff the relabel writes so few person boxes that people
+go unlabelled and train as background.
+
+`Kaggle/kaggle_account.sh` switches the CLI between accounts; the notebook must
+then be rebuilt with `KAGGLE_OWNER=<account>`, because the kernel slug carries
+the owner.
+
+**UNVERIFIED:** zeref824's copy of the dataset is 254,217,779 bytes against
+johnandreimartinez's 254,217,785 - six bytes apart, uploaded three days earlier.
+Almost certainly the same images re-zipped, but not proven. When v65 finishes,
+compare its `dataset_report.json` against v64's reference (train 893 images /
+13,476 boxes; valid 111; test 112; roi-color 3,924; roi-symbol 3,996). The
+exclude-person count is EXPECTED to differ, because the relabel cutoff changed.
+If the ROI counts match, v65 and v66 are comparable with v60 and v63.
