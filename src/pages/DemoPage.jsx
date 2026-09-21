@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Upload } from 'lucide-react'
+import React, { useState, useEffect, useRef } from 'react'
+import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from 'lucide-react'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'

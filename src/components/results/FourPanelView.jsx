@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import { Eye, EyeOff, Tag, Percent } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
 import { ImageViewer } from '../ui/ImageViewer'
 // Shared with the downloadable renders so screen and file always agree.
-import { CVD_FILTERS, getCvdMatrix, parseMatrix } from '../../lib/cvdSimulation'
+import { getCvdMatrix, parseMatrix } from '../../lib/cvdSimulation'
 
 
 
