@@ -338,3 +338,45 @@ Runs:
 v62 and v64 differ from v60 by one knob each and share COCO_CONF 0.45, so both
 compare directly against v60 (clean mAP50 0.9026, rough mAP50-95 0.7268,
 exclude-person 0.812).
+
+## Round 8 results - the person cutoff STILL has not turned over (21 Sep 2026)
+
+Bench, 50 images, stage2, kernel `johnandreimartinez/score-v63`:
+
+| run | COCO_CONF | clean mAP50 | clean mAP50-95 | rough mAP50-95 | exclude-person |
+|---|---|---|---|---|---|
+| v57 | 0.35 | 0.9039 | 0.7995 | 0.7301 | 0.776 |
+| v60 | 0.45 | 0.9026 | 0.7916 | 0.7268 | 0.812 |
+| **v63** | **0.60** | **0.9141** | 0.7923 | 0.7235 | **0.8345** |
+
+The trend 0.15 -> 0.25 -> 0.35 -> 0.45 -> 0.60 gives exclude-person
+0.662 -> 0.717 -> 0.776 -> 0.812 -> 0.8345. Still climbing, and v63 is the
+first run to improve clean mAP50 as well. Rough-photo is flat within noise.
+**v63 is the new best candidate.** Not deployed.
+
+v64 (perspective) finished and is being scored. Its own DIAGNOSTICS.md reports
+against the TRAINING set's 112-image test split, not the bench, so those numbers
+are not comparable with the table above - the bench score is the one to read.
+
+### Likely cause of the v61 / v62 cancellations
+
+Both died with `CANCEL_ACKNOWLEDGED` and no log. Pushing v65 today returned:
+
+    Kernel push error: Maximum weekly GPU quota of 30.00 hours reached.
+
+The quota is checked at PUSH time, but a session already running when the
+weekly 30 hours runs out is killed - which looks exactly like a cancel with no
+log. This fits: v61 and v62 both died late in a week, and John said afterwards
+that the limit had reset. **Not proven** - no log survives a cancel - but it is
+the first explanation that matches the evidence.
+
+Practical consequence: check remaining GPU hours before starting a ~10 hour
+two-stage run late in the week, or it dies near the end having burned the time.
+
+### Queued but blocked
+
+**v65** = COCO_CONF 0.75, to find where the person trend finally turns over.
+The notebook is built and verified at `Kaggle/notebooks/v65/` but could not be
+pushed - GPU quota. Push it after the weekly reset:
+
+    cd Kaggle/notebooks/v65 && kaggle kernels push -p .
