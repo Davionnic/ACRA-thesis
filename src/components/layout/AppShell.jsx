@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Layers, Clock, LogOut, FlaskConical, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, Layers, Clock, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { SiteFooter } from './SiteFooter'

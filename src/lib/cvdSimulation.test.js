@@ -4,6 +4,7 @@ import {
   getCvdMatrix,
   parseMatrix,
   applyMatrixToImageData,
+  applyMachadoToImageData,
   applyBrettelToImageData,
 } from './cvdSimulation'
 
@@ -32,36 +33,53 @@ describe('cvdSimulation', () => {
     }
   })
 
-  it('under full deuteranopia (severity 1.0), matrix matches DaltonLens Brettel 1997 model', () => {
+  it('under full deuteranopia (severity 1.0), matrix matches DaltonLens Machado 2009 model', () => {
     const m = parseMatrix(getCvdMatrix(1.0, 'deutan'))
-    // Check specific DaltonLens Brettel 1997 coefficients
-    expect(m[0]).toBeCloseTo(0.36604, 4)
-    expect(m[1]).toBeCloseTo(0.87647, 4)
-    expect(m[2]).toBeCloseTo(-0.24251, 4)
-    expect(m[5]).toBeCloseTo(0.25933, 4)
-    expect(m[6]).toBeCloseTo(0.64147, 4)
-    expect(m[7]).toBeCloseTo(0.09920, 4)
-    expect(m[10]).toBeCloseTo(-0.01963, 4)
-    expect(m[11]).toBeCloseTo(0.02714, 4)
-    expect(m[12]).toBeCloseTo(0.99249, 4)
+    // Check specific DaltonLens Machado 2009 coefficients
+    expect(m[0]).toBeCloseTo(0.367322, 4)
+    expect(m[1]).toBeCloseTo(0.860646, 4)
+    expect(m[2]).toBeCloseTo(-0.227968, 4)
+    expect(m[5]).toBeCloseTo(0.280085, 4)
+    expect(m[6]).toBeCloseTo(0.672501, 4)
+    expect(m[7]).toBeCloseTo(0.047413, 4)
+    expect(m[10]).toBeCloseTo(-0.011820, 4)
+    expect(m[11]).toBeCloseTo(0.042940, 4)
+    expect(m[12]).toBeCloseTo(0.968881, 4)
     // Row sums preserve neutral white
     expect(m[0] + m[1] + m[2]).toBeCloseTo(1.0, 4)
     expect(m[5] + m[6] + m[7]).toBeCloseTo(1.0, 4)
     expect(m[10] + m[11] + m[12]).toBeCloseTo(1.0, 4)
   })
 
-  it('under full protanopia (severity 1.0), matrix matches DaltonLens Brettel 1997 model', () => {
+  it('under deuteranomaly (severity 0.8), matrix matches DaltonLens Machado 2009 model', () => {
+    const m = parseMatrix(getCvdMatrix(0.8, 'deutan'))
+    expect(m[0]).toBeCloseTo(0.422823, 4)
+    expect(m[1]).toBeCloseTo(0.781057, 4)
+    expect(m[2]).toBeCloseTo(-0.203881, 4)
+    expect(m[5]).toBeCloseTo(0.245752, 4)
+    expect(m[6]).toBeCloseTo(0.709602, 4)
+    expect(m[7]).toBeCloseTo(0.044646, 4)
+    expect(m[10]).toBeCloseTo(-0.011843, 4)
+    expect(m[11]).toBeCloseTo(0.037423, 4)
+    expect(m[12]).toBeCloseTo(0.974421, 4)
+    // Row sums preserve neutral white
+    expect(m[0] + m[1] + m[2]).toBeCloseTo(1.0, 4)
+    expect(m[5] + m[6] + m[7]).toBeCloseTo(1.0, 4)
+    expect(m[10] + m[11] + m[12]).toBeCloseTo(1.0, 4)
+  })
+
+  it('under full protanopia (severity 1.0), matrix matches DaltonLens Machado 2009 model', () => {
     const m = parseMatrix(getCvdMatrix(1.0, 'protan'))
-    // Check specific DaltonLens Brettel 1997 coefficients
-    expect(m[0]).toBeCloseTo(0.14312, 4)
-    expect(m[1]).toBeCloseTo(1.18474, 4)
-    expect(m[2]).toBeCloseTo(-0.32786, 4)
-    expect(m[5]).toBeCloseTo(0.10471, 4)
-    expect(m[6]).toBeCloseTo(0.85523, 4)
-    expect(m[7]).toBeCloseTo(0.04006, 4)
-    expect(m[10]).toBeCloseTo(0.00430, 4)
-    expect(m[11]).toBeCloseTo(-0.00594, 4)
-    expect(m[12]).toBeCloseTo(1.00164, 4)
+    // Check specific DaltonLens Machado 2009 coefficients
+    expect(m[0]).toBeCloseTo(0.152286, 4)
+    expect(m[1]).toBeCloseTo(1.052583, 4)
+    expect(m[2]).toBeCloseTo(-0.204868, 4)
+    expect(m[5]).toBeCloseTo(0.114503, 4)
+    expect(m[6]).toBeCloseTo(0.786281, 4)
+    expect(m[7]).toBeCloseTo(0.099216, 4)
+    expect(m[10]).toBeCloseTo(-0.003882, 4)
+    expect(m[11]).toBeCloseTo(-0.048116, 4)
+    expect(m[12]).toBeCloseTo(1.051998, 4)
     // Row sums preserve neutral white
     expect(m[0] + m[1] + m[2]).toBeCloseTo(1.0, 4)
     expect(m[5] + m[6] + m[7]).toBeCloseTo(1.0, 4)
@@ -69,11 +87,19 @@ describe('cvdSimulation', () => {
   })
 
   it('collapses red and green toward each other for deutan', () => {
-    // The whole point of the simulation: a red and a green that look different
-    // to normal vision should end up close together.
     const m = parseMatrix(CVD_FILTERS.deutan)
     const px = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255])
     applyMatrixToImageData(px, m)
+    const red = [px[0], px[1], px[2]]
+    const green = [px[4], px[5], px[6]]
+    const before = Math.abs(255 - 0) + Math.abs(0 - 255)
+    const after = Math.abs(red[0] - green[0]) + Math.abs(red[1] - green[1])
+    expect(after).toBeLessThan(before)
+  })
+
+  it('Machado 2009 collapses red and green for deutan', () => {
+    const px = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255])
+    applyMachadoToImageData(px, 1.0, 'deutan')
     const red = [px[0], px[1], px[2]]
     const green = [px[4], px[5], px[6]]
     const before = Math.abs(255 - 0) + Math.abs(0 - 255)
@@ -108,7 +134,7 @@ describe('cvdSimulation', () => {
   })
 
   it('preserves pure white [255, 255, 255]', () => {
-    for (const sev of [0.0, 0.5, 1.0]) {
+    for (const sev of [0.0, 0.5, 0.8, 1.0]) {
       const m = parseMatrix(getCvdMatrix(sev, 'deutan'))
       const px = new Uint8ClampedArray([255, 255, 255, 255])
       applyMatrixToImageData(px, m)
@@ -116,11 +142,11 @@ describe('cvdSimulation', () => {
       expect(px[1]).toBe(255)
       expect(px[2]).toBe(255)
 
-      const pxBrettel = new Uint8ClampedArray([255, 255, 255, 255])
-      applyBrettelToImageData(pxBrettel, sev, 'deutan')
-      expect(pxBrettel[0]).toBe(255)
-      expect(pxBrettel[1]).toBe(255)
-      expect(pxBrettel[2]).toBe(255)
+      const pxMachado = new Uint8ClampedArray([255, 255, 255, 255])
+      applyMachadoToImageData(pxMachado, sev, 'deutan')
+      expect(pxMachado[0]).toBe(255)
+      expect(pxMachado[1]).toBe(255)
+      expect(pxMachado[2]).toBe(255)
     }
   })
 

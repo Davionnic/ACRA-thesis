@@ -5,7 +5,6 @@ import { Button } from '../components/ui/Button'
 import { UploadTips } from '../components/upload/UploadTips'
 import { CVDControls } from '../components/upload/CVDControls'
 import { Badge } from '../components/ui/Badge'
-import { Skeleton } from '../components/ui/Skeleton'
 import {
   Layers, UploadCloud, X, CheckCircle, AlertCircle,
   Loader2, Download, Trash2, FileImage, ChevronDown, ChevronUp, RefreshCw,

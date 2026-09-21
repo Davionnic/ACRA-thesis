@@ -230,7 +230,7 @@ def run_full_pipeline(
         future_linear_clahe = _ex.submit(_clahe_preprocess_to_linear, img_proc)
         img_linear_clahe = future_linear_clahe.result()
         _lap("normalize")
-        report(22, "Simulating CVD perception", "Applying the DaltonLens Brettel 1997 color vision deficiency model.")
+        report(22, "Simulating CVD perception", "Applying the DaltonLens Machado 2009 color vision deficiency model.")
         future_sim_srgb = _ex.submit(simulate_cvd, img_linear_clahe, severity, cvd_type)
         future_lab_clahe = _ex.submit(_linear_to_lab_f32, img_linear_clahe)
         img_sim_srgb = future_sim_srgb.result()
