@@ -1,5 +1,5 @@
 {
-  "id": "johnandreimartinez/acra-train-v65",
+  "id": "zeref824/acra-train-v65",
   "title": "ACRA-train-v65",
   "code_file": "acra_train.ipynb",
   "language": "python",
@@ -9,7 +9,7 @@
   "machine_shape": "NvidiaTeslaT4",
   "enable_internet": true,
   "dataset_sources": [
-    "johnandreimartinez/acra-mary-andrei-raw"
+    "zeref824/acra-mary-andrei-raw"
   ],
   "competition_sources": [],
   "kernel_sources": [],
