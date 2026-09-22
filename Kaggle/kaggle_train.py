@@ -142,6 +142,20 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 # Secrets are web-UI-only (no API to create one). v1 used this exact label.
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
+TRAIN_SEED = 0
+# v67: every run up to v66 trained on Ultralytics' default seed of 0, so every
+# comparison in EXPERIMENT_PLAN.md is one seed against one seed. That is why
+# small differences keep getting written off as "inside the noise" without a
+# number attached. Re-running a finished config with a different seed measures
+# that noise floor once, and every past comparison can then be read against it.
+#
+# Default stays 0 so every earlier run reproduces exactly.
+#
+# NOT the same thing as the `seed=0` passed to augment_split below. That one
+# seeds the OFFLINE augmenter, which bakes image files to disk, and it must stay
+# 0 or the baked copies stop being reproducible. This one seeds the TRAINER:
+# weight init, batch shuffling and the live augmentation re-rolled each epoch.
+
 BASE_MODEL = "yolov8m.pt"
 # v39/v40: the architecture is now a knob because code/best.pt -- the model John
 # says still beats every run on real posters -- is a yolov8n at 640, 3.01M
@@ -1234,7 +1248,7 @@ r1 = m1.train(
     momentum=0.937, weight_decay=0.0005,
     freeze=10, close_mosaic=0,
     box=7.5, cls=0.5, **AUG,
-    patience=15, workers=4, cache="ram", device=0, amp=True,
+    patience=15, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
     project=str(OUT / "runs"), name="stage1", exist_ok=True,
     plots=True, save=True, save_period=5, verbose=True,
 )
@@ -1283,7 +1297,7 @@ r2 = m2.train(
     # the model finishes on real, uncollaged images. Scaled with the shorter run.
     freeze=0, close_mosaic=15,
     box=7.5, cls=0.5, **AUG,
-    patience=20, workers=4, cache="ram", device=0, amp=True,
+    patience=20, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
     project=str(OUT / "runs"), name="stage2", exist_ok=True,
     plots=True, save=True, save_period=10, verbose=True,
 )
