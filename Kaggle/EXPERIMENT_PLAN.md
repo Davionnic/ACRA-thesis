@@ -545,3 +545,82 @@ that it also boxes illustrated figures. Not built yet.
 v67 (seed noise) and v68 (offline augmentation) are still training and are worth
 more now, not less: if the noise floor turns out to be large, several of the
 smaller gaps above are not real either.
+
+## Round 9, part 3 - the coverage measure, and a correction (23 Sep 2026)
+
+### Correcting Round 9 part 2
+
+That entry called the COCO_CONF trend "a measurement artefact, not a discovery"
+and said Rounds 6-8 were "wrong about the cause". That was too strong, and it
+was written before looking at the images. There is a second mechanism, and the
+evidence now points at it.
+
+### What the coverage run found
+
+`coverage-v65-v66`, 50 bench images, live 0.45 cutoff:
+
+| run | pooled coverage | median coverage (hand key only) | false area |
+|---|---|---|---|
+| v65 (0.75) | 0.4345 | **0.9955** | 0.26% of frame |
+| v66 (0.90) | 0.3261 | **0.9945** | 0.12% of frame |
+
+The two columns disagree wildly, and the reason is the truth set.
+
+- Only **10 of 50** bench images carry hand-drawn person boxes. All 304 of them
+  sit in those 10, which are group photos inside magazine spreads.
+- **21 images** have stock-COCO detections and NO hand boxes. On 20 of those 21,
+  both models cover nothing.
+
+Drawing the COCO boxes on two of those images settles it: they are comics and
+illustrated flashcards, and every detection is on a **cartoon character**. The
+21-box flyer is a DOST-PHIVOLCS earthquake comic; the 5-box one is an anime-style
+strip. No photographed person appears in either.
+
+So `pooled_coverage` measures "does the model box cartoons", not "does it
+protect people". **The metric as built does not answer the question it was
+built for.** The caveat written into `coverage_notebook.py` turned out to
+describe the majority of the truth set, not an edge case.
+
+### What IS trustworthy here
+
+On the 10 images holding real annotated people, both models cover **99.5%** of
+person pixels. That is the number that matters for re-encoding, since pixels are
+what gets protected, and by it v65 and v66 are indistinguishable and both fine.
+The bench gap between them - exclude-person 0.8820 vs 0.9403 - is about how
+boxes are SPLIT, not about whether a person is protected.
+
+### The mechanism Round 9 part 2 missed
+
+`kaggle_train.py` already warned that a low `COCO_CONF` "starts drawing boxes
+around illustrated figures, which on these posters are everywhere". That is
+exactly what the sweep shows: the extra boxes a low cutoff writes are cartoons.
+So raising `COCO_CONF` is not only removing disagreement with the key - it is
+removing WRONG labels, because ACRA's `exclude-person` means a real person.
+
+Both stories predict the same score movement, which is why this needs saying
+carefully:
+
+- **A (scoring artefact):** higher cutoff -> fewer machine boxes -> closer to a
+  key those annotators drew -> better score.
+- **B (genuine label cleaning):** higher cutoff -> fewer cartoon boxes -> less
+  wrong training data -> genuinely better model.
+
+The evidence now favours B as at least a large part of it. What it does NOT
+support is the relabel earning its keep on this data: the score keeps improving
+right up to 0.90, where a single box is written in 50 images. If the relabel
+were catching real people the annotators missed, there would be an optimum in
+the middle. There is not one.
+
+**Revised reading: on this dataset RELABEL_PERSON is close to net-negative, and
+COCO_CONF 0.90 is near enough to switching it off.** Say that plainly rather
+than presenting 0.9403 as a person-detection triumph.
+
+This is separate from the label-check finding that the LIVE model gives no box
+to 250 of 304 people. That is about detection at 640 px at inference time, not
+about training labels, and it is still open.
+
+### Coverage measure: keep, but fix the truth set
+
+Restrict the COCO half to photographic regions, or drop it and score coverage on
+hand-labelled people only, accepting that it then covers 10 images. As written
+the pooled number should not be quoted.
