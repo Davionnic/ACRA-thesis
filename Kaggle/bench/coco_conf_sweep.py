@@ -25,7 +25,9 @@ hand = sum(1 for f in LBLS.glob("*.txt")
 print(f"hand-drawn person boxes in the bench key: {hand} over {len(IMGS)} images\n")
 
 from ultralytics import YOLO
-m = YOLO("yolov8m.pt")           # stock COCO weights; class 0 is `person`
+# Keep the 50 MB download beside this script instead of wherever it was run
+# from -- the first run dropped it in the repo root.
+m = YOLO(str(Path(__file__).parent / "yolov8m.pt"))   # stock COCO; class 0 is `person`
 
 # One pass at the lowest cutoff, then count at each higher one. Running the
 # detector seven times would give identical boxes and seven times the CPU.
