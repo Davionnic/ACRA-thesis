@@ -12,9 +12,8 @@ WHAT THIS MEASURES INSTEAD: what ACRA actually needs is that a person's pixels
 are covered by SOME exclude-person box, so the re-encoder leaves their skin and
 clothing alone. So:
 
-  truth   = every person the HAND KEY marks, PLUS every person the stock COCO
-            detector finds at a low threshold. Union, because each catches
-            people the other misses. This is a second opinion, not ground truth.
+  truth   = every person the HAND KEY marks. Only 10 of the 50 bench images
+            carry any, so this is a narrow measure -- see the note below.
   covered = the fraction of those truth PIXELS that fall inside the union of the
             model's predicted exclude-person boxes, at the live 0.45 cutoff.
 
@@ -23,11 +22,24 @@ covering a whole group scores well here and badly on the bench; that is the
 point -- the bench penalty is a scoring convention, the coverage is the user's
 actual safety.
 
-KNOWN CAVEAT, carried over from kaggle_train.py: stock COCO also boxes
-ILLUSTRATED figures on these posters. So the COCO half of the truth set is not
-clean, and a model is not wrong to miss a drawing. Read coverage alongside the
-false-area figure, which says how much NON-person area a model also swallowed --
-a model that boxes the whole poster scores 100% coverage and is useless.
+WHY TRUTH IS NOT THE HAND KEY UNIONED WITH STOCK COCO, which is what the first
+version of this script did: measured 23 Sep 2026, 21 of the 50 bench images
+carry COCO person detections and NO hand box, and drawing them showed every one
+sits on a CARTOON in a comic or an illustrated flashcard. kaggle_train.py had
+already warned that stock COCO "starts drawing boxes around illustrated
+figures, which on these posters are everywhere"; that turned out to describe
+most of the truth set rather than an edge case, and the pooled number it
+produced was really measuring "does this model box cartoons". COCO detections
+are still counted and reported as a diagnostic of how much illustrated material
+a poster holds. They no longer define truth.
+
+So this measure CANNOT see people the annotators missed, which was the original
+motivation. Finding those needs a truth source that separates photographs from
+drawings, and none is built.
+
+Read coverage alongside the false-area figure, which says how much NON-person
+area a model swallowed -- a model that boxes the whole poster would otherwise
+score 100% and be useless.
 
     KAGGLE_OWNER=zeref824 python Kaggle/coverage_notebook.py v63 v66
     cd Kaggle/notebooks/coverage-<...> && kaggle kernels push -p .
@@ -117,8 +129,17 @@ for ip in imgs:
     cboxes = [tuple(int(v) for v in b) for b in
               (c.boxes.xyxy.cpu().numpy() if c.boxes is not None else [])]
 
-    truth = paint((H, W), hand + cboxes)
-    hand_only = paint((H, W), hand)
+    # TRUTH IS THE HAND KEY ONLY. The first version unioned in stock-COCO
+    # detections, on the theory that each source catches people the other
+    # misses. Measured 23 Sep: of 50 bench images, 10 carry hand boxes and 21
+    # carry COCO boxes with no hand box -- and drawing those showed every one
+    # sits on a CARTOON in a comic or flashcard, not a photographed person.
+    # So the COCO half was almost entirely wrong, and the pooled number it
+    # produced measured "does this model box cartoons".
+    #
+    # COCO boxes are still counted and reported, as a diagnostic of how much
+    # illustrated material a poster holds. They no longer define truth.
+    truth = paint((H, W), hand)
     n_truth = int(truth.sum())
 
     row = {"img": ip.name, "hand_boxes": len(hand), "coco_boxes": len(cboxes),
@@ -135,8 +156,6 @@ for ip in imgs:
         row[f"{r}_pred_px"] = int(pred.sum())
         # how much of a person got protected
         row[f"{r}_cov"] = float((pred & truth).sum() / n_truth) if n_truth else None
-        row[f"{r}_cov_hand"] = (float((pred & hand_only).sum() / hand_only.sum())
-                                if hand_only.any() else None)
         # how much NON-person area got swallowed, as a share of the frame.
         # Without this, "box the whole poster" would look perfect.
         row[f"{r}_false_px_pct"] = float((pred & ~truth).sum() / (H * W) * 100)
@@ -149,16 +168,16 @@ print("\\n=== summary over", len(rows), "images, conf", CONF, "===")
 summary = {}
 for r in models:
     cov = [x[f"{r}_cov"] for x in rows if x[f"{r}_cov"] is not None]
-    covh = [x[f"{r}_cov_hand"] for x in rows if x[f"{r}_cov_hand"] is not None]
     # pooled = total protected pixels / total person pixels, so big posters and
     # small ones contribute in proportion to how many people they hold
     pooled_num = sum(int(x[f"{r}_cov"] * x["truth_px"]) for x in rows if x[f"{r}_cov"] is not None)
     pooled_den = sum(x["truth_px"] for x in rows if x[f"{r}_cov"] is not None)
     summary[r] = {
-        "images": len(cov),
+        "images_with_people": len(cov),   # the rest hold no annotated person
+        "coco_boxes_on_images_without_people": sum(
+            x["coco_boxes"] for x in rows if x["hand_boxes"] == 0),  # mostly cartoons
         "pooled_coverage": round(pooled_num / pooled_den, 4) if pooled_den else None,
         "median_coverage": round(float(np.median(cov)), 4) if cov else None,
-        "median_coverage_handkey_only": round(float(np.median(covh)), 4) if covh else None,
         "images_under_50pct": sum(1 for v in cov if v < 0.5),
         "mean_false_area_pct_of_frame": round(float(np.mean([x[f"{r}_false_px_pct"] for x in rows])), 3),
         "total_person_boxes_drawn": sum(x[f"{r}_boxes"] for x in rows),
