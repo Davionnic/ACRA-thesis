@@ -437,3 +437,42 @@ compare its `dataset_report.json` against v64's reference (train 893 images /
 13,476 boxes; valid 111; test 112; roi-color 3,924; roi-symbol 3,996). The
 exclude-person count is EXPECTED to differ, because the relabel cutoff changed.
 If the ROI counts match, v65 and v66 are comparable with v60 and v63.
+
+## Round 9 - measuring the noise floor at last (22 Sep 2026)
+
+### The two accounts hold the same data
+
+The 6-byte size difference was zip metadata, nothing more. v65's
+`dataset_report.json` matches v64's on every count: train 893 images / 13,476
+boxes, valid 111 / 1,831, test 112 / 1,613, and all five per-class totals
+identical in all three splits. **Runs on zeref824 are comparable with runs on
+johnandreimartinez.**
+
+Note for next time: that report is written BEFORE the person relabel, so
+`exclude-person` reads 1,271 whatever `COCO_CONF` is set to. It measures the
+dataset as uploaded, which is exactly what a comparability check wants.
+
+### TRAIN_SEED
+
+Every run from v1 to v66 trained on Ultralytics' default seed of 0, because no
+seed was ever passed. So every comparison in this file is one seed against one
+seed, and the repeated caveat "inside the noise of a 50-image split" has never
+had a number behind it.
+
+`TRAIN_SEED` now feeds `seed=` on both stage 1 and stage 2. It defaults to 0, so
+every earlier run still reproduces. It is deliberately NOT called `seed`: the
+`seed=0` already in the file belongs to `augment_split`, which bakes augmented
+image files to disk and must stay at 0 or those copies stop being reproducible.
+
+Round 9 runs, both on zeref824:
+
+- **v67** = v63's exact config, `TRAIN_SEED = 1`. Nothing else changes. The gap
+  between v63 and v67 IS the noise floor. If it comes back near the 0.023 that
+  separates v60 from v63 on exclude-person, then the COCO_CONF trend this file
+  has been building on is partly seed luck, and every row above needs re-reading.
+- **v68** = v63 + `OFFLINE_AUG_MULT 2`. The experiment killed three times as
+  v62, re-based onto v63 instead of v60 so it is one knob off the current best.
+  Does the rough-photo score come back with baked phone-photo copies?
+
+v65 (COCO_CONF 0.75) and v66 (0.90) are finished and scoring as
+`zeref824/score-v65-v66`.
