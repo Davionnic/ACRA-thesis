@@ -476,3 +476,72 @@ Round 9 runs, both on zeref824:
 
 v65 (COCO_CONF 0.75) and v66 (0.90) are finished and scoring as
 `zeref824/score-v65-v66`.
+
+## Round 9 results - READ THIS BEFORE TRUSTING THE COCO_CONF TREND (23 Sep 2026)
+
+Bench, 50 images, stage2:
+
+| run | COCO_CONF | clean mAP50 | clean mAP50-95 | rough mAP50-95 | exclude-person |
+|---|---|---|---|---|---|
+| v60 | 0.45 | 0.9026 | 0.7916 | 0.7268 | 0.8120 |
+| v63 | 0.60 | 0.9141 | 0.7923 | 0.7235 | 0.8345 |
+| v65 | 0.75 | 0.9293 | 0.8160 | 0.7585 | 0.8820 |
+| **v66** | **0.90** | **0.9364** | **0.8233** | **0.7685** | **0.9403** |
+
+Every number improves, including `roi-text` and the rough-photo split, which
+`COCO_CONF` cannot touch. That is the tell.
+
+### What the trend is actually measuring
+
+`Kaggle/bench/coco_conf_sweep.py` runs the stock COCO detector over the 50 bench
+images and counts the person boxes the relabel would write at each cutoff. The
+bench answer key holds **304** hand-drawn person boxes:
+
+| COCO_CONF | boxes written | vs hand key |
+|---|---|---|
+| 0.15 | 241 | 79% |
+| 0.25 | 187 | 62% |
+| 0.35 | 141 | 46% |
+| 0.45 | 118 | 39% |
+| 0.60 | 86 | 28% |
+| 0.75 | 39 | 13% |
+| 0.90 | **1** | **0%** |
+
+**At 0.90 the relabel writes one box in fifty images. v66 is RELABEL_PERSON off
+in all but name** - and it is the best-scoring run on the bench.
+
+So the trend from 0.15 to 0.90 is not "fewer, surer person boxes train a better
+detector". It is **"the closer the training labels stay to the annotators' own
+convention, the better a model scores against a key those same annotators
+drew."** The machine-added boxes were counted as mistakes by the key, because
+the key does not contain them. Raising the cutoff removes the disagreement.
+
+This is a measurement artefact, not a discovery. Every earlier row in this file
+that reads the COCO_CONF trend as real improvement - Rounds 6, 7, 8 - should be
+re-read with this in front of it. The write-up in those rounds is wrong about
+the cause.
+
+### What it does NOT mean
+
+It does not mean the relabel is useless. Its whole purpose is catching people the
+annotators missed, and the bench key shares the annotators' blind spot, so the
+bench cannot see that value either way. The separate label-check study
+(`johnandreimartinez/acra-label-check-run`) found the LIVE model gives no box at
+all to 250 of 304 people, which is the failure the relabel was built to fix.
+
+**Do not deploy v66 on the strength of 0.9403.** Bench `exclude-person` measures
+agreement with the key, and ACRA's actual requirement is covering people so the
+re-encoder leaves their pixels alone. Those are different things, and this file
+has been treating them as the same one.
+
+### What would actually settle it
+
+A person-coverage measure that does not use the hand key as truth: for each
+model, what fraction of people found by an INDEPENDENT detector fall inside a
+predicted `exclude-person` box. Stock COCO at 0.15 (241 boxes on the bench) is
+the obvious second opinion, with the caveat already written into kaggle_train.py
+that it also boxes illustrated figures. Not built yet.
+
+v67 (seed noise) and v68 (offline augmentation) are still training and are worth
+more now, not less: if the noise floor turns out to be large, several of the
+smaller gaps above are not real either.
