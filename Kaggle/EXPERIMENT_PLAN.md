@@ -624,3 +624,49 @@ about training labels, and it is still open.
 Restrict the COCO half to photographic regions, or drop it and score coverage on
 hand-labelled people only, accepting that it then covers 10 images. As written
 the pooled number should not be quoted.
+
+## Round 9, part 4 - the sweep resolved (23 Sep 2026)
+
+Both coverage kernels finished. Reading the ONE trustworthy column - pixel
+coverage of hand-labelled REAL people, at the live 0.45 cutoff - across the
+whole `COCO_CONF` sweep:
+
+| run | COCO_CONF | bench exclude-person AP50 | real person pixels covered | false area (% of frame) |
+|---|---|---|---|---|
+| v60 | 0.45 | 0.8120 | 99.22% | 0.343 |
+| v63 | 0.60 | 0.8345 | **99.64%** | 0.301 |
+| v65 | 0.75 | 0.8820 | 99.55% | 0.256 |
+| v66 | 0.90 | **0.9403** | 99.45% | **0.121** |
+
+**The bench score moves 16% relative. Real person protection does not move at
+all** - every model sits between 99.2% and 99.6%, a spread of 0.4 points, which
+is smaller than the difference between two neighbouring runs on any other
+metric in this file.
+
+So for the thing ACRA actually needs - a person's pixels left alone by the
+re-encoder - **all four models are equivalent.** `COCO_CONF` is not a person-
+protection knob. It is a labelling-convention knob, and the bench reports it as
+if it were the former.
+
+That settles the argument in parts 2 and 3. Neither "pure artefact" nor "genuine
+improvement in protecting people" is right: the cutoff cleans cartoon boxes out
+of the training labels, which is real, and the resulting bench movement is
+almost entirely about box-splitting convention, which is not a user-visible win.
+
+### Which model to prefer, and why
+
+Since person protection cannot separate them, decide on the classes the system
+exists for. v66 leads there too - clean mAP50 0.9364 and rough-photo mAP50-95
+0.7685, both the best recorded - and it draws the fewest stray boxes (false area
+0.121% against v60's 0.343%).
+
+**v66 is the strongest candidate, on ROI grounds, not person grounds.** Still
+not deployed, and still waiting on v67: if the seed noise floor comes back
+large, the ROI gaps between v63, v65 and v66 may not be real either.
+
+### Fix the coverage measure before reusing it
+
+`pooled_coverage` is meaningless as built - see part 3. Either drop the stock
+COCO half of the truth set, or restrict it to photographic regions. Until then
+only `median_coverage_handkey_only` should be quoted, and it covers 10 of the 50
+bench images.
