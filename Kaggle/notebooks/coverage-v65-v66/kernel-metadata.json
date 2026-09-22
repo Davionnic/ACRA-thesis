@@ -1,0 +1,19 @@
+{
+  "id": "zeref824/coverage-v65-v66",
+  "title": "coverage-v65-v66",
+  "code_file": "coverage.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-drei-v3"
+  ],
+  "kernel_sources": [
+    "zeref824/acra-train-v65",
+    "zeref824/acra-train-v66"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}
