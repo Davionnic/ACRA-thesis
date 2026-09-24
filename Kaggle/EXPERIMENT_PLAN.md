@@ -670,3 +670,46 @@ large, the ROI gaps between v63, v65 and v66 may not be real either.
 COCO half of the truth set, or restrict it to photographic regions. Until then
 only `median_coverage_handkey_only` should be quoted, and it covers 10 of the 50
 bench images.
+
+## Round 10 - v69, sized to finish (24 Sep 2026)
+
+v65 through v68 all reached COMPLETE. Nothing was lost to the session drop.
+
+### Making the run survive
+
+A cancelled Kaggle kernel saves **nothing** - not the weights, not even the log.
+That is how v61 and v62 each lost a full run. `save_period` writes checkpoints
+every 5 and 10 epochs, but into `/kaggle/working`, which is only published when
+the kernel COMPLETES. So the only real protection is finishing inside the quota.
+
+`GPU_BUDGET_H` is already a ceiling that cell 5 shrinks the schedule to fit.
+With about 5 h left, sized it by arithmetic rather than by guess, at the
+measured 1.61 min/epoch:
+
+| GPU_BUDGET_H | epochs that fit | schedule | wall | clean repeat of v66? |
+|---|---|---|---|---|
+| 3.5 | 107 | 32 / 75 | 3.5 h | no - shorter |
+| 4.0 | 126 | 35 / 91 | 4.0 h | no - stage 2 cut |
+| **4.5** | 144 | **35 / 95** | **4.1 h** | **yes** |
+| 5.0 | 163 | 35 / 95 | 4.1 h | yes, no extra margin |
+
+4.5 is the smallest budget where `MAX_STAGE1`/`MAX_STAGE2` stay the binding
+constraint, so v69 runs the SAME 130 epochs v66 did. Below that the budget
+becomes the constraint and the run stops being comparable. Note v66's nominal
+12 h was never used: the caps bind at ~3.5 h of training either way.
+
+### v69 = v66 with a different seed
+
+Same config as v66 - COCO_CONF 0.90, no offline augmentation, default preset -
+with `TRAIN_SEED = 1`.
+
+v66 is the leading candidate on ROI grounds, and its lead has never been
+separated from seed luck. v67 gives the noise floor at COCO_CONF 0.60 (repeat of
+v63) and v69 gives it at 0.90 (repeat of v66). Two floors on two configs is
+enough to say whether the v63 / v65 / v66 ordering is a real ranking or three
+draws from one distribution.
+
+If |v66 - v69| is comparable to |v63 - v66|, the ranking is noise and the right
+answer is "any of these, pick on other grounds".
+
+v67 and v68 are scoring as `zeref824/score-v67-v68`.
