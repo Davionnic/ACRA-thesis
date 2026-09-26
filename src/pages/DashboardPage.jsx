@@ -16,7 +16,7 @@ import { StickyResultActions } from '../components/results/StickyResultActions'
 import { JobCard } from '../components/history/JobCard'
 import { ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
-import { HowToVideoLink } from '../components/ui/HowToVideo'
+import { HowToLink } from '../components/ui/HowTo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
 import { FeedbackNote } from '../components/results/FeedbackNote'
@@ -116,7 +116,7 @@ export default function DashboardPage() {
                     title="Single analyze"
                     sub="Upload one image to find and fix red-green conflicts"
                   />
-                  <HowToVideoLink className="mt-1 shrink-0" />
+                  <HowToLink className="mt-1 shrink-0" />
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
