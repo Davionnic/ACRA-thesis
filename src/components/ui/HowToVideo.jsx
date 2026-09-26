@@ -12,36 +12,28 @@ const POSTER = '/media/acra-how-to-poster.jpg'
 // party gets to watch who is watching, and the Content-Security-Policy in
 // vercel.json stays as tight as it is (an embed would need frame-src opened up
 // to Google).
-export function HowToVideoCard() {
+// A one-line link, not a card.
+//
+// It used to be a panel with a poster thumbnail sitting in its own column
+// beside the upload box. A respondent said the homepage felt overwhelming with
+// "the upload area, instructions, and video all competing for attention at
+// once", and asked for a clickable link instead. The video never auto-played --
+// it was always click-to-open -- but a 112x64 thumbnail in its own column reads
+// as an embed and takes the space of one.
+//
+// The player below is unchanged: same file, same modal.
+export function HowToVideoLink({ className = '' }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button
         onClick={() => setOpen(true)}
-        className="group w-full text-left rounded-xl border border-border-default bg-bg-surface/60 p-4
-                   flex items-center gap-4 transition-colors hover:border-primary/60
-                   focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={`inline-flex items-center gap-1.5 text-xs text-text-muted
+                    hover:text-text-primary transition-colors rounded
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
       >
-        <span className="relative shrink-0 w-28 h-16 rounded-lg overflow-hidden border border-border-subtle">
-          <img
-            src={POSTER}
-            alt=""
-            className="w-full h-full object-cover"
-            loading="lazy"
-            aria-hidden="true"
-          />
-          <span className="absolute inset-0 flex items-center justify-center bg-black/35">
-            <PlayCircle size={26} className="text-white drop-shadow" aria-hidden="true" />
-          </span>
-        </span>
-        <span className="min-w-0">
-          <span className="block font-heading font-semibold text-sm text-text-primary">
-            Not sure where to start?
-          </span>
-          <span className="block text-xs text-text-muted mt-1">
-            A 90-second narrated walkthrough. Turn your sound on.
-          </span>
-        </span>
+        <PlayCircle size={14} aria-hidden="true" />
+        <span className="underline underline-offset-2">Watch the 90-second walkthrough</span>
       </button>
 
       {open && <Player onClose={() => setOpen(false)} />}
@@ -129,4 +121,4 @@ function Player({ onClose }) {
   )
 }
 
-export default HowToVideoCard
+export default HowToVideoLink
