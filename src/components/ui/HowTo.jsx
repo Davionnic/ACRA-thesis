@@ -18,30 +18,35 @@ const VIDEO_POSTER = '/media/acra-how-to-poster.jpg'
 const STEPS = [
   {
     icon: Upload,
+    clip: '/media/steps/step-1.mp4',
     title: 'Upload a picture',
     body: 'ACRA works on public visual material: posters, signs, maps and infographics. Photograph it straight on, well lit, with the whole thing in frame. Files go up to 10 MB.',
     note: 'A photo of people or scenery has nothing for ACRA to fix.',
   },
   {
     icon: Sliders,
+    clip: '/media/steps/step-2.mp4',
     title: 'Say how you see colour',
     body: 'Pick Deuteranomaly if green is harder to see than normal, or Deuteranopia if you cannot see green at all. Deuteranomaly has a severity slider; drag it until the simulated view looks like what you see.',
     note: 'Not sure? Leave it as it is. The default suits most people.',
   },
   {
     icon: Play,
+    clip: '/media/steps/step-3.mp4',
     title: 'Press Analyze Image',
     body: 'ACRA finds the text, symbols, objects and solid red or green blocks, then shifts only the colours that clash so they stay apart for you.',
     note: 'People in the picture are detected and left exactly as they were.',
   },
   {
     icon: Columns2,
+    clip: '/media/steps/step-4.mp4',
     title: 'Compare the four panels',
     body: 'Top row is the original and the original as you would see it. Bottom row is the fixed version and the fixed version as you would see it. The slider underneath wipes between before and after.',
     note: 'The bottom-right panel is the one that matters: that is the result, through your eyes.',
   },
   {
     icon: BarChart3,
+    clip: '/media/steps/step-5.mp4',
     title: 'Check the numbers and save',
     body: 'Quality Metrics reports how far apart the clashing colours ended up and how much of the original look was kept. Download saves the corrected image.',
     note: 'Results are deleted after 24 hours, so download anything you want to keep.',
@@ -64,6 +69,38 @@ export function HowToLink({ className = '' }) {
 
       {open && <Walkthrough onClose={() => setOpen(false)} />}
     </>
+  )
+}
+
+// Someone who has asked their system not to animate things should not be
+// handed five looping clips. matchMedia reads that setting; when it is on the
+// clip holds its first frame instead of playing.
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReduced(mq.matches)
+    const onChange = (e) => setReduced(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return reduced
+}
+
+function StepClip({ src, title }) {
+  const reduced = usePrefersReducedMotion()
+  return (
+    <video
+      key={src}
+      src={src}
+      autoPlay={!reduced}
+      loop={!reduced}
+      muted
+      playsInline
+      preload="auto"
+      aria-label={`Animation: ${title}`}
+      className="w-full rounded-lg border border-border-subtle bg-black aspect-video"
+    />
   )
 }
 
@@ -138,10 +175,19 @@ function Walkthrough({ onClose }) {
           </video>
         ) : (
           <>
-            <div className="px-5 py-6 flex flex-col gap-4 overflow-y-auto min-h-0">
-              <span className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit">
-                <Icon size={22} aria-hidden="true" />
-              </span>
+            <div className="px-5 py-5 flex flex-col gap-4 overflow-y-auto min-h-0">
+              {/* A three-second silent loop per step, rendered with Remotion
+                  from the app's own colour tokens (see video/src/StepClips.jsx).
+                  `key` forces a fresh <video> on every step, otherwise React
+                  reuses the element and the new clip starts wherever the old
+                  one had got to.
+
+                  muted is not a preference -- a browser refuses to autoplay a
+                  video with sound. These have no audio track at all. */}
+              <StepClip src={step.clip} title={step.title} />
+              <div className="flex items-center gap-2 text-primary">
+                <Icon size={18} aria-hidden="true" />
+              </div>
               <div className="flex flex-col gap-2">
                 <h3 className="font-heading font-semibold text-base text-text-primary">{step.title}</h3>
                 <p className="text-sm text-text-secondary leading-relaxed">{step.body}</p>

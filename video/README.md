@@ -94,3 +94,32 @@ Delays inside a scene (`<Rise delay={22}>`) are in **frames**, at 30fps. So
 `out/` is gitignored. The .mp4 is a build artifact - re-render it rather than
 committing 3.5 MB, and note that the Hugging Face Space repo shares this
 history and rejects binaries of that size outright.
+
+## Step clips (silent)
+
+`src/StepClips.jsx` renders five three-second silent loops, one per step of the
+"How it works" walkthrough in the app. They are not a video: each plays inside
+its own step of the modal, so the reader sets the pace with Next and Back.
+
+One composition, `StepClip`, takes a `step` prop, so the shared furniture
+cannot drift between the five. Render all of them:
+
+```bash
+cd video
+for i in 1 2 3 4 5; do
+  node_modules/.bin/remotion render src/index.jsx StepClip \
+    ../public/media/steps/step-$i.mp4 --props=./props/step$i.json --concurrency=4
+done
+```
+
+`--concurrency=4` of 12 threads on purpose: a render pins every core it is
+given and this machine is the daily driver. Five clips take about a minute and
+land at roughly 160-210 kB each.
+
+**Trap:** the detection boxes in step 3 are positioned with numbers derived
+from `<Poster w={250} />` - its 16px padding and 10px gaps. The first attempt
+eyeballed them and they floated off the blocks. If Poster's spacing changes,
+redo that arithmetic; the comment above `BOXES` shows the working.
+
+Nothing here has an audio track. The narrated pieces are still `Tutorial` and
+`HowTo` in the same project.
