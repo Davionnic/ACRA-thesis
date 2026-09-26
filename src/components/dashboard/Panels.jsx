@@ -1,8 +1,5 @@
 import React from 'react'
-import { Link, useLocation } from 'react-router-dom'
 import { Card } from '../ui/Card'
-import { MAX_FILES } from '../../lib/BulkContext'
-import { ArrowRight, Layers, ScanSearch, Clock, FlaskConical } from 'lucide-react'
 
 // Shared by the Dashboard and Bulk pages. `jobs` is anything shaped like a
 // /jobs row: metrics, cvd_type, severity, expires_at.
@@ -77,52 +74,6 @@ export function StatsPanel({ jobs, title = 'Overview', activeLabel = 'Active Job
           sub={activeSub}
           accentColor="rgba(251,191,36,0.7)"
         />
-      </div>
-    </Card>
-  )
-}
-
-const WORKSPACES = [
-  { to: '/dashboard', icon: ScanSearch,   label: 'Single analyze',  desc: 'One image, full results' },
-  { to: '/bulk',      icon: Layers,       label: 'Bulk Processing', desc: `Up to ${MAX_FILES} images` },
-  { to: '/history',   icon: Clock,        label: 'Storage',         desc: 'Your results from the last 24 h' },
-  { to: '/demo',      icon: FlaskConical, label: 'Inside ACRA',     desc: 'See each step of the pipeline' },
-]
-
-// Lists every workspace except the page you are already on.
-export function WorkspacesCard() {
-  const { pathname } = useLocation()
-  const actions = WORKSPACES.filter((w) => w.to !== pathname)
-  return (
-    <Card className="p-4 flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <div className="w-1 h-4 rounded-full bg-accent/60 shrink-0" aria-hidden="true" />
-        <h2 className="font-heading font-semibold text-sm text-text-primary">Workspaces</h2>
-      </div>
-      <p className="text-[11px] text-text-muted -mt-1">
-        Jump to another part of ACRA.
-      </p>
-      <div className="flex flex-col gap-2">
-        {actions.map(({ to, icon: Icon, label, desc }) => (
-          <Link
-            key={to}
-            to={to}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 hover:-translate-y-0.5 group"
-            style={{
-              background: 'rgba(255,255,255,0.025)',
-              border: '1px solid rgba(255,255,255,0.06)',
-            }}
-          >
-            <span className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0 group-hover:bg-primary/20 transition-colors">
-              <Icon size={14} aria-hidden="true" />
-            </span>
-            <span className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-text-primary transition-colors">{label}</span>
-              <span className="text-[10px] text-text-muted">{desc}</span>
-            </span>
-            <ArrowRight size={12} className="ml-auto text-text-muted group-hover:text-text-secondary transition-colors shrink-0" aria-hidden="true" />
-          </Link>
-        ))}
       </div>
     </Card>
   )
