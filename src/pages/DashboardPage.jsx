@@ -21,7 +21,7 @@ import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
 import { FeedbackNote } from '../components/results/FeedbackNote'
 import { effectiveSeverity } from '../lib/processDefaults'
-import { SectionHeading, StatsPanel, WorkspacesCard, CVDBreakdown } from '../components/dashboard/Panels'
+import { SectionHeading, StatsPanel, CVDBreakdown } from '../components/dashboard/Panels'
 import {
   AlertCircle, RefreshCw, Plus,
 } from 'lucide-react'
@@ -237,7 +237,6 @@ export default function DashboardPage() {
 
           <div className="flex flex-col gap-4">
             <HowToVideoCard />
-            <WorkspacesCard />
           </div>
         </div>
 
