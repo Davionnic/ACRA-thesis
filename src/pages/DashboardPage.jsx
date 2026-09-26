@@ -16,7 +16,7 @@ import { StickyResultActions } from '../components/results/StickyResultActions'
 import { JobCard } from '../components/history/JobCard'
 import { ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
-import { HowToVideoCard } from '../components/ui/HowToVideo'
+import { HowToVideoLink } from '../components/ui/HowToVideo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
 import { FeedbackNote } from '../components/results/FeedbackNote'
@@ -104,14 +104,20 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="animate-slide-up stagger-3 grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 flex flex-col">
+        {/* One column, not a 2/3 + 1/3 split. The right column only ever held
+            the tutorial card, and a respondent said the upload area, the
+            instructions and the video were "all competing for attention at
+            once". The video is a text link in the heading row now. */}
+        <div className="animate-slide-up stagger-3 flex flex-col">
             {!result ? (
               <Card className="p-6 flex flex-col flex-1">
-                <SectionHeading
-                  title="Single analyze"
-                  sub="Upload one image to find and fix red-green conflicts"
-                />
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <SectionHeading
+                    title="Single analyze"
+                    sub="Upload one image to find and fix red-green conflicts"
+                  />
+                  <HowToVideoLink className="mt-1 shrink-0" />
+                </div>
 
                 <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
                   <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
@@ -233,11 +239,6 @@ export default function DashboardPage() {
                 </div>
               </Card>
             )}
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <HowToVideoCard />
-          </div>
         </div>
 
         {!jobsLoading && jobs.length > 0 && (
