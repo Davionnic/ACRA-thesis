@@ -772,3 +772,43 @@ moved anything. v69 (v66 repeated with seed 1) is scoring, and will give a
 second noise estimate on a different config.
 
 Nothing deployed. The live model is still `acra_medium_v7_best.onnx` from v7.
+
+## v69 scored - the second noise floor (26 Sep 2026)
+
+v69 is v66 with ONLY `TRAIN_SEED` changed, 0 -> 1. Stage 2, 50-image bench:
+
+| metric | v66 | v69 | seed alone moves it |
+|---|---|---|---|
+| clean mAP50 | 0.9364 | 0.9339 | 0.0025 |
+| clean mAP50-95 | 0.8233 | 0.8175 | 0.0058 |
+| rough mAP50-95 | 0.7685 | 0.7554 | 0.0131 |
+| exclude-person | 0.9403 | 0.9286 | 0.0117 |
+
+Two floors now exist, one per config. At COCO_CONF 0.60 (v63 vs v67) the seed
+moved rough mAP50-95 by 0.0314; at 0.90 (v66 vs v69) it moved it by 0.0131.
+Each is a single repeat, so the honest reading is a SCALE, not an error bar, and
+the larger of the two is the safer one to judge against: treat anything under
+~0.03 on rough mAP50-95, or ~0.012 on exclude-person, as no result.
+
+### What this settles
+
+Round 9 asked whether the v63 -> v65 -> v66 ordering was a real ranking or three
+draws from one distribution. It is real:
+
+| metric | v63 -> v66 gap | seed noise at 0.90 | ratio |
+|---|---|---|---|
+| clean mAP50 | 0.0223 | 0.0025 | 9x |
+| clean mAP50-95 | 0.0310 | 0.0058 | 5x |
+| rough mAP50-95 | 0.0450 | 0.0131 | 3x |
+| exclude-person | 0.1058 | 0.0117 | 9x |
+
+Every gap clears its floor by at least 3x. Raising COCO_CONF from 0.60 to 0.90
+does something, and it is not seed luck.
+
+**This does not change the Round 9 caveat.** `exclude-person` improving 9x over
+noise still does not mean the model protects people better - Round 9 showed the
+metric rewards writing fewer person boxes, and at 0.90 the relabel writes one
+box in fifty images. Real person PIXEL coverage stayed 99.22-99.64% across the
+whole sweep. The ROI metrics are the ones carrying the result.
+
+**Standing is unchanged: v68 is still the best model**, and nothing is deployed.
