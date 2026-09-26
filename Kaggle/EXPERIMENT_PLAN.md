@@ -713,3 +713,62 @@ If |v66 - v69| is comparable to |v63 - v66|, the ranking is noise and the right
 answer is "any of these, pick on other grounds".
 
 v67 and v68 are scoring as `zeref824/score-v67-v68`.
+
+## Round 10 results - the noise floor, and offline augmentation finally pays (26 Sep 2026)
+
+### The noise floor
+
+v67 is v63 with ONLY the seed changed. Same data, same knobs, `TRAIN_SEED` 0 -> 1:
+
+| metric | v63 | v67 | seed alone moves it |
+|---|---|---|---|
+| clean mAP50 | 0.9141 | 0.9152 | 0.0011 |
+| clean mAP50-95 | 0.7923 | 0.8113 | **0.0190** |
+| exclude-person | 0.8345 | 0.8471 | **0.0126** |
+| rough mAP50-95 | 0.7235 | 0.7549 | **0.0314** |
+
+This is ONE repeat, so it gives a scale, not a standard deviation. Read it as
+"differences this size mean nothing", not as a precise error bar.
+
+**What it retires.** Rough-photo differences between neighbouring runs have been
+reported as findings throughout Rounds 5-8 - v53's 0.7375 against v60's 0.7268
+is 0.0107, a third of the seed noise. **Those were noise.** Any rough-photo gap
+under ~0.03 in this file should be treated as no result. The v60 -> v63
+exclude-person gain of 0.0225 is under 2x noise and is not solid either.
+
+mAP50 is the stable one at 0.0011, so clean-mAP50 comparisons survive.
+
+### v68: OFFLINE_AUG_MULT is a real win
+
+v68 = v63 + `OFFLINE_AUG_MULT 2`. Same cutoff, same seed, one knob:
+
+| metric | v63 | v68 | gain | vs noise |
+|---|---|---|---|---|
+| clean mAP50 | 0.9141 | **0.9379** | +0.0238 | **>2x** |
+| clean mAP50-95 | 0.7923 | **0.8266** | +0.0343 | ~1.8x |
+| exclude-person | 0.8345 | 0.8959 | +0.0614 | **>2x** |
+| rough mAP50-95 | 0.7235 | **0.7920** | +0.0685 | **>2x** |
+
+**This is the experiment that was killed three times as v62.** Baking phone-photo
+copies recovers the rough-photo split and then some - 0.7920 is the best ever
+recorded, against v53's old high of 0.7375.
+
+It also contradicts the caution written above `OFFLINE_AUG_MULT`, which argued
+that N frozen copies give strictly less variety than live augmentation re-rolled
+each epoch. True for the geometry a live preset can do; the offline pass adds
+perspective, lamp glare, JPEG recompression and resample softness, which
+Ultralytics cannot, and those are the actual conditions the app runs in. The
+knob's own comment already said so. It just had never been measured until now.
+
+### Standing
+
+**v68 is the best model.** Against v66, the previous leader, every difference
+except `exclude-person` is inside the noise floor - and `exclude-person` is the
+metric Round 9 showed to be a labelling-convention artefact, where v66's lead
+comes from writing almost no person boxes at all.
+
+**v70** = COCO_CONF 0.90 + OFFLINE_AUG_MULT 2, combining the two levers that
+moved anything. v69 (v66 repeated with seed 1) is scoring, and will give a
+second noise estimate on a different config.
+
+Nothing deployed. The live model is still `acra_medium_v7_best.onnx` from v7.
