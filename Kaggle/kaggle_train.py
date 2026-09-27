@@ -229,7 +229,7 @@ MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k a
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 12.0
+GPU_BUDGET_H = 11.0
 # v37/v38: cut from 12 for THIS PAIR ONLY, and the reason is the pairing,
 # not the run. Two kernels training at the same time each draw their own
 # quota, so a 12 h ceiling twice over wants 24 h. The account had 10 h 39 m
@@ -366,7 +366,7 @@ _AUG_PRESETS = {
                           degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
                           perspective=0.0, fliplr=0.5, flipud=0.0),
 }
-OFFLINE_AUG_MULT = 0
+OFFLINE_AUG_MULT = 2
 # Extra BAKED copies per training image, made by augment_offline.py before
 # training starts. 0 = off, which is the right default.
 #
@@ -881,7 +881,7 @@ print(f"train images now: {len(list(tr_img.iterdir()))}")
 # Measured on the 640 export previously: 0.139 -> 0.561 mAP50 from this step
 # alone. The other four classes are never touched.
 RELABEL_PERSON = True
-COCO_CONF = 0.25          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
+COCO_CONF = 0.90          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
                           # is v47's weak class by a mile -- 0.693 on clean bench
                           # while every ROI class clears 0.87, and it is the only
                           # class whose labels a machine wrote. A confidence floor
@@ -1205,12 +1205,61 @@ print(f"\n{PER_EPOCH/60:.1f} min/epoch (steady state)")
 # reserve -- charge both against the budget before dividing.
 spent_s = time.time() - NB_T0   # whole session so far, not just this cell
 avail_s = GPU_BUDGET_H * 3600 - spent_s - RESERVE_MIN * 60
-budget_epochs = int(avail_s // PER_EPOCH)
+
+# A STAGE 2 EPOCH COSTS MORE THAN A STAGE 1 EPOCH, and the probe cannot see it.
+# The probe trains with freeze=10 -- stage 1's setting -- so PER_EPOCH is a
+# stage-1 rate. Stage 2 unfreezes the backbone, so gradients flow through the
+# whole network. Measured on v70, 27 Sep 2026, OFFLINE_AUG_MULT=2, 2679 images:
+#     stage 1  35 ep in  9782 s = 4.66 min/epoch
+#     stage 2  73 ep in 31988 s = 7.30 min/epoch     ratio 1.57
+# Charging stage 2 at the stage-1 rate under-costed the schedule by ~40%. The
+# run was scheduled as 35 + 95 = 130 epochs, needed about 14.3 h, and Kaggle
+# hard-killed it at 12 h with stage 2 at epoch 73 of 95. Nothing from stage 2
+# was published.
+STAGE2_COST = 1.6
+STAGE1_SHARE = 0.30       # of the epoch count, not of the time
+
+
+def fit_schedule(per_epoch_s, spent_s, budget_h, reserve_min, max1, max2,
+                 stage2_cost=STAGE2_COST, share=STAGE1_SHARE):
+    """Epoch counts for both stages that actually fit budget_h.
+
+    Pulled out of the cell so it can be tested on the ground -- see
+    test_budget.py. The version that lived inline priced every epoch at the
+    stage-1 rate and cost a 12 h session.
+    """
+    avail = budget_h * 3600 - spent_s - reserve_min * 60
+    # One "epoch of schedule" is a mix: `share` of them run at the stage-1 rate
+    # and the rest at the dearer stage-2 rate. Dividing by that blended cost
+    # gives a count both stages can afford.
+    unit = per_epoch_s * (share + (1 - share) * stage2_cost)
+    n = int(avail // unit)
+
+    e1 = max(8, min(max1, int(n * share)))
+    e2 = max(10, min(max2, n - e1))
+
+    def hours(a, b):
+        return ((spent_s + a * per_epoch_s + b * per_epoch_s * stage2_cost) / 3600
+                + reserve_min / 60)
+
+    # A MAX_STAGE1 cap pushes spare epochs into stage 2, which costs more, so
+    # the total can climb back over budget. Trim stage 2 instead of failing --
+    # the old code asserted here and threw away a session that was only a few
+    # epochs too long.
+    while e2 > 10 and hours(e1, e2) > budget_h:
+        e2 -= 1
+    return n, e1, e2, hours(e1, e2)
+
+
+budget_epochs, STAGE1_EPOCHS, STAGE2_EPOCHS, EST_H = fit_schedule(
+    PER_EPOCH, spent_s, GPU_BUDGET_H, RESERVE_MIN, MAX_STAGE1, MAX_STAGE2)
 
 assert budget_epochs >= 25, (
     f"Only {budget_epochs} epochs fit in {GPU_BUDGET_H} h at "
-    f"{PER_EPOCH/60:.1f} min/epoch. Too few to be worth the quota. Drop IMGSZ "
-    f"to 640 (~2.6x faster) or raise GPU_BUDGET_H if the account has the hours."
+    f"{PER_EPOCH/60:.1f} min/epoch stage 1 / "
+    f"{PER_EPOCH*STAGE2_COST/60:.1f} stage 2. Too few to be worth the quota. "
+    f"Drop IMGSZ to 640 (~2.6x faster) or raise GPU_BUDGET_H if the account "
+    f"has the hours."
 )
 
 # v24: 0.30 -> 0.55. The old 30/70 split wasted budget AND starved the stage
@@ -1222,15 +1271,13 @@ assert budget_epochs >= 25, (
 # still beat stage2 (0.6959 vs 0.6798). So the run cut short the stage that won
 # and capped the stage that lost. At 0.55 stage1 reaches its MAX_STAGE1=60 and
 # the leftover budget finally gets spent where it pays.
-STAGE1_EPOCHS = max(8, min(MAX_STAGE1, int(budget_epochs * 0.30)))
-STAGE2_EPOCHS = max(10, min(MAX_STAGE2, budget_epochs - STAGE1_EPOCHS))
-EST_H = (spent_s + (STAGE1_EPOCHS + STAGE2_EPOCHS) * PER_EPOCH) / 3600 + RESERVE_MIN / 60
 
 print(f"  probe already spent   {spent_s/60:.1f} min")
 print(f"  reserve for the tail  {RESERVE_MIN} min")
 print(f"  fits in budget        {budget_epochs} epochs")
 print(f"  -> stage 1            {STAGE1_EPOCHS} ep  ~ {PER_EPOCH*STAGE1_EPOCHS/3600:.1f} h")
-print(f"  -> stage 2            {STAGE2_EPOCHS} ep  ~ {PER_EPOCH*STAGE2_EPOCHS/3600:.1f} h")
+print(f"  -> stage 2            {STAGE2_EPOCHS} ep  ~ {PER_EPOCH*STAGE2_COST*STAGE2_EPOCHS/3600:.1f} h"
+      f"  (at {PER_EPOCH*STAGE2_COST/60:.1f} min/ep, {STAGE2_COST}x stage 1)")
 print(f"  worst-case total      {EST_H:.1f} h of a {GPU_BUDGET_H} h budget")
 # Both stages set patience, so they usually stop early; this is the no-early-stop case.
 assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the budget"

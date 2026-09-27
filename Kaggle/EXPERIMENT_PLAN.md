@@ -812,3 +812,66 @@ box in fifty images. Real person PIXEL coverage stayed 99.22-99.64% across the
 whole sweep. The ROI metrics are the ones carrying the result.
 
 **Standing is unchanged: v68 is still the best model**, and nothing is deployed.
+
+## Round 11: v70 was killed by our own arithmetic, and v71 is the fix (27 Sep 2026)
+
+### What happened
+
+v70 (COCO_CONF 0.90 + OFFLINE_AUG_MULT 2) reached RUNNING and was hard-killed at
+Kaggle's 12 h session limit. From its own `results.csv`:
+
+| stage | epochs | wall | per epoch |
+|---|---|---|---|
+| stage 1 | 35 of 35 | 2.72 h | 4.66 min |
+| stage 2 | **73 of 95** | 8.89 h | **7.30 min** |
+
+Probe, prep and stage 1 weights all published. **All of stage 2 was lost** - it
+left a `results.csv` and no weights.
+
+### The bug
+
+The budget cell measured minutes-per-epoch with a 2-epoch probe and divided the
+whole budget by that one number. But the probe trains with `freeze=10`, which is
+STAGE 1's setting. Stage 2 unfreezes the backbone, so gradients run through the
+whole network, and it measured **1.57x slower**. Pricing 95 stage-2 epochs at the
+stage-1 rate under-costed the schedule by about 40%: 35 + 95 needed ~15.2 h, not
+the ~9 h the cell believed.
+
+`GPU_BUDGET_H` was also 12.0 - exactly Kaggle's kill time, so even a correct
+estimate left no room for the ONNX export and diagnostics that run afterwards.
+
+This is why v62 died three times and why v61/v63 were "cancelled". Those were
+read as quota kills. **At least some of them were this.**
+
+### The fix
+
+- `fit_schedule()` pulled out of the cell and priced with `STAGE2_COST = 1.6`,
+  the measured ratio. Covered by `Kaggle/test_budget.py`, 6 assertions.
+- A `MAX_STAGE1` cap used to shove spare epochs into the dearer stage 2 and then
+  `assert` the run dead. It now trims stage 2 to fit instead.
+- `GPU_BUDGET_H` 12.0 -> 11.0, leaving an hour under the kill.
+
+Runs WITHOUT offline augmentation are unaffected - at 1.61 min/epoch the full
+35 + 95 still fits, and `test_no_augmentation_still_gets_the_full_schedule`
+guards that. Only the tripled-data runs shrink.
+
+### v71 = v70's config, a schedule that fits
+
+Same knobs (COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 0). Renumbered rather
+than pushed as another v70 version because the SCHEDULE differs and that must not
+hide behind a shared name.
+
+Expected: **27 + 64 = 91 epochs, ~10.8 h.**
+
+**READ ITS SCORE WITH CARE.** v68 is recorded as running the standard 130 epochs
+with `OFFLINE_AUG_MULT 2`. At v70's measured rates that needs 15.2 h and cannot
+fit 12 h, so one of these is true and it is not yet known which:
+
+1. v68 also ran a shortened schedule and 130 is wrong for it, or
+2. v68 was faster per epoch than v70 for some reason not yet identified.
+
+**Until that is settled, v71 vs v68 is not a clean one-knob comparison** -
+v71 may simply have trained less. Pull v68's `runs/stage1/results.csv` and
+`runs/stage2/results.csv` and count the rows before drawing any conclusion.
+
+Nothing deployed. The live model is still `acra_medium_v7_best.onnx` from v7.
