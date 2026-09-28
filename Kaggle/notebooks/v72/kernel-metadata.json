@@ -1,0 +1,17 @@
+{
+  "id": "johnandreimartinez/acra-train-v72",
+  "title": "ACRA-train-v72",
+  "code_file": "acra_train.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "enable_internet": true,
+  "dataset_sources": [
+    "johnandreimartinez/acra-mary-andrei-raw"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
