@@ -905,3 +905,51 @@ schedule while v68's was limited by patience - meaning v68 had stopped improving
 and v71 may not have. A v71 score at or above v68 is therefore a real result. A
 score below it is NOT evidence that COCO_CONF 0.90 hurts, because the epoch
 budget differs. Say so wherever v71 is quoted.
+
+## Round 12: v71 scored - the two levers do not stack (28 Sep 2026)
+
+v71 = COCO_CONF 0.90 + OFFLINE_AUG_MULT 2, the combination of the only two knobs
+that ever moved anything. Stage 2, 50-image bench, against v68 (the standing
+best, = COCO_CONF 0.60 + OFFLINE_AUG_MULT 2):
+
+| metric | v68 | v71 | delta | noise | verdict |
+|---|---|---|---|---|---|
+| clean mAP50 | 0.9379 | 0.9364 | -0.0015 | 0.0025 | tie |
+| clean mAP50-95 | **0.8266** | 0.8138 | -0.0128 | 0.0058 | **v68 by 2.2x** |
+| rough mAP50-95 | 0.7920 | 0.7896 | -0.0024 | 0.0131 | tie |
+| exclude-person | 0.8959 | **0.9446** | +0.0487 | 0.0117 | **v71 by 4.2x** |
+
+**The combination does not beat v68.** Adding COCO_CONF 0.90 on top of offline
+augmentation buys `exclude-person` and costs `clean mAP50-95`; everything else is
+inside the noise floor. And per Round 9 the `exclude-person` gain is a labelling
+convention, not better protection of people - at 0.90 the relabel writes one box
+in fifty images, while real person PIXEL coverage never left 99.22-99.64% across
+the whole sweep. So the one metric v71 wins is the one that means least.
+
+**Read the loss carefully, though.** v71 trained 90 epochs to v68's 107, and 27
+stage-1 epochs to v68's 35. Its stage 2 was cut by the schedule while v68's was
+cut by `patience` - v68 had stopped improving, v71 possibly had not. A 2.2x
+deficit on clean mAP50-95 from a run that saw 17 fewer epochs is NOT proof that
+COCO_CONF 0.90 hurts. The honest statement is: **the combination did not pay for
+itself at equal wall-clock**, which is the budget that actually exists.
+
+Worth noting v71 matched v68's rough-photo score - 0.7896 against 0.7920, the
+best two ever recorded - on 17 fewer epochs.
+
+### Standing
+
+**v68 remains the best model.** Nothing deployed; the live model is still
+`acra_medium_v7_best.onnx` from v7.
+
+### What is worth running next
+
+The knob sweep has run out of road: `COCO_CONF` and `OFFLINE_AUG_MULT` are the
+only levers that ever cleared the noise floor, and combining them does not stack.
+Two options that are not more of the same:
+
+1. **v68's config at v71's honest budget** - a clean repeat now that the schedule
+   is costed properly, to see how much of the gap above is just epochs.
+2. **More offline augmentation** (`OFFLINE_AUG_MULT 3-4`) on v68's COCO_CONF
+   0.60. Offline augmentation is the only knob with a >2x gain on three metrics
+   at once, and it has never been pushed past 2. Cost: each step adds ~50% to
+   every epoch, so the schedule shrinks - measure before assuming it fits.
