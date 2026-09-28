@@ -875,3 +875,33 @@ v71 may simply have trained less. Pull v68's `runs/stage1/results.csv` and
 `runs/stage2/results.csv` and count the rows before drawing any conclusion.
 
 Nothing deployed. The live model is still `acra_medium_v7_best.onnx` from v7.
+
+### v68's real epoch count, measured (28 Sep 2026)
+
+The open question from Round 11 is settled. Counted by mounting v68's own output
+into a CPU-only kernel (`zeref824/acra-v68-epochs`) and reading its `results.csv`
+row counts - no GPU quota, nothing downloaded:
+
+| run | stage 1 | stage 2 | stage 1 min/ep | stage 2 min/ep | training wall |
+|---|---|---|---|---|---|
+| v68 | 35 | **72 of 95** | 4.12 | 6.35 | 10.0 h |
+| v70 | 35 | **73 of 95** (killed) | 4.66 | 7.30 | 11.6 h, cut off |
+| v71 | 27 | 63 | 4.66 | 7.23 | 9.7 h |
+
+**v68 ran 107 epochs, not the 130 this file has been assuming.** Its stage 2
+stopped early on `patience` at 72, which is the ONLY reason it finished inside
+Kaggle's 12 h limit. v70 had the identical schedule, kept improving, never
+triggered the early stop, and was killed at almost exactly the same epoch. v68's
+machine was also ~12% faster per epoch, which bought it more slack.
+
+So the difference between v68 completing and v70 dying was not configuration -
+it was whether the model happened to plateau in time. Round 11's fix removes
+that coin flip: the schedule is now costed so it fits whether or not early
+stopping fires.
+
+**What it means for v71 vs v68.** v71 ran 90 epochs against v68's 107, and 27
+stage-1 epochs against 35. v71 trained LESS, and its stage 2 was limited by the
+schedule while v68's was limited by patience - meaning v68 had stopped improving
+and v71 may not have. A v71 score at or above v68 is therefore a real result. A
+score below it is NOT evidence that COCO_CONF 0.90 hurts, because the epoch
+budget differs. Say so wherever v71 is quoted.
