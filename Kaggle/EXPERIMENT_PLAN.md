@@ -953,3 +953,26 @@ Two options that are not more of the same:
    0.60. Offline augmentation is the only knob with a >2x gain on three metrics
    at once, and it has never been pushed past 2. Cost: each step adds ~50% to
    every epoch, so the schedule shrinks - measure before assuming it fits.
+
+## Round 13: v72 measures the epoch confound (28 Sep 2026)
+
+`johnandreimartinez` had **6 h 14 m** of its weekly 30 left, so the queued
+`OFFLINE_AUG_MULT 3` experiment could not run - at that budget only ~44 epochs
+fit against v68's 107, and the result would be unreadable.
+
+**v72 = v68's exact config** (COCO_CONF 0.60, OFFLINE_AUG_MULT 2, TRAIN_SEED 0)
+at `GPU_BUDGET_H = 5.5`, giving **13 + 31 = 44 epochs, ~5.4 h real**. Sized by
+running `fit_schedule()` on the ground with v70's measured rates before pushing,
+not by guessing; 5.5 leaves ~50 min of quota headroom, where 6.0 would have left
+about 20.
+
+**What it answers.** Round 12 could not separate two explanations for v71 losing
+clean mAP50-95 to v68: the COCO_CONF 0.90 cutoff, or the 17 fewer epochs. v72 is
+v68's config at an even shorter schedule, so the v68 -> v72 drop is a pure
+epoch effect on the same knobs. If that drop is as large as v71's, the Round 12
+"loss" was budget, not the cutoff.
+
+**Note on "pass it to the other account if it stops halfway" - that is not
+possible.** A killed Kaggle run publishes nothing (v70 lost all 73 of its
+stage-2 epochs), and there is no resume. Sizing the run to fit IS the protection.
+Moving accounts means starting from zero.
