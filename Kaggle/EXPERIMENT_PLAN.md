@@ -976,3 +976,31 @@ epoch effect on the same knobs. If that drop is as large as v71's, the Round 12
 possible.** A killed Kaggle run publishes nothing (v70 lost all 73 of its
 stage-2 epochs), and there is no resume. Sizing the run to fit IS the protection.
 Moving accounts means starting from zero.
+
+### v72 ran (29 Sep 2026)
+
+14 + 33 = **47 epochs** in 4.65 h of training, inside the 5.5 h budget. Measured
+rates: stage 1 4.29 min/epoch, stage 2 6.63 min/epoch - **ratio 1.54**, against
+the 1.55 v71 measured and the 1.6 `STAGE2_COST` assumes. The costing fix has now
+held on three runs at two different budgets. Scoring as `score-v72`.
+
+## Round 14: v73 pushes offline augmentation past 2 for the first time (29 Sep 2026)
+
+`OFFLINE_AUG_MULT` is the only knob that ever cleared the noise floor on three
+metrics at once (Round 10), and it has never been tried above 2. v73 takes it to
+**3** on v68's cutoff:
+
+    COCO_CONF 0.60, OFFLINE_AUG_MULT 3, TRAIN_SEED 0, GPU_BUDGET_H 11.0
+
+Run on **zeref824**, whose weekly GPU is untouched - johnandreimartinez had only
+6 h 14 m left, which is why v72 was the short run and this is not.
+
+`OFFLINE_AUG_MULT 3` bakes 3 copies per original, so the training set goes 893 ->
+**3572 images**, 4x rather than v68/v71's 3x. Every epoch costs about a third
+more than at mult 2, so the schedule will be shorter again - the notebook
+measures its own rate and sizes itself, which is exactly what Round 11 fixed.
+
+**Expect fewer epochs than v68's 107.** Read the result the same way as v71: a
+win is real, a loss is confounded with the epoch budget. The clean comparison is
+v73 against v72 (both short) once both are scored, since v72 is the same cutoff
+at a similar epoch count with mult 2.
