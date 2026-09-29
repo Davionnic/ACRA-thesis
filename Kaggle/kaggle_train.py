@@ -229,7 +229,7 @@ MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k a
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 11.0
+GPU_BUDGET_H = 5.5
 # v37/v38: cut from 12 for THIS PAIR ONLY, and the reason is the pairing,
 # not the run. Two kernels training at the same time each draw their own
 # quota, so a 12 h ceiling twice over wants 24 h. The account had 10 h 39 m
@@ -366,7 +366,7 @@ _AUG_PRESETS = {
                           degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
                           perspective=0.0, fliplr=0.5, flipud=0.0),
 }
-OFFLINE_AUG_MULT = 3
+OFFLINE_AUG_MULT = 2
 # Extra BAKED copies per training image, made by augment_offline.py before
 # training starts. 0 = off, which is the right default.
 #
@@ -881,7 +881,7 @@ print(f"train images now: {len(list(tr_img.iterdir()))}")
 # Measured on the 640 export previously: 0.139 -> 0.561 mAP50 from this step
 # alone. The other four classes are never touched.
 RELABEL_PERSON = True
-COCO_CONF = 0.60          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
+COCO_CONF = 0.90          # v52 lowered this to 0.15. Measured 15 Sep: exclude-person
                           # is v47's weak class by a mile -- 0.693 on clean bench
                           # while every ROI class clears 0.87, and it is the only
                           # class whose labels a machine wrote. A confidence floor

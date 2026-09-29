@@ -1004,3 +1004,58 @@ measures its own rate and sizes itself, which is exactly what Round 11 fixed.
 win is real, a loss is confounded with the epoch budget. The clean comparison is
 v73 against v72 (both short) once both are scored, since v72 is the same cutoff
 at a similar epoch count with mult 2.
+
+## Round 15: v72 overturns Round 12 - the cutoff never hurt (30 Sep 2026)
+
+v72 is v68's exact knobs at 47 epochs instead of 107. Stage 2, 50-image bench:
+
+| metric | v68 (107 ep) | v72 (47 ep) | drop | per epoch |
+|---|---|---|---|---|
+| clean mAP50 | 0.9379 | 0.9152 | 0.0227 | 0.00038 |
+| clean mAP50-95 | 0.8266 | 0.7940 | 0.0326 | 0.00054 |
+| rough mAP50-95 | 0.7920 | 0.7661 | 0.0259 | 0.00043 |
+| exclude-person | 0.8959 | 0.8637 | 0.0322 | 0.00054 |
+
+Same knobs, so every one of those drops is the **epoch budget alone**. Now apply
+that rate to v71's 17-epoch shortfall against v68:
+
+| metric | v71 gap | epochs explain | residual | noise | verdict |
+|---|---|---|---|---|---|
+| clean mAP50 | +0.0015 | +0.0064 | -0.0049 | 0.0025 | **0.90 HELPED** |
+| clean mAP50-95 | +0.0128 | +0.0092 | +0.0036 | 0.0058 | inside noise |
+| rough mAP50-95 | +0.0024 | +0.0073 | -0.0049 | 0.0131 | inside noise |
+| exclude-person | -0.0487 | +0.0091 | -0.0578 | 0.0117 | **0.90 HELPED** |
+
+**Round 12's headline was wrong.** It read v71's clean mAP50-95 deficit as the
+COCO_CONF 0.90 cutoff costing accuracy. Once the epoch budget is accounted for,
+the residual is +0.0036 against a 0.0058 noise floor - nothing. The cutoff did
+not hurt; the shorter schedule did.
+
+**Where this is weak, stated plainly.** The per-epoch rate comes from ONE pair of
+runs and assumes the gain is linear in epochs. It is not - learning curves
+flatten, so epochs 90-107 are worth LESS than the 47-107 average. That means
+"epochs explain" is an over-estimate and the residual an under-estimate. The
+direction of the correction is sound; its size is not precise. This is a reason
+to run the matched pair below rather than to trust the arithmetic.
+
+### v73: OFFLINE_AUG_MULT 3 cannot reach plateau in one session
+
+21 + 51 = **72 epochs** in 9.9 h. Stage 1 5.93 min/epoch, stage 2 9.17 -
+**ratio 1.55**, the fourth run running at 1.54-1.57. Its stage 2 hit the SCHEDULE
+cap, not `patience`, so unlike v68 it had not stopped improving: **v73 is
+under-trained and its score is a floor, not its ceiling.**
+
+Reaching v68's 107 epochs at mult 3 needs about 14.5 h, and Kaggle hard-kills at
+12. So **mult 3 is not trainable to plateau at IMGSZ 1536 in one session.** Any
+comparison against v68 understates it, permanently, unless IMGSZ drops or the
+stage split changes. Scoring as `zeref824/score-v73`.
+
+### v74 = the matched pair that settles it
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 0, GPU_BUDGET_H 5.5
+
+Same budget as v72, so the SAME epoch count, differing only in the cutoff. No
+arithmetic correction needed and no linearity assumption - just two runs at one
+budget. If v74 >= v72, COCO_CONF 0.90 is free or better and the Round 12 verdict
+is formally retired. Run on zeref824; johnandreimartinez has about an hour left
+of its weekly 30.
