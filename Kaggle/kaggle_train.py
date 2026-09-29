@@ -229,7 +229,7 @@ MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k a
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 5.5
+GPU_BUDGET_H = 11.0
 # v37/v38: cut from 12 for THIS PAIR ONLY, and the reason is the pairing,
 # not the run. Two kernels training at the same time each draw their own
 # quota, so a 12 h ceiling twice over wants 24 h. The account had 10 h 39 m
@@ -366,7 +366,7 @@ _AUG_PRESETS = {
                           degrees=15.0, translate=0.0, scale=0.0, shear=5.0,
                           perspective=0.0, fliplr=0.5, flipud=0.0),
 }
-OFFLINE_AUG_MULT = 2
+OFFLINE_AUG_MULT = 3
 # Extra BAKED copies per training image, made by augment_offline.py before
 # training starts. 0 = off, which is the right default.
 #
