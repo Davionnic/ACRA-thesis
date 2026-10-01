@@ -330,7 +330,10 @@ def compute_metrics(
         "no_reencode_needed":       no_reencode_needed,
         "visible_change_score":     visible_change_score,
         "pass_de_improvement":      pass_de_improvement,
-        "pass_resolution_rate":     resolution_rate > 0.80,
+        # BOOLEAN despite the name, which reads like a rate. The frontend
+        # tests it with === true, so if this ever carries the rate itself a
+        # 0.5 will read as Fail rather than silently passing.
+        "pass_resolution_rate":     bool(resolution_rate > 0.80),
         "pass_naturalness":         naturalness < 12.0,
     }
 
