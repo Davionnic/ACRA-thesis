@@ -118,3 +118,6 @@ Kaggle/out/score-v59/
 # stock COCO weights pulled by coco_conf_sweep.py -- 50 MB, re-downloadable
 Kaggle/bench/yolov8m.pt
 yolov8m.pt
+
+# Playwright MCP screenshot scratch
+.playwright-mcp/
