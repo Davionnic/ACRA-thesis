@@ -1,0 +1,7 @@
+path: /kaggle/temp/rough
+train: test/images
+val: test/images
+test: test/images
+
+nc: 5
+names: ['exclude-person', 'roi-color', 'roi-object', 'roi-symbol', 'roi-text']
