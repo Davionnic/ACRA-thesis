@@ -20,15 +20,8 @@ Full audit of the program against the thesis paper (1 Oct 2026).
 
 ## Zeref Tasks
 
-Three open items from the audit, written up in `docs/reviews/OPEN_DECISIONS.md`:
-
-- [ ] Chapter 3: replace the reconstruction paragraph (wording is in the doc),
-      and check Figure 3.12 does not show an inverse-distance term
-- [ ] Chapter 3: "at least eight clusters" becomes twelve, plus one sentence on
-      the 15% red-green rule
-- [ ] Decide the accuracy question: deploy v68 and re-measure at the deployed
-      input size, or score v7 at 640 and quote that. Nothing is deployed without
-      your say-so.
+Cleared 2 Oct 2026 at John's request. The three audit items are parked, not
+dropped: they live in `docs/reviews/OPEN_DECISIONS.md` and nothing is lost.
 
 ## Recurring
 
@@ -39,4 +32,7 @@ Three open items from the audit, written up in `docs/reviews/OPEN_DECISIONS.md`:
 
 ## Pending
 
-- [ ] `score-v73` and `acra-train-v74` on zeref824: check when they finish
+- [ ] `acra-train-v76` on zeref824: IMGSZ 1280, the only change from v75.
+      Score it when it finishes.
+- [ ] `acra-train-v75` has finished and is NOT scored yet. It is the direct
+      challenger to v68 at the full budget with the settled cutoff.

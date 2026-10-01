@@ -1059,3 +1059,48 @@ arithmetic correction needed and no linearity assumption - just two runs at one
 budget. If v74 >= v72, COCO_CONF 0.90 is free or better and the Round 12 verdict
 is formally retired. Run on zeref824; johnandreimartinez has about an hour left
 of its weekly 30.
+
+## Round 16: the v72/v74 matched pair settles the cutoff (2 Oct 2026)
+
+v74 is v72's budget (5.5 h) with COCO_CONF 0.90 instead of 0.60. Same epoch
+count, one variable. No per-epoch arithmetic and no linearity assumption, which
+is exactly what Round 15 said was needed. Stage 2, 50-image bench:
+
+| metric | v72 (0.60) | v74 (0.90) | diff | noise | verdict |
+|---|---|---|---|---|---|
+| clean mAP50 | 0.9152 | 0.9288 | +0.0136 | 0.0025 | **0.90 HELPED** |
+| exclude-person | 0.8637 | 0.9174 | +0.0537 | 0.0117 | **0.90 HELPED** |
+| clean mAP50-95 | 0.7940 | 0.7971 | +0.0031 | 0.0058 | inside noise |
+| rough mAP50-95 | 0.7661 | 0.7738 | +0.0077 | 0.0131 | inside noise |
+
+**No metric moved down.** Two cleared the noise floor by 5.4x and 4.6x. Round 12
+is formally retired and Round 15's correction is confirmed by measurement rather
+than by arithmetic. COCO_CONF 0.90 is the settled cutoff.
+
+**v75 is still unscored.** It is 0.90 + mult 2 at the full 11 h budget, so it is
+the direct challenger to v68's 0.9379. Score it before reading v76.
+
+## Round 17: v76 drops IMGSZ to 1280 to buy epochs (2 Oct 2026)
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 1, GPU_BUDGET_H 11.0, IMGSZ 1280
+
+**The only change from v75 is IMGSZ.** Same seed, so the comparison is clean.
+
+Why this knob now. Round 15 measured the epoch budget as the dominant term:
+0.00038 clean mAP50 per epoch. v73 then showed that mult 3 cannot reach plateau
+inside Kaggle's 12 h kill. The remaining way to buy epochs is to make each one
+cheaper, and resolution is the only lever left: (1280/1536)^2 = 0.69, so the
+same budget buys about 1.45x more. v68 needed 107 epochs to stop on `patience`;
+this is the first configuration that can clear that with room to spare.
+
+Training below the export size is safe, and already documented at v18: it
+downscales real pixels rather than upscaling detail that was never captured.
+
+Scoring needs no change. `bench/compare_models.py:146` reads `imgsz` back out of
+the checkpoint's `train_args`, so v76 is scored at 1280 and v75 at 1536, each at
+its own native size.
+
+**What would overturn this.** If v76 reaches far more epochs and still scores
+below v75, resolution matters more than epoch count at this scale and the
+screening comment that 640 "has never changed the RANKING" does not extend down
+from 1536 as cleanly as assumed.

@@ -167,7 +167,16 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1536      # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
+IMGSZ = 1280      # v76: the ONLY change from v75. Training below the 1536
+                  # export is safe (see v18 below) because it downscales real
+                  # pixels. Each epoch costs (1280/1536)^2 = 0.69x, so the same
+                  # 11 h budget buys about 1.45x more epochs. v68 needed 107 to
+                  # hit `patience`; this is the first run that can clear that
+                  # with margin. compare_models.py reads imgsz back out of the
+                  # checkpoint, so v76 is scored at 1280 and v75 at 1536, each
+                  # at its own native size.
+                  #
+                  # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
                   # v30 trained the padded datasets at 640 while v17 trained the
                   # unpadded one at 1536, so their 0.5688 and 0.5458 answer a
