@@ -1,0 +1,17 @@
+{
+  "id": "zeref824/score-v74",
+  "title": "score-v74",
+  "code_file": "score.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-drei-v3"
+  ],
+  "kernel_sources": [
+    "zeref824/acra-train-v74"
+  ],
+  "competition_sources": []
+}
