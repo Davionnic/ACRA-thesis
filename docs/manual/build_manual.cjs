@@ -232,10 +232,25 @@ const centre = (text, pt, opts = {}) => new Paragraph({
   })],
 })
 
+// The logo is rendered from logo_source.html at 2x, so it holds up in print.
+// 4 inches wide at 96 dpi, keeping the 830x340 aspect ratio of the source.
+const LOGO = `${FIG}/acra-logo-full.png`
+const logoBlock = fs.existsSync(LOGO)
+  ? [new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: SP(64), after: SP(12), line: 240 },
+      children: [new ImageRun({
+        data: fs.readFileSync(LOGO),
+        type: 'png',
+        transformation: { width: 384, height: 157 },
+      })],
+    })]
+  : [centre('ACRA', 18, { bold: true, before: 64, after: 6 }),
+     centre('Adaptive Color Re-Encoding', 14, { after: 3 })]
+
 const cover = [
   ...gap(5),
-  centre('ACRA', 18, { bold: true, before: 64, after: 6 }),
-  centre('Adaptive Color Re-Encoding', 14, { after: 3 }),
+  ...logoBlock,
   ...gap(2),
   centre('User Manual', 18, { bold: true, after: 6 }),
   centre('Version 1.0', 12, { bold: true, after: 3 }),

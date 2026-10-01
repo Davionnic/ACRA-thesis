@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACRA logo source</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;700&display=swap">
+<style>
+  /* Colours and type copied from the running app, not approximated:
+     .brand-logotype in src/index.css, the dot markup in LoginPage.jsx,
+     and --text-primary from the light theme (15 23 42). */
+  :root {
+    --ink:   rgb(15, 23, 42);
+    --muted: rgb(71, 85, 105);
+    --dot-1: rgba(249, 115, 22, 0.85);
+    --dot-2: rgba(6, 148, 185, 0.90);
+    --dot-3: rgba(245, 158, 11, 0.85);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #ffffff;
+    font-family: 'Figtree', sans-serif;
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 90px; padding: 60px;
+  }
+  .wordmark {
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .dots { display: flex; align-items: center; }
+  .dots span { border-radius: 50%; display: block; }
+  .d1 { background: var(--dot-1); filter: blur(0.4px); }
+  .d2 { background: var(--dot-2); }
+  .d3 { background: var(--dot-3); filter: blur(0.4px); }
+
+  /* 1. Horizontal lockup, for a tag across the top of a page. */
+  #mark-horizontal {
+    display: flex; align-items: center; gap: 26px;
+    padding: 10px 4px;
+  }
+  #mark-horizontal .dots { gap: 9px; }
+  #mark-horizontal .d1, #mark-horizontal .d3 { width: 19px; height: 19px; }
+  #mark-horizontal .d2 { width: 23px; height: 23px; }
+  #mark-horizontal .wordmark { font-size: 84px; }
+
+  /* 2. Horizontal with the descriptor underneath, for a title block. */
+  #mark-full {
+    display: flex; align-items: center; gap: 26px; padding: 10px 4px;
+  }
+  #mark-full .dots { gap: 9px; }
+  #mark-full .d1, #mark-full .d3 { width: 19px; height: 19px; }
+  #mark-full .d2 { width: 23px; height: 23px; }
+  #mark-full .wordmark { font-size: 84px; }
+  #mark-full .sub {
+    font-weight: 400; font-size: 23px; letter-spacing: 0.02em;
+    color: var(--muted); margin-top: 10px; text-transform: none;
+  }
+  .rule { width: 2px; align-self: stretch; background: rgba(15,23,42,0.14); }
+
+  /* 3. Stacked, exactly as the app draws it above the sign-in card. */
+  #mark-stacked {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 16px; padding: 14px 30px;
+  }
+  #mark-stacked .dots { gap: 9px; }
+  #mark-stacked .d1, #mark-stacked .d3 { width: 19px; height: 19px; }
+  #mark-stacked .d2 { width: 23px; height: 23px; }
+  #mark-stacked .wordmark { font-size: 84px; }
+</style>
+</head>
+<body>
+
+  <div id="mark-horizontal">
+    <div class="dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div>
+    <div class="wordmark">ACRA</div>
+  </div>
+
+  <div id="mark-full">
+    <div class="dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div>
+    <div class="rule"></div>
+    <div>
+      <div class="wordmark">ACRA</div>
+      <div class="sub">Adaptive Color Re-Encoding</div>
+    </div>
+  </div>
+
+  <div id="mark-stacked">
+    <div class="dots"><span class="d1"></span><span class="d2"></span><span class="d3"></span></div>
+    <div class="wordmark">ACRA</div>
+  </div>
+
+</body>
+</html>
