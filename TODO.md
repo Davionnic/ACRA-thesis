@@ -23,6 +23,13 @@ Full audit of the program against the thesis paper (1 Oct 2026).
 - [ ] Read the audit report and decide which findings to fix (re-encoding is
       audit-only by standing instruction, so nothing gets changed without a say-so)
 
+## Recurring
+
+- Weekly paper-vs-code audit runs every Monday 09:00 Manila as a cloud agent.
+  Its brief is `docs/reviews/WEEKLY_AUDIT_PROMPT.md`: edit that file to change
+  what the run does, no re-scheduling needed.
+  Routine: https://claude.ai/code/routines/trig_01Rr35bU6CUxi1mGjT8hq2kh
+
 ## Pending
 
 - [ ] `score-v73` and `acra-train-v74` on zeref824: check when they finish
