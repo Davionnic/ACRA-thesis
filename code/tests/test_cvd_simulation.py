@@ -112,6 +112,14 @@ def test_severity_interpolation():
         M_full = get_simulation_matrix(1.0, cvd)
         np.testing.assert_allclose(M_full, MACHADO_MATRICES[cvd][10], atol=1e-6)
 
+        # A severity BETWEEN two table steps. 0.0, 0.5 and 1.0 all land on a
+        # multiple of 0.1, where the old divide-first alpha happened to be
+        # correct, so they could never catch it. 0.35 sits halfway between
+        # table rows 3 and 4 and fails outright if alpha is wrong.
+        M_035 = get_simulation_matrix(0.35, cvd)
+        expected = 0.5 * MACHADO_MATRICES[cvd][3] + 0.5 * MACHADO_MATRICES[cvd][4]
+        np.testing.assert_allclose(M_035, expected, atol=1e-6)
+
         # Brettel model still linearly interpolates
         M_brettel_half = get_simulation_matrix(0.5, cvd, model="brettel1997")
         M_brettel_full = get_simulation_matrix(1.0, cvd, model="brettel1997")
