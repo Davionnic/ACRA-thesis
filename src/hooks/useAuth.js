@@ -117,8 +117,18 @@ function useSupabaseAuth() {
   // protection Supabase was buying. Accepted because a person who cannot tell
   // why sign-up did nothing simply leaves. Supabase still emails the real
   // account holder that someone tried to sign up with their address.
+  // redirect_to is a QUERY parameter on this endpoint, not a body field. That
+  // is how auth-js sends it too: the `emailRedirectTo` option ends up in the
+  // query string, never in the JSON. Without it GoTrue falls back to the
+  // project's Site URL, so the link in the email points wherever the Supabase
+  // dashboard happens to point, which on a new project is still
+  // http://localhost:3000. Sending it means the link follows the site the
+  // person actually signed up on. The value must also be listed under
+  // Authentication -> URL Configuration -> Redirect URLs, or GoTrue ignores
+  // it and silently uses the Site URL again.
   const register = useCallback(async ({ email, password }) => {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    const redirectTo = encodeURIComponent(`${window.location.origin}/dashboard`)
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup?redirect_to=${redirectTo}`, {
       method: 'POST',
       headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -150,8 +160,14 @@ function useSupabaseAuth() {
   // Re-send the "confirm your email" link. Without this, anyone who loses the
   // first email is locked out permanently -- there was no way back into the
   // account at all.
+  // Same redirect as register(), or the re-sent link lands somewhere else than
+  // the first one did.
   const resendConfirmation = useCallback(async ({ email }) => {
-    const { error } = await supabase.auth.resend({ type: 'signup', email })
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    })
     if (error) throw error
   }, [])
 
