@@ -17,7 +17,9 @@ export function passesDeImprovement(metrics) {
 
 export function passesResolution(metrics) {
   if (!metrics) return false
-  if (metrics.pass_resolution_rate != null) return Boolean(metrics.pass_resolution_rate)
+  // === true, not Boolean(): the backend field is a bool whose name reads
+  // like a rate, and Boolean(0.5) would be true. This fails safe instead.
+  if (metrics.pass_resolution_rate != null) return metrics.pass_resolution_rate === true
   if ((metrics.conflicts_found ?? 0) === 0) return true
   return (metrics.conflict_resolution_rate ?? 0) > 0.8
 }
@@ -25,7 +27,7 @@ export function passesResolution(metrics) {
 // Presentation tier for the resolution card. The underlying rate stays honest;
 // this only decides whether a below-target run reads as a flat failure or as a
 // partial, budget-limited result. On a conflict-dense image a pair that the
-// naturalness budget (chroma <= 10, mean ΔE00 < 12) cannot afford to separate
+// naturalness budget (chroma <= 8, mean ΔE00 < 12) cannot afford to separate
 // is an expected outcome, not a pipeline fault.
 //   'pass'    -> meets target (or no conflicts)
 //   'limited' -> below target, but the image is dense enough that some

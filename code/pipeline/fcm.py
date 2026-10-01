@@ -9,8 +9,8 @@ belong partially to multiple clusters for seamless blending.
 
 Parameters:
     m = 2       (fuzziness - standard value)
-    ε = 0.001   (convergence threshold)
-    max_iter = 100
+    ε = 0.006   (convergence threshold)
+    max_iter = 40
     n_clusters = 5 (normal ROI), 3 (small ROI < 32x32)
 """
 
@@ -141,9 +141,9 @@ def run_fcm(
     m : float
         Fuzziness parameter (default 2.0).
     max_iter : int
-        Maximum iterations (default 100).
+        Maximum iterations (default 40).
     eps : float
-        Convergence threshold (default 0.001).
+        Convergence threshold (default 0.006).
     seed : int
         RNG seed.
     max_pixels : int

@@ -198,7 +198,7 @@ def reencode(
     target_rg_l_gap: float = 30.0,
     allow_chroma_shift: bool = True,
     max_delta_l: float = 38.0,
-    max_delta_chroma: float = 10.0,
+    max_delta_chroma: float = 8.0,
     refinement_passes: int = 2,
     cluster_labels: Optional[List[str]] = None,
     pinned_indices: Optional[set] = None,

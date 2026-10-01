@@ -64,7 +64,9 @@ export function getCvdMatrix(severity = 1.0, cvdType = 'deutan') {
   const m1 = mats[sLower]
   const m2 = mats[sHigher]
 
-  const alpha = s - sLower / 10.0
+  // s * 10 - sLower, NOT s - sLower/10: JS divides first too, so the old
+  // form left alpha 10x too small and matched the same bug in the backend.
+  const alpha = s * 10.0 - sLower
 
   const m = new Array(9)
   for (let i = 0; i < 9; i++) {

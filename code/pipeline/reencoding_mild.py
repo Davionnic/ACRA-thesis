@@ -85,7 +85,7 @@ def reencode_mild(
     target_rg_l_gap: float = 30.0,
     allow_chroma_shift: bool = True,
     max_delta_l: float = 38.0,
-    max_delta_chroma: float = 10.0,
+    max_delta_chroma: float = 8.0,
     refinement_passes: int = 2,
     cluster_labels: Optional[List[str]] = None,
     pinned_indices: Optional[set] = None,
@@ -133,7 +133,7 @@ def reencode_mild(
     other_chroma = [1.0, 1.06] if allow_chroma_shift else neutral_chroma
     ortho_dir = ORTHOGONAL_DIRECTIONS.get(cvd_type) if (allow_chroma_shift and cvd_type in ORTHOGONAL_DIRECTIONS) else None
     # Sweep the full chroma budget in both directions. _candidate_center scales
-    # this by max_delta_chroma*0.5, so a step of 2.0 lands at the <=10 cap.
+    # this by max_delta_chroma*0.5, so a step of 2.0 lands at the <=8 cap.
     ortho_steps = (
         np.array([0.0, 0.5, 1.0, 1.5, 2.0, -0.5, -1.0, -1.5, -2.0])
         if ortho_dir is not None else np.array([0.0])

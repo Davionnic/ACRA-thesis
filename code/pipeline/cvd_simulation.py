@@ -304,7 +304,11 @@ def get_simulation_matrix(severity: float, cvd_type: str, model: str = "machado2
         s_higher = min(s_lower + 1, 10)
         m1 = MACHADO_MATRICES[cvd_type][s_lower]
         m2 = MACHADO_MATRICES[cvd_type][s_higher]
-        alpha = severity - s_lower / 10.0
+        # severity * 10 - s_lower, NOT severity - s_lower/10. Python divides
+        # first, so the old form left alpha 10x too small and the blend sat
+        # on the lower table step. It cancelled at multiples of 0.1, which is
+        # why the 0.8 default and the 1.0 pin never showed it.
+        alpha = severity * 10.0 - s_lower
         return alpha * m2 + (1.0 - alpha) * m1
     elif model == "brettel1997":
         m_dichromat = BRETTEL_MATRICES[cvd_type]

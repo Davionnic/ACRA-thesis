@@ -294,6 +294,9 @@ def estimate_n_clusters(
     if rg_ratio > 0.05:
         # Any meaningful red/green content: enforce a floor of 12 clusters
         # so FCM doesn't average red and green into one muddy center.
+        # NOTE: Chapter 3 of the paper says 'at least eight clusters'.
+        # The code is deliberately 12 and test_auto_clusters.py asserts
+        # it, so the PAPER is the thing that needs correcting, not this.
         best_k = max(best_k, min(12, effective_k_max))
     if rg_ratio > 0.15:
         # Heavy red/green content: bump further for fine separation
