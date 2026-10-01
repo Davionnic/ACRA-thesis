@@ -44,7 +44,15 @@ export default function RegisterPage() {
     setErrors({})
     setLoading(true)
     try {
-      await register({ email, password })
+      const body = await register({ email, password })
+      // With email confirmation off, the signup endpoint hands back a real
+      // session and useAuth has already signed the person in. Showing them
+      // "check your email" would strand them waiting for a mail that is never
+      // sent, so go straight to the dashboard instead.
+      if (body?.access_token) {
+        navigate('/dashboard', { replace: true })
+        return
+      }
       setSuccess(true)
     } catch (err) {
       const { field, message } = describeAuthError(err)
