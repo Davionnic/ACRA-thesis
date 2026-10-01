@@ -20,8 +20,15 @@ Full audit of the program against the thesis paper (1 Oct 2026).
 
 ## Zeref Tasks
 
-- [ ] Read the audit report and decide which findings to fix (re-encoding is
-      audit-only by standing instruction, so nothing gets changed without a say-so)
+Three open items from the audit, written up in `docs/reviews/OPEN_DECISIONS.md`:
+
+- [ ] Chapter 3: replace the reconstruction paragraph (wording is in the doc),
+      and check Figure 3.12 does not show an inverse-distance term
+- [ ] Chapter 3: "at least eight clusters" becomes twelve, plus one sentence on
+      the 15% red-green rule
+- [ ] Decide the accuracy question: deploy v68 and re-measure at the deployed
+      input size, or score v7 at 640 and quote that. Nothing is deployed without
+      your say-so.
 
 ## Recurring
 
