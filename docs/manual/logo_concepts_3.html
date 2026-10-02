@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACRA Marks Round Four</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<style>
+  /* Round 4. Rounds 1 and 2 were the letter A. Round 3 went to colour science.
+     This round goes somewhere else again: to accessibility practice, to the
+     measuring tools, and to the actual posters in the training set, which are
+     PHIVOLCS and disaster-preparedness flyers with red and green hazard zones.
+
+     One rule learned the hard way in rounds 2 and 3: SOLID SHAPES SURVIVE,
+     thin lines and fine dots do not. Everything here is built from mass. */
+  :root {
+    --ink:   rgb(15, 23, 42);
+    --muted: rgb(71, 85, 105);
+    --red:   #cf3a2e;
+    --green: #2f8f4e;
+    --teal:  #0694b9;
+    --sand:  #c9a227;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #fff; font-family: 'Figtree', sans-serif; color: var(--ink); padding: 44px; }
+  .grid { display: flex; flex-direction: column; gap: 42px; }
+  .slot { padding: 24px 28px; border: 1px solid #e6e9ee; border-radius: 4px; }
+  .slot h2 { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .slot p  { font-size: 13px; color: var(--muted); margin: 6px 0 18px; max-width: 66ch; }
+  .row { display: inline-flex; align-items: center; gap: 34px; }
+  .wordmark { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; font-size: 40px; }
+  .sub { font-weight: 400; font-size: 12px; letter-spacing: .02em; color: var(--muted); margin-top: 6px; }
+  .small { display: flex; align-items: center; gap: 18px; margin-top: 18px;
+           padding-top: 14px; border-top: 1px dashed #e6e9ee; }
+  .small .cap { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #9aa3af; }
+  svg { display: block; overflow: visible; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Hatching, thick enough to still read when the mark is 24px wide. -->
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#fff"/>
+      <rect width="3.4" height="7" fill="#cf3a2e"/>
+    </pattern>
+    <pattern id="hatchInk" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#fff"/>
+      <rect width="3.4" height="7" fill="rgb(15,23,42)"/>
+    </pattern>
+  </defs>
+</svg>
+
+<div class="grid">
+
+  <!-- ============ K : redundant encoding ============================= -->
+  <div class="slot">
+    <h2>K &middot; Redundant encoding</h2>
+    <p>The first rule of accessible design is never to carry meaning in colour alone, because colour is the one channel that can fail. Add a second channel and the message survives. Two tiles here: one plain, one hatched. They stay different when the colour is stripped out, which is the whole argument in one picture.</p>
+    <div class="row">
+      <svg width="86" height="74" viewBox="0 0 86 74" role="img" aria-label="redundant encoding mark">
+        <rect x="0"  y="4" width="38" height="66" rx="4" fill="var(--teal)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="url(#hatch)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="none" stroke="var(--red)" stroke-width="3"/>
+      </svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size &middot; then no colour at all</span>
+      <svg width="46" height="40" viewBox="0 0 86 74">
+        <rect x="0" y="4" width="38" height="66" rx="4" fill="var(--teal)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="url(#hatch)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="none" stroke="var(--red)" stroke-width="3"/></svg>
+      <svg width="28" height="24" viewBox="0 0 86 74">
+        <rect x="0" y="4" width="38" height="66" rx="4" fill="var(--teal)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="url(#hatch)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="none" stroke="var(--red)" stroke-width="3"/></svg>
+      <svg width="46" height="40" viewBox="0 0 86 74">
+        <rect x="0" y="4" width="38" height="66" rx="4" fill="var(--ink)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="url(#hatchInk)"/>
+        <rect x="48" y="4" width="38" height="66" rx="4" fill="none" stroke="var(--ink)" stroke-width="3"/></svg>
+    </div>
+  </div>
+
+  <!-- ============ L : the swapped patch ============================== -->
+  <div class="slot">
+    <h2>L &middot; The swapped patch</h2>
+    <p>A colour checker chart is the grid of printed patches photographers shoot to calibrate a camera, and it is the standard object for saying this colour, exactly. Here one patch has been lifted out of the grid and set back in a different hue. That is the edit ACRA makes, drawn on the tool the field already uses to talk about colour.</p>
+    <div class="row">
+      <svg id="patches" width="98" height="74" viewBox="0 0 98 74" role="img" aria-label="swapped patch mark"></svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg class="patchSm" width="53" height="40" viewBox="0 0 98 74"></svg>
+      <svg class="patchSm" width="32" height="24" viewBox="0 0 98 74"></svg>
+      <svg class="patchSm mono" width="53" height="40" viewBox="0 0 98 74"></svg>
+    </div>
+  </div>
+
+  <!-- ============ M : the measured gap =============================== -->
+  <div class="slot">
+    <h2>M &middot; The measured gap</h2>
+    <p>ACRA does not just change colours, it measures the distance between them and keeps pushing until that number clears a threshold. This borrows the dimension line from an engineering drawing: two blocks, and the gap between them called out the way a draughtsman would. It claims precision rather than prettiness.</p>
+    <div class="row">
+      <svg width="104" height="74" viewBox="0 0 104 74" role="img" aria-label="measured gap mark">
+        <rect x="0"  y="4" width="30" height="66" rx="3" fill="var(--red)"/>
+        <rect x="74" y="4" width="30" height="66" rx="3" fill="var(--teal)"/>
+        <path d="M30 37 H74" stroke="var(--ink)" stroke-width="4"/>
+        <path d="M30 24 V50 M74 24 V50" stroke="var(--ink)" stroke-width="4"/>
+      </svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size &middot; then one colour</span>
+      <svg width="56" height="40" viewBox="0 0 104 74">
+        <rect x="0" y="4" width="30" height="66" rx="3" fill="var(--red)"/><rect x="74" y="4" width="30" height="66" rx="3" fill="var(--teal)"/>
+        <path d="M30 37 H74" stroke="var(--ink)" stroke-width="4"/><path d="M30 24 V50 M74 24 V50" stroke="var(--ink)" stroke-width="4"/></svg>
+      <svg width="34" height="24" viewBox="0 0 104 74">
+        <rect x="0" y="4" width="30" height="66" rx="3" fill="var(--red)"/><rect x="74" y="4" width="30" height="66" rx="3" fill="var(--teal)"/>
+        <path d="M30 37 H74" stroke="var(--ink)" stroke-width="4"/><path d="M30 24 V50 M74 24 V50" stroke="var(--ink)" stroke-width="4"/></svg>
+      <svg width="56" height="40" viewBox="0 0 104 74">
+        <rect x="0" y="4" width="30" height="66" rx="3" fill="var(--ink)"/><rect x="74" y="4" width="30" height="66" rx="3" fill="var(--ink)" opacity=".4"/>
+        <path d="M30 37 H74" stroke="var(--ink)" stroke-width="4"/><path d="M30 24 V50 M74 24 V50" stroke="var(--ink)" stroke-width="4"/></svg>
+    </div>
+  </div>
+
+  <!-- ============ N : hazard zones =================================== -->
+  <div class="slot">
+    <h2>N &middot; Hazard zones</h2>
+    <p>The images this system was trained on are PHIVOLCS flyers and disaster-preparedness posters, where safe and dangerous ground are shaded green and red on the same map. That is not a hypothetical failure, it is the one in the training set. Nested bands, with the inner one hatched so the danger reads without colour.</p>
+    <div class="row">
+      <svg width="80" height="74" viewBox="0 0 80 74" role="img" aria-label="hazard zone mark">
+        <path d="M4 70 L24 10 H56 L76 70 Z" fill="var(--green)"/>
+        <path d="M20 70 L32 34 H48 L60 70 Z" fill="var(--sand)"/>
+        <path d="M32 70 L38 52 H42 L48 70 Z" fill="url(#hatch)"/>
+      </svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size &middot; then one colour</span>
+      <svg width="43" height="40" viewBox="0 0 80 74">
+        <path d="M4 70 L24 10 H56 L76 70 Z" fill="var(--green)"/><path d="M20 70 L32 34 H48 L60 70 Z" fill="var(--sand)"/>
+        <path d="M32 70 L38 52 H42 L48 70 Z" fill="url(#hatch)"/></svg>
+      <svg width="26" height="24" viewBox="0 0 80 74">
+        <path d="M4 70 L24 10 H56 L76 70 Z" fill="var(--green)"/><path d="M20 70 L32 34 H48 L60 70 Z" fill="var(--sand)"/>
+        <path d="M32 70 L38 52 H42 L48 70 Z" fill="url(#hatch)"/></svg>
+      <svg width="43" height="40" viewBox="0 0 80 74">
+        <path d="M4 70 L24 10 H56 L76 70 Z" fill="var(--ink)" opacity=".22"/><path d="M20 70 L32 34 H48 L60 70 Z" fill="var(--ink)" opacity=".5"/>
+        <path d="M32 70 L38 52 H42 L48 70 Z" fill="url(#hatchInk)"/></svg>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// L: a fragment of a colour checker chart. Six patches, and one of them has
+// been lifted out of line and recoloured, which is the edit this system makes.
+function drawPatches(svg, mono) {
+  const W = 28, H = 30, GX = 5, GY = 5;
+  const palette = mono
+    ? ['rgba(15,23,42,.18)', 'rgba(15,23,42,.30)', 'rgba(15,23,42,.18)',
+       'rgba(15,23,42,.30)', 'rgba(15,23,42,.18)']
+    : ['#cf3a2e', '#2f8f4e', '#c9a227', '#7a5ea8', '#b8552f'];
+  const lifted = mono ? 'rgb(15,23,42)' : '#0694b9';
+
+  let out = '';
+  let i = 0;
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      const x = c * (W + GX), y = r * (H + GY);
+      // The last patch is the lifted one: nudged up and out, and recoloured.
+      const isLifted = (r === 1 && c === 2);
+      const dy = isLifted ? -9 : 0;
+      const dx = isLifted ? 6 : 0;
+      out += `<rect x="${x + dx}" y="${y + dy + 6}" width="${W}" height="${H}" rx="2"
+               fill="${isLifted ? lifted : palette[i % palette.length]}"/>`;
+      i++;
+    }
+  }
+  svg.innerHTML = out;
+}
+drawPatches(document.getElementById('patches'), false);
+document.querySelectorAll('.patchSm').forEach(s => drawPatches(s, s.classList.contains('mono')));
+</script>
+</body>
+</html>
