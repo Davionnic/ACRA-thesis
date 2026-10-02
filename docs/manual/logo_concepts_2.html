@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACRA Marks Round Three</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<style>
+  /* Round 3. Rounds 1 and 2 were all one idea: the letter A, in two colours.
+     More of that would be variations, not designs. Every mark here comes from
+     something real in the subject instead: cone response, the colour circle,
+     a printer's registration mark, confusion lines, and a signal being
+     re-encoded. None of them is a letter. */
+  :root {
+    --ink:   rgb(15, 23, 42);
+    --muted: rgb(71, 85, 105);
+    --red:   #cf3a2e;
+    --green: #2f8f4e;
+    --teal:  #0694b9;
+    --amber: #e0921a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #fff; font-family: 'Figtree', sans-serif; color: var(--ink); padding: 44px; }
+  .grid { display: flex; flex-direction: column; gap: 42px; }
+  .slot { padding: 24px 28px; border: 1px solid #e6e9ee; border-radius: 4px; }
+  .slot h2 { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .slot p  { font-size: 13px; color: var(--muted); margin: 6px 0 18px; max-width: 66ch; }
+  .row { display: inline-flex; align-items: center; gap: 34px; }
+  .wordmark { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; font-size: 40px; }
+  .sub { font-weight: 400; font-size: 12px; letter-spacing: .02em; color: var(--muted); margin-top: 6px; }
+  .small { display: flex; align-items: center; gap: 18px; margin-top: 18px;
+           padding-top: 14px; border-top: 1px dashed #e6e9ee; }
+  .small .cap { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #9aa3af; }
+  svg { display: block; overflow: visible; }
+</style>
+</head>
+<body>
+<div class="grid">
+
+  <!-- ============ F : cone response ================================== -->
+  <div class="slot">
+    <h2>F &middot; Cone response</h2>
+    <p>This is the actual cause, not a metaphor for it. A normal eye has an L cone and an M cone whose sensitivity curves sit apart. In deuteranomaly the M curve slides toward the L until they nearly coincide, and that overlap is the deficiency. The mark is those two curves: badly overlapped on the left, pushed back apart on the right.</p>
+    <div class="row">
+      <svg id="cones" width="150" height="74" viewBox="0 0 150 74" role="img" aria-label="cone response mark"></svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg class="conesSm" width="81" height="40" viewBox="0 0 150 74"></svg>
+      <svg class="conesSm" width="49" height="24" viewBox="0 0 150 74"></svg>
+      <svg class="conesSm mono" width="81" height="40" viewBox="0 0 150 74"></svg>
+    </div>
+  </div>
+
+  <!-- ============ G : the cut wedge ================================== -->
+  <div class="slot">
+    <h2>G &middot; The cut wedge</h2>
+    <p>A colour circle with the red-to-green slice taken out and set beside it. That missing wedge is what the deficiency removes from someone's experience, and putting it back is what the system does. Solid shapes, so it holds at any size.</p>
+    <div class="row">
+      <svg id="wedge" width="88" height="80" viewBox="0 0 88 80" role="img" aria-label="cut wedge mark"></svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg class="wedgeSm" width="44" height="40" viewBox="0 0 88 80"></svg>
+      <svg class="wedgeSm" width="26" height="24" viewBox="0 0 88 80"></svg>
+      <svg class="wedgeSm mono" width="44" height="40" viewBox="0 0 88 80"></svg>
+    </div>
+  </div>
+
+  <!-- ============ H : registration mark ============================== -->
+  <div class="slot">
+    <h2>H &middot; Registration mark</h2>
+    <p>The crosshair printers put outside the trim to line up each colour plate. When the plates miss, you get the doubled, fringed look that colour confusion resembles. Borrowing a real workshop object rather than inventing a shape, and it is the one mark here that a print technician would recognise instantly.</p>
+    <div class="row">
+      <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label="registration mark">
+        <g fill="none" stroke-width="5">
+          <g stroke="var(--teal)" transform="translate(-5,-4)">
+            <circle cx="40" cy="40" r="19"/>
+            <path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/>
+          </g>
+          <g stroke="var(--red)" transform="translate(5,4)" opacity=".92">
+            <circle cx="40" cy="40" r="19"/>
+            <path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/>
+          </g>
+        </g>
+      </svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg width="40" height="40" viewBox="0 0 76 76"><g fill="none" stroke-width="5">
+        <g stroke="var(--teal)" transform="translate(-5,-4)"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g>
+        <g stroke="var(--red)" transform="translate(5,4)" opacity=".92"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g></g></svg>
+      <svg width="24" height="24" viewBox="0 0 76 76"><g fill="none" stroke-width="5">
+        <g stroke="var(--teal)" transform="translate(-5,-4)"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g>
+        <g stroke="var(--red)" transform="translate(5,4)" opacity=".92"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g></g></svg>
+      <svg width="40" height="40" viewBox="0 0 76 76"><g fill="none" stroke-width="5">
+        <g stroke="var(--ink)" transform="translate(-5,-4)"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g>
+        <g stroke="var(--ink)" opacity=".4" transform="translate(5,4)"><circle cx="40" cy="40" r="19"/><path d="M40 10 V26 M40 54 V70 M10 40 H26 M54 40 H70"/></g></g></svg>
+    </div>
+  </div>
+
+  <!-- ============ I : confusion lines ================================ -->
+  <div class="slot">
+    <h2>I &middot; Confusion lines</h2>
+    <p>In colour science a confusion line is a real, charted line: every colour lying along it looks identical to someone with this deficiency, and for deutans all those lines meet at one point. Drawing the fan is drawing the deficiency itself. Thin, so it is the riskiest of the five at small sizes.</p>
+    <div class="row">
+      <svg id="fan" width="92" height="76" viewBox="0 0 92 76" role="img" aria-label="confusion lines mark"></svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg class="fanSm" width="48" height="40" viewBox="0 0 92 76"></svg>
+      <svg class="fanSm" width="29" height="24" viewBox="0 0 92 76"></svg>
+      <svg class="fanSm mono" width="48" height="40" viewBox="0 0 92 76"></svg>
+    </div>
+  </div>
+
+  <!-- ============ J : re-encode ====================================== -->
+  <div class="slot">
+    <h2>J &middot; Re-encode</h2>
+    <p>Encoding means carrying meaning in a signal. Two bars here sit at the same height, so they say nothing apart; the next pair is re-encoded to different heights and the difference becomes readable. The idea survives with no colour at all, which no other mark here manages as cleanly.</p>
+    <div class="row">
+      <svg width="104" height="64" viewBox="0 0 104 64" role="img" aria-label="re-encode mark">
+        <g>
+          <rect x="0"  y="26" width="15" height="38" fill="var(--red)"/>
+          <rect x="19" y="26" width="15" height="38" fill="var(--green)"/>
+          <rect x="53" y="38" width="15" height="26" fill="var(--red)"/>
+          <rect x="72" y="4"  width="15" height="60" fill="var(--teal)"/>
+        </g>
+      </svg>
+      <div><div class="wordmark">ACRA</div><div class="sub">Adaptive Color Re-Encoding</div></div>
+    </div>
+    <div class="small"><span class="cap">at size</span>
+      <svg width="65" height="40" viewBox="0 0 104 64">
+        <rect x="0" y="26" width="15" height="38" fill="var(--red)"/><rect x="19" y="26" width="15" height="38" fill="var(--green)"/>
+        <rect x="53" y="38" width="15" height="26" fill="var(--red)"/><rect x="72" y="4" width="15" height="60" fill="var(--teal)"/></svg>
+      <svg width="39" height="24" viewBox="0 0 104 64">
+        <rect x="0" y="26" width="15" height="38" fill="var(--red)"/><rect x="19" y="26" width="15" height="38" fill="var(--green)"/>
+        <rect x="53" y="38" width="15" height="26" fill="var(--red)"/><rect x="72" y="4" width="15" height="60" fill="var(--teal)"/></svg>
+      <svg width="65" height="40" viewBox="0 0 104 64">
+        <rect x="0" y="26" width="15" height="38" fill="var(--ink)"/><rect x="19" y="26" width="15" height="38" fill="var(--ink)"/>
+        <rect x="53" y="38" width="15" height="26" fill="var(--ink)"/><rect x="72" y="4" width="15" height="60" fill="var(--ink)"/></svg>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---- F: cone response curves -------------------------------------------
+// Drawn from a real gaussian rather than eyeballed beziers, so the shape is
+// the shape, not an impression of one.
+function gauss(cx, w, h, x0, baseY, step) {
+  let d = '';
+  for (let x = x0; x <= x0 + 62; x += step) {
+    const y = baseY - h * Math.exp(-((x - cx) ** 2) / (2 * w * w));
+    d += (d ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return d;
+}
+function drawCones(svg, mono) {
+  const ink = mono ? 'rgb(15,23,42)' : null;
+  const base = 62, h = 44, w = 11;
+  const parts = [
+    // left pair: curves nearly on top of each other, the deficiency
+    { d: gauss(24, w, h, 2, base, 1.5), c: ink || '#cf3a2e' },
+    { d: gauss(32, w, h, 2, base, 1.5), c: ink || '#2f8f4e', o: mono ? .45 : 1 },
+    // right pair: pushed apart, the correction
+    { d: gauss(98, w, h, 78, base, 1.5), c: ink || '#cf3a2e' },
+    { d: gauss(125, w, h, 78, base, 1.5), c: ink || '#0694b9', o: mono ? .45 : 1 },
+  ];
+  svg.innerHTML =
+    `<path d="M0 ${base} H150" stroke="rgba(15,23,42,.22)" stroke-width="2" fill="none"/>` +
+    parts.map(p => `<path d="${p.d}" fill="none" stroke="${p.c}" stroke-width="5"
+                     stroke-linecap="round" opacity="${p.o ?? 1}"/>`).join('');
+}
+drawCones(document.getElementById('cones'), false);
+document.querySelectorAll('.conesSm').forEach(s => drawCones(s, s.classList.contains('mono')));
+
+// ---- G: colour circle with the red-green wedge removed -------------------
+function drawWedge(svg, mono) {
+  const CX = 36, CY = 40, R = 32, IR = 15;
+  const seg = (a0, a1, fill, dx = 0, dy = 0) => {
+    const p = (a, r) => [CX + dx + r * Math.cos(a * Math.PI / 180),
+                         CY + dy + r * Math.sin(a * Math.PI / 180)];
+    const [x0, y0] = p(a0, R), [x1, y1] = p(a1, R);
+    const [x2, y2] = p(a1, IR), [x3, y3] = p(a0, IR);
+    const big = (a1 - a0) > 180 ? 1 : 0;
+    return `<path d="M${x0} ${y0} A${R} ${R} 0 ${big} 1 ${x1} ${y1}
+                   L${x2} ${y2} A${IR} ${IR} 0 ${big} 0 ${x3} ${y3} Z" fill="${fill}"/>`;
+  };
+  const ring = mono ? 'rgba(15,23,42,.30)' : 'rgba(15,23,42,.16)';
+  const cut  = mono ? 'rgb(15,23,42)' : null;
+  svg.innerHTML =
+    seg(58, 322, ring) +                               // the circle, minus a slice
+    seg(-58, -22, cut || '#cf3a2e', 20, 0) +           // the slice, lifted out
+    seg(-18, 18,  cut || '#2f8f4e', 20, 0);
+}
+drawWedge(document.getElementById('wedge'), false);
+document.querySelectorAll('.wedgeSm').forEach(s => drawWedge(s, s.classList.contains('mono')));
+
+// ---- I: deutan confusion lines ------------------------------------------
+// Real confusion lines fan out from one shared point. Here the point sits off
+// to the right, which is roughly where the deutan copunctal point lies.
+function drawFan(svg, mono) {
+  const PX = 118, PY = 38;                      // the shared point, off-canvas
+  const cols = mono
+    ? ['rgb(15,23,42)', 'rgba(15,23,42,.65)', 'rgba(15,23,42,.4)', 'rgba(15,23,42,.65)', 'rgb(15,23,42)']
+    : ['#cf3a2e', '#d9663a', '#9b8f3c', '#56913f', '#2f8f4e'];
+  svg.innerHTML = cols.map((c, i) => {
+    const y = 6 + i * 16;
+    return `<line x1="4" y1="${y}" x2="${PX}" y2="${PY}" stroke="${c}"
+             stroke-width="5" stroke-linecap="round"/>`;
+  }).join('');
+}
+drawFan(document.getElementById('fan'), false);
+document.querySelectorAll('.fanSm').forEach(s => drawFan(s, s.classList.contains('mono')));
+</script>
+</body>
+</html>
