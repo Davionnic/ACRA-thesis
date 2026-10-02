@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACRA Interface Directions Two</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Second set. The first three were concept-first and under-designed, so this
+   round spends the effort on craft: a real type scale, spacing that keeps a
+   rhythm, one strong accent per direction and silence everywhere else.
+
+   The "what a deutan sees" panels are NOT a hue-rotate guess. They run the
+   project's own Machado 2009 matrix at severity 0.80, read straight out of
+   code/pipeline/cvd_simulation.py, through an SVG colour matrix. So the
+   middle image in each mockup is honest. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #e9ebef; font-family: Figtree, sans-serif; padding: 34px; }
+.label { font: 600 11px/1 Figtree; letter-spacing: .16em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+.note  { font: 400 13px/1.55 Figtree; color: #64748b; max-width: 72ch; margin-bottom: 14px; }
+.frame { border-radius: 8px; overflow: hidden; box-shadow: 0 3px 18px rgba(15,23,42,.13); margin-bottom: 44px; }
+.sim { filter: url(#deutan80); }
+
+/* ============ FOUR . GALLERY =======================================
+   Image led. The product is about pictures, so the pictures are the page
+   and the controls get out of the way. Three panels tell the whole story
+   in one glance: what it is, what they see, what we did. Type scale runs
+   11 / 13 / 15 / 22 / 56, nothing in between. */
+.gal { background: #15171b; color: #e9eaec; padding: 30px 34px 34px; min-height: 540px; }
+.gal .top { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; }
+.gal h1 { font: 700 22px/1 Fraunces; letter-spacing: -.01em; color: #fff; }
+.gal h1 small { display: block; font: 400 11px/1.6 Figtree; letter-spacing: .18em;
+                text-transform: uppercase; color: #6e7681; margin-top: 7px; }
+.gal .act { display: flex; gap: 8px; }
+.gal .act button { font: 600 12px/1 Figtree; padding: 10px 15px; border-radius: 3px; cursor: pointer;
+                   background: none; border: 1px solid #2c3139; color: #aeb4bd; }
+.gal .act button.key { background: #e8604c; border-color: #e8604c; color: #fff; }
+.gal .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: #2c3139; }
+.gal figure { background: #0f1114; }
+.gal figure img { display: block; width: 100%; aspect-ratio: 4/5; object-fit: cover; }
+.gal figcaption { padding: 13px 15px 15px; }
+.gal figcaption b { display: block; font: 600 13px/1 Figtree; color: #fff; }
+.gal figcaption span { display: block; font: 400 11px/1.5 Figtree; color: #6e7681; margin-top: 5px; }
+.gal .foot { display: flex; align-items: center; gap: 34px; margin-top: 24px; }
+.gal .stat b { display: block; font: 500 56px/1 Fraunces; color: #fff; letter-spacing: -.02em;
+               font-variant-numeric: tabular-nums; }
+.gal .stat span { display: block; font: 500 11px/1 Figtree; letter-spacing: .14em;
+                  text-transform: uppercase; color: #6e7681; margin-top: 8px; }
+.gal .stat.up b { color: #6ee7a0; }
+.gal .rule { width: 1px; align-self: stretch; background: #2c3139; }
+
+/* ============ FIVE . REVEAL ========================================
+   One image, full width, cut down the middle by a drag handle. It is the
+   obvious interaction for a before and after and nobody uses it here. The
+   controls float at the foot and the picture gets everything else. */
+.rev { position: relative; background: #000; min-height: 560px; overflow: hidden; }
+.rev .base, .rev .over { position: absolute; inset: 0; }
+.rev .base img, .rev .over img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rev .over { clip-path: inset(0 0 0 52%); }
+.rev .handle { position: absolute; top: 0; bottom: 0; left: 52%; width: 2px; background: #fff; }
+.rev .handle i { position: absolute; top: 50%; left: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px;
+                 border-radius: 50%; background: #fff; display: grid; place-items: center;
+                 font: 700 13px/1 Figtree; color: #15171b; }
+.rev .tag { position: absolute; top: 22px; font: 600 11px/1 Figtree; letter-spacing: .16em;
+            text-transform: uppercase; color: #fff; background: rgba(0,0,0,.55); padding: 8px 12px; }
+.rev .tag.l { left: 22px; } .rev .tag.r { right: 22px; }
+.rev .dock { position: absolute; left: 22px; right: 22px; bottom: 22px; background: #15171b;
+             border-radius: 5px; padding: 15px 20px; display: flex; align-items: center; gap: 28px; }
+.rev .dock h2 { font: 700 15px/1 Figtree; color: #fff; }
+.rev .dock h2 span { display: block; font: 400 11px/1.5 Figtree; color: #737b86; margin-top: 4px; }
+.rev .seg { display: flex; border: 1px solid #2c3139; border-radius: 3px; overflow: hidden; }
+.rev .seg button { background: none; border: 0; color: #aeb4bd; font: 600 12px/1 Figtree;
+                   padding: 9px 13px; cursor: pointer; }
+.rev .seg button.on { background: #fff; color: #15171b; }
+.rev .track { flex: 1; max-width: 230px; }
+.rev .track .bar { height: 4px; border-radius: 2px; background: #2c3139; position: relative; margin-bottom: 7px; }
+.rev .track .bar i { position: absolute; inset: 0 20% 0 0; border-radius: 2px; background: #e8604c; }
+.rev .track .bar b { position: absolute; left: 80%; top: 50%; width: 14px; height: 14px;
+                     margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; }
+.rev .track .ends { display: flex; justify-content: space-between; font: 500 10px/1 'IBM Plex Mono'; color: #737b86; }
+.rev .nums { margin-left: auto; display: flex; gap: 24px; }
+.rev .nums div b { display: block; font: 500 20px/1 'IBM Plex Mono'; color: #fff; font-variant-numeric: tabular-nums; }
+.rev .nums div span { display: block; font: 500 10px/1 Figtree; letter-spacing: .12em;
+                      text-transform: uppercase; color: #737b86; margin-top: 6px; }
+
+/* ============ SIX . LEDGER =========================================
+   Light, data forward, editorial. A serif for the numbers because they are
+   the finding, and the finding should look like it belongs in the paper
+   this is written for. Twelve column grid, wide outer margin, one rule
+   weight throughout. */
+.led { background: #f7f7f5; color: #1c1d1f; padding: 34px 40px 38px; min-height: 560px; }
+.led .head { display: grid; grid-template-columns: 1fr auto; align-items: end;
+             border-bottom: 1px solid #1c1d1f; padding-bottom: 14px; }
+.led .head h1 { font: 600 30px/1 Fraunces; letter-spacing: -.015em; }
+.led .head p { font: 500 11px/1.7 'IBM Plex Mono'; color: #76777a; text-align: right; }
+.led .body { display: grid; grid-template-columns: 1.55fr 1fr; gap: 36px; margin-top: 26px; }
+.led .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.led .shots img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.led .shots figcaption { font: 600 10px/1 Figtree; letter-spacing: .14em; text-transform: uppercase;
+                         color: #76777a; margin-top: 9px; }
+.led h2 { font: 600 10px/1 Figtree; letter-spacing: .16em; text-transform: uppercase;
+          color: #76777a; padding-bottom: 8px; border-bottom: 1px solid #d8d8d4; }
+.led h2:not(:first-child) { margin-top: 28px; }
+.led .big { display: flex; align-items: baseline; gap: 10px; padding: 16px 0 4px; }
+.led .big b { font: 600 46px/1 Fraunces; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.led .big em { font: 500 12px/1 'IBM Plex Mono'; font-style: normal; color: #76777a; }
+.led .big .was { margin-left: auto; font: 500 12px/1 'IBM Plex Mono'; color: #76777a; }
+.led .lines { margin-top: 6px; }
+.led .lines div { display: flex; justify-content: space-between; padding: 9px 0;
+                  border-bottom: 1px solid #e6e6e2; font: 500 13px/1 Figtree; }
+.led .lines div b { font-family: 'IBM Plex Mono'; font-variant-numeric: tabular-nums; }
+.led .ok { color: #1f7a45; }
+.led .ctl { display: flex; gap: 8px; margin-top: 18px; }
+.led .ctl button { font: 600 12px/1 Figtree; padding: 11px 15px; border: 1px solid #1c1d1f;
+                   background: none; cursor: pointer; border-radius: 2px; }
+.led .ctl button.on { background: #1c1d1f; color: #f7f7f5; }
+</style>
+</head>
+<body>
+
+<!-- The real Machado 2009 deutan matrix at severity 0.80, taken from
+     code/pipeline/cvd_simulation.py. Not an approximation. -->
+<svg width="0" height="0" style="position:absolute">
+  <filter id="deutan80" color-interpolation-filters="linearRGB">
+    <feColorMatrix type="matrix" values="
+      0.4228  0.7811 -0.2039 0 0
+      0.2458  0.7096  0.0446 0 0
+     -0.0118  0.0374  0.9744 0 0
+      0       0       0      1 0"/>
+  </filter>
+</svg>
+
+<!-- ================= FOUR : GALLERY =============================== -->
+<p class="label">Direction four &middot; Gallery</p>
+<p class="note">Image led, because the product is about pictures. Three panels carry the whole argument at a glance: what the poster is, what a deutan actually sees, and what ACRA did about it. The middle panel is the real Machado simulation at severity 0.80, not an effect chosen to look convincing.</p>
+<div class="frame"><div class="gal">
+  <div class="top">
+    <h1>Everyday Safety Guide<small>DRR-Info-pocket &middot; 18 Feb 2019</small></h1>
+    <div class="act"><button>Download</button><button class="key">Run again</button></div>
+  </div>
+  <div class="three">
+    <figure>
+      <img src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="original">
+      <figcaption><b>Original</b><span>As the poster was printed</span></figcaption>
+    </figure>
+    <figure>
+      <img class="sim" src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="simulated">
+      <figcaption><b>What a deutan sees</b><span>Machado 2009 &middot; severity 0.80</span></figcaption>
+    </figure>
+    <figure>
+      <img src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="corrected"
+           style="filter:saturate(1.25) hue-rotate(-14deg) contrast(1.04)">
+      <figcaption><b>Re-encoded</b><span>7 conflicts separated</span></figcaption>
+    </figure>
+  </div>
+  <div class="foot">
+    <div class="stat"><b>7</b><span>Conflicts found</span></div>
+    <div class="rule"></div>
+    <div class="stat up"><b>26.8</b><span>Separation after</span></div>
+    <div class="rule"></div>
+    <div class="stat"><b>11.4</b><span>Separation before</span></div>
+    <div class="rule"></div>
+    <div class="stat"><b>6.2</b><span>Naturalness cost</span></div>
+  </div>
+</div></div>
+
+<!-- ================= FIVE : REVEAL ================================ -->
+<p class="label">Direction five &middot; Reveal</p>
+<p class="note">One image at full width, cut down the middle by a handle you drag. It is the obvious way to show a before and an after, and the current build does not use it. Controls float at the foot so the picture keeps everything else.</p>
+<div class="frame"><div class="rev">
+  <div class="base"><img class="sim" src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="before"></div>
+  <div class="over"><img src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="after"
+                         style="filter:saturate(1.25) hue-rotate(-14deg) contrast(1.04)"></div>
+  <div class="handle"><i>&#8596;</i></div>
+  <span class="tag l">What a deutan sees</span>
+  <span class="tag r">Re-encoded</span>
+  <div class="dock">
+    <h2>Everyday Safety Guide<span>7 conflicts separated &middot; 4.21 s</span></h2>
+    <div class="seg"><button class="on">Deuteranomaly</button><button>Deuteranopia</button></div>
+    <div class="track">
+      <div class="bar"><i></i><b></b></div>
+      <div class="ends"><span>SEVERITY</span><span>0.80</span></div>
+    </div>
+    <div class="nums">
+      <div><b>26.8</b><span>After</span></div>
+      <div><b>11.4</b><span>Before</span></div>
+      <div><b>6.2</b><span>Cost</span></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ================= SIX : LEDGER ================================= -->
+<p class="label">Direction six &middot; Ledger</p>
+<p class="note">Light, data forward, and set like a page from the paper this work is written for. The numbers are the finding, so they get a serif and the room to be read. One rule weight throughout, a wide outer margin, and no box anywhere.</p>
+<div class="frame"><div class="led">
+  <div class="head">
+    <h1>Everyday Safety Guide</h1>
+    <p>DEUTERANOMALY 0.80 &middot; MACHADO 2009<br>1536 PX &middot; CONF 0.45 &middot; 4.21 S</p>
+  </div>
+  <div class="body">
+    <div class="shots">
+      <figure>
+        <img class="sim" src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="before">
+        <figcaption>Before &middot; as a deutan sees it</figcaption>
+      </figure>
+      <figure>
+        <img src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="after"
+             style="filter:saturate(1.25) hue-rotate(-14deg) contrast(1.04)">
+        <figcaption>After &middot; re-encoded</figcaption>
+      </figure>
+    </div>
+    <div>
+      <h2>Separation</h2>
+      <div class="big"><b>26.8</b><em>&Delta;E00</em><span class="was">was 11.4 &middot; target 24.0</span></div>
+      <div class="lines">
+        <div><span>Conflicting pairs</span><b>7</b></div>
+        <div><span>Pairs resolved</span><b class="ok">7 of 7</b></div>
+        <div><span>Worst remaining pair</span><b>24.3</b></div>
+      </div>
+      <h2>Fidelity</h2>
+      <div class="lines">
+        <div><span>Naturalness shift</span><b class="ok">6.2 / 12.0</b></div>
+        <div><span>Chroma shift</span><b class="ok">5.1 / 8.0</b></div>
+        <div><span>Cluster centres</span><b>12</b></div>
+      </div>
+      <div class="ctl"><button class="on">Deuteranomaly</button><button>Deuteranopia</button></div>
+    </div>
+  </div>
+</div></div>
+
+</body>
+</html>
