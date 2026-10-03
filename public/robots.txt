@@ -1,0 +1,25 @@
+# ACRA - https://acra-sandy.vercel.app
+#
+# Most of this app sits behind a sign-in, so there is nothing for a crawler to
+# read there. Those paths are listed anyway: a crawler that requests them wastes
+# its budget on a redirect, and /results/ URLs carry job ids that should never
+# appear in a search result.
+
+User-agent: *
+Allow: /
+
+# Signed-in areas. Nothing here renders without a session.
+Disallow: /dashboard
+Disallow: /bulk
+Disallow: /history
+Disallow: /results/
+Disallow: /account
+Disallow: /demo
+Disallow: /single
+
+# Account plumbing. Thin pages, and the reset link carries a token.
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://acra-sandy.vercel.app/sitemap.xml
