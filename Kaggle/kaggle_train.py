@@ -142,11 +142,8 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 # Secrets are web-UI-only (no API to create one). v1 used this exact label.
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
-TRAIN_SEED = 2
-# v77: a SEED REPEAT of v75 (seed 1). Same config in every other
-# respect, so the gap between v75 and v77 IS the run-to-run noise at
-# the full 11 h budget. The 0.0025 clean-mAP50 floor in use today was
-# measured on shorter runs and has never been checked here.
+TRAIN_SEED = 1
+# v78: back to v76's seed so the ONLY difference from v76 is the P2 head.
 # v67: every run up to v66 trained on Ultralytics' default seed of 0, so every
 # comparison in EXPERIMENT_PLAN.md is one seed against one seed. That is why
 # small differences keep getting written off as "inside the noise" without a
@@ -160,7 +157,31 @@ TRAIN_SEED = 2
 # 0 or the baked copies stop being reproducible. This one seeds the TRAINER:
 # weight init, batch shuffling and the live augmentation re-rolled each epoch.
 
-BASE_MODEL = "yolov8m.pt"
+BASE_MODEL = "yolov8m-p2.yaml"
+PRETRAINED = "yolov8m.pt"   # weights loaded into the yaml; None = train from scratch
+# v78: THE P2 HEAD. Measured on train/ labels at imgsz 1280, the two weakest
+# classes are the two thinnest:
+#
+#   class            AP50 (v76)   median short side   share under 16 px
+#   roi-text           0.8874           27 px              23.4%
+#   roi-color          0.9103           43 px              15.8%
+#   roi-symbol         0.9869           51 px               7.1%
+#   roi-object         0.9753          210 px               0.2%
+#
+# roi-symbol is SMALLER in area than roi-color and scores 0.0766 higher, so
+# this is not about area. It is about the short side. Stock yolov8 predicts on
+# strides 8, 16 and 32; a 27 px tall box spans about three cells of the finest
+# grid it has. yolov8-p2 adds a stride-4 level, doubling that.
+#
+# Checked on CPU before spending GPU time: yolov8m-p2 reports strides
+# [4, 8, 16, 32], is 25.08M params against yolov8m's 25.90M (it is not a bigger
+# model), and 319 of its 581 tensors load from yolov8m.pt by name and shape.
+# The backbone transfers; the neck and head start fresh, which is what stage 1
+# with freeze=10 is for.
+#
+# What would overturn it: if roi-text and roi-color do not move, the short side
+# is not the bottleneck and the remaining suspect is label consistency on
+# exactly those two classes, which are also the two whose rules changed.
 # v39/v40: the architecture is now a knob because code/best.pt -- the model John
 # says still beats every run on real posters -- is a yolov8n at 640, 3.01M
 # params against 25.86M. Its recipe is recorded in its own checkpoint: nano,
@@ -171,12 +192,10 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1536      # v77: back to v75's size. v76 tried 1280 to buy about 1.45x
-                  # more epochs per hour, since (1280/1536)^2 = 0.69. That is a
-                  # separate question and v76's score settles it. v77 holds the
-                  # size fixed at v75's so the ONLY difference from v75 is the
-                  # seed. compare_models.py reads imgsz back out of the
-                  # checkpoint, so every run is scored at its own native size.
+IMGSZ = 1280      # v78: v76's size. v76 scored best of any run at 1280, so
+                  # this run holds it there and changes the head instead.
+                  # compare_models.py reads imgsz back out of the checkpoint,
+                  # so every run is scored at its own native size.
                   #
                   # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
@@ -198,7 +217,12 @@ IMGSZ = 1536      # v77: back to v75's size. v76 tried 1280 to buy about 1.45x
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 4      # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
+BATCH = 2      # v78: HALVED for the P2 head. The stride-4 feature map is
+               # 320x320 at imgsz 1280, four times the area of the stride-8
+               # map, and activation memory follows it. This is a second
+               # change against v76 and it is forced, not chosen: record it
+               # when reading the result.
+               # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
                   # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
                   #
@@ -1189,7 +1213,21 @@ assert _cap >= (7, 0), (
 
 CELL5_T0 = time.time()
 _t0 = time.time()
-YOLO(BASE_MODEL).train(
+
+def build_base():
+    """YOLO(BASE_MODEL), plus pretrained weights when BASE_MODEL is a .yaml.
+
+    A .pt carries its own weights. A .yaml is architecture only, so without the
+    .load() below a P2 run would start from random init and lose to every
+    pretrained run for reasons that have nothing to do with the head.
+    """
+    m = YOLO(BASE_MODEL)
+    if str(BASE_MODEL).endswith(".yaml") and PRETRAINED:
+        m = m.load(PRETRAINED)
+        print(f"loaded pretrained weights from {PRETRAINED} into {BASE_MODEL}")
+    return m
+
+build_base().train(
     data=str(DATA_YAML), epochs=2, imgsz=IMGSZ, batch=BATCH, freeze=10,
     workers=4, cache="ram", device=0, amp=True,
     project=str(OUT / "runs"), name="probe", exist_ok=True, plots=False, val=True,
@@ -1299,7 +1337,7 @@ assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the b
 # smoother landing. `freeze=10` locks the first 10 backbone layers so early
 # gradients from a randomly-initialised detection head cannot wreck the
 # COCO-pretrained features underneath.
-m1 = YOLO(BASE_MODEL)
+m1 = build_base()
 r1 = m1.train(
     data=str(DATA_YAML), epochs=STAGE1_EPOCHS, imgsz=IMGSZ, batch=BATCH,
     lr0=0.01, lrf=0.01, cos_lr=True, warmup_epochs=3,

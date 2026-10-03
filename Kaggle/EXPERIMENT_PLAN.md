@@ -1148,3 +1148,69 @@ win is real. If v76 loses, the floor decides whether v75 vs v68 is truly flat.
 **What would overturn the table.** If v75 and v77 differ by more than 0.0025 on
 clean mAP50, the floor in use is too small and every "inside noise" verdict in
 Rounds 12 through 17 has to be re-read against the larger one.
+
+## Round 19: the weak classes are the THIN ones, and v78 adds a stride-4 head
+
+v76's per-class AP50, set beside the shape of the boxes each class is made of,
+measured on `train/` labels at imgsz 1280:
+
+| class | AP50 | median short side | median aspect | share under 16 px |
+|---|---|---|---|---|
+| roi-symbol | 0.9869 | 51 px | 1.5 | 7.1% |
+| roi-object | 0.9753 | 210 px | 1.6 | 0.2% |
+| exclude-person | 0.9480 | 49 px | 1.5 | 5.6% |
+| roi-color | 0.9103 | 43 px | 2.1 | 15.8% |
+| roi-text | **0.8874** | **27 px** | **5.0** | **23.4%** |
+
+**It is not area.** roi-symbol's median box covers 0.36% of the image and
+roi-color's covers 0.61%, so symbols are the *smaller* class, and they score
+0.0766 higher. The thing that tracks the score is the SHORT side.
+
+Stock yolov8 predicts on strides 8, 16 and 32. A 27 px tall box spans about
+three cells of the finest grid in the network, and nearly a quarter of roi-text
+boxes are thinner than two cells.
+
+A second limit compounds it. Each box edge is predicted as a distance from a
+cell centre, capped at `reg_max` (16) times the stride, so one level can only
+reach a box up to `2 * 16 * stride` across. Counting boxes that clear both the
+reach limit and the one-cell grid limit:
+
+| class | stock (8/16/32) | with P2 (4/8/16/32) |
+|---|---|---|
+| roi-text | 89.8% | **93.7%** |
+| roi-color | 91.0% | **94.3%** |
+| roi-symbol | 98.3% | 99.7% |
+| roi-object | 83.8% | 83.8% |
+
+roi-object does not move because its problem is the opposite one: its boxes are
+too WIDE for the reach limit, not too thin for the grid. At imgsz 1536 it is
+worse still (79.9%), which is one more reason v76 at 1280 beat v75 at 1536.
+
+Treat these percentages as a pointer, not a verdict. Exceeding the reach limit
+clips a prediction, it does not forbid one, and roi-object scores 0.9753 while
+failing the test on 16.2% of its boxes.
+
+### v78
+
+    BASE_MODEL yolov8m-p2.yaml + yolov8m.pt weights, IMGSZ 1280,
+    BATCH 2, TRAIN_SEED 1, COCO_CONF 0.90, OFFLINE_AUG_MULT 2, GPU_BUDGET_H 11.0
+
+Seed and image size match v76 exactly, so the head is the variable. Checked on
+CPU first: yolov8m-p2 reports strides [4, 8, 16, 32], is 25.08M params against
+yolov8m's 25.90M, and 319 of its 581 tensors load from `yolov8m.pt` by name and
+shape. The backbone transfers, the neck and head start fresh, which is what
+stage 1's `freeze=10` exists for.
+
+**BATCH drops 4 to 2**, forced by the stride-4 feature map being 320x320 at
+imgsz 1280, four times the area of the stride-8 map. That is a second change
+against v76 and it is not a free comparison. Record it when reading the result.
+
+**What would overturn this.** If roi-text and roi-color do not move, the short
+side is not the bottleneck. The remaining suspect is label consistency on those
+two classes, which are also the only two whose annotation RULES changed, and
+the fix would be reconciling labels rather than changing the network.
+
+Re-run either measurement:
+
+    python Kaggle/bench/box_shapes.py
+    python Kaggle/bench/feature_level_fit.py
