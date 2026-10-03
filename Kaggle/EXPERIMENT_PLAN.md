@@ -1104,3 +1104,47 @@ its own native size.
 below v75, resolution matters more than epoch count at this scale and the
 screening comment that 640 "has never changed the RANKING" does not extend down
 from 1536 as cleanly as assumed.
+
+## Round 17 result: v75 is flat on mAP50 and best-ever on exclude-person (3 Oct 2026)
+
+Stage 2, clean, 50-image bench, each run scored at its own native imgsz:
+
+| run | mAP50 | vs v68 | exclude-person | vs v68 |
+|---|---|---|---|---|
+| v68 | 0.9379 | baseline | 0.8959 | baseline |
+| v73 | 0.9313 | -0.0066 | 0.8920 | -0.0039 |
+| v74 | 0.9288 | -0.0091 | 0.9174 | +0.0215 |
+| v75 | 0.9372 | **-0.0007** | **0.9472** | **+0.0513** |
+
+Read it this way. On clean mAP50, v75 sits 0.0007 below v68 against a 0.0025
+noise floor, so the two are indistinguishable: v68's headline score has not been
+beaten and has not been lost. On exclude-person, v75 is 0.0513 above v68 against
+a 0.0117 floor, 4.4x clear, and it is the highest that class has ever scored.
+
+So the settled cutoff (COCO_CONF 0.90) plus mult 2 at full budget buys a much
+better person-exclusion at no measured cost to overall detection. That matters
+for ACRA specifically: a person wrongly kept as a colour region is a region the
+re-encoder will then move.
+
+v76 is scored as `zeref824/score-v76`, pushed 3 Oct. It carries Round 17's actual
+question, whether 1280 buys enough extra epochs to beat v75 at 1536.
+
+## Round 18: v77 repeats v75 with a different seed, to measure the real floor
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 2, GPU_BUDGET_H 11.0, IMGSZ 1536
+
+**The only change from v75 is the seed.** The gap between them IS the run-to-run
+noise at the full 11 h budget.
+
+Why now, and why this does not wait on v76. Every verdict above is read against
+a 0.0025 clean-mAP50 floor and a 0.0117 exclude-person floor. Both were measured
+on shorter runs and have never been checked at 11 h. That makes them the weakest
+link in the whole table, including in the v75 reading just written: -0.0007 is
+called flat on a floor nobody has verified at this budget.
+
+Either v76 outcome needs this number. If v76 wins, the floor decides whether the
+win is real. If v76 loses, the floor decides whether v75 vs v68 is truly flat.
+
+**What would overturn the table.** If v75 and v77 differ by more than 0.0025 on
+clean mAP50, the floor in use is too small and every "inside noise" verdict in
+Rounds 12 through 17 has to be re-read against the larger one.
