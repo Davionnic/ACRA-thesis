@@ -150,3 +150,58 @@ baseline, not a continuation of the old one.
 Re-run the overlap check any time:
 
     python Kaggle/bench/compare_label_eras.py
+
+---
+
+## The clean benchmark result (3 Oct 2026)
+
+`score-newconv-v75-v76` scored both runs against `acra-mary-andrei-raw/test`:
+112 images, new annotation convention, verified to share nothing with training.
+
+Stage 2, clean split:
+
+| | v75 old bench | v75 CLEAN | v76 old bench | v76 CLEAN |
+|---|---|---|---|---|
+| mAP50 | 0.9372 | **0.6685** | 0.9416 | **0.6695** |
+| mAP50-95 | 0.8090 | **0.5244** | 0.8271 | **0.5328** |
+| exclude-person | 0.9472 | 0.4953 | 0.9480 | 0.5063 |
+| roi-color | 0.9164 | 0.6660 | 0.9103 | 0.6424 |
+| roi-object | 0.9818 | 0.6910 | 0.9753 | 0.6962 |
+| roi-symbol | 0.9795 | 0.8354 | 0.9869 | 0.8100 |
+| roi-text | 0.8613 | 0.6546 | 0.8874 | 0.6925 |
+
+**The old benchmark was inflating mAP50 by about 0.27.** That is the size of the
+leak, measured rather than estimated. Every headline number from v65 onward
+carried it.
+
+Three things follow.
+
+**The honest score is 0.67 mAP50 and 0.53 mAP50-95.** For scale, YOLOv8m scores
+about 0.50 mAP50-95 on COCO as published by its own authors. A clean 0.53 on a
+held-out split is a normally-performing detector, not a broken one. The 0.94
+was never real.
+
+**exclude-person was never the strong class.** It read 0.948 on the old bench,
+the best any class had scored, and it is 0.50 on clean data: now the WORST of
+the five. That class is the one most inflated by leakage, which fits, because
+its labels are COCO-generated and the leaked images carried those same labels.
+
+**v76's win over v75 disappears.** On the old bench v76 led by +0.0037. On the
+clean bench the gap is +0.0010, which is nothing. The IMGSZ 1280 result from
+Round 17 does not survive a held-out test, so Round 17's verdict is withdrawn
+pending v77's noise floor.
+
+### What this does NOT mean
+
+The model did not get worse. Nothing about it changed. Only the ruler changed,
+from one that had seen 78% of its own answers to one that had not.
+
+Comparisons BETWEEN runs on the old bench are still internally consistent,
+because every run carried the same leak. What is not usable is any old-bench
+number quoted as this model's performance.
+
+### Rule
+
+From here, `acra-mary-andrei-raw/test` is the benchmark. Old-bench numbers stay
+in this repo for history and must be labelled as such wherever they are quoted,
+including in the thesis.
