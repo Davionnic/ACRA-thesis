@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { HelpCircle, X, ArrowLeft, ArrowRight, Upload, Sliders, Play, Columns2, BarChart3 } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
 
 const VIDEO_SRC = '/media/acra-how-to.mp4'
 const VIDEO_POSTER = '/media/acra-how-to-poster.jpg'
@@ -53,8 +54,45 @@ const STEPS = [
   },
 ]
 
+// Respondents reported not noticing the walkthrough at all, so a first-time
+// user is now shown it instead of having to find the link.
+//
+// "First time" is recorded in TWO places on purpose:
+//
+//   user_metadata.onboarded_at  survives a new device or browser, but needs a
+//                               round trip and can fail offline
+//   localStorage                instant and works offline, but is per browser
+//
+// Either one saying "seen" is enough to stay closed. Showing a tutorial twice
+// is a small annoyance; showing it to someone who dismissed it on their phone
+// every time they open a laptop is a bigger one, and metadata is what stops
+// that. Missing both just means they see it again, which is the safe failure.
+const SEEN_PREFIX = 'acra.howto.seen.'
+
 export function HowToLink({ className = '' }) {
+  const { session, markOnboarded } = useAuth()
+  const user = session?.user
   const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!user?.id) return
+    if (user.user_metadata?.onboarded_at) return
+    let seenHere = false
+    // A private window, or blocked site data, makes this throw rather than
+    // return null. Treat an unreadable store as "not seen" and show it.
+    try { seenHere = localStorage.getItem(SEEN_PREFIX + user.id) === '1' } catch { /* show it */ }
+    if (!seenHere) setOpen(true)
+  }, [user?.id, user?.user_metadata?.onboarded_at])
+
+  // Dismissing counts as seen however it happened: Got it, the X, Escape or a
+  // click outside. Someone who closed it deliberately does not want it back.
+  function close() {
+    setOpen(false)
+    if (!user?.id) return
+    try { localStorage.setItem(SEEN_PREFIX + user.id, '1') } catch { /* metadata still covers it */ }
+    if (!user.user_metadata?.onboarded_at) markOnboarded?.()
+  }
+
   return (
     <>
       <button
@@ -67,7 +105,7 @@ export function HowToLink({ className = '' }) {
         <span className="underline underline-offset-2">How it works</span>
       </button>
 
-      {open && <Walkthrough onClose={() => setOpen(false)} />}
+      {open && <Walkthrough onClose={close} />}
     </>
   )
 }

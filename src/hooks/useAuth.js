@@ -58,8 +58,13 @@ function useMockAuth() {
     saveMockUsers(users)
   }, [])
 
+  // Mock auth has no server to remember anything, so the walkthrough's own
+  // localStorage flag is the only record. Resolving keeps the shape identical
+  // to the real hook, which is what lets HowTo call it without branching.
+  const markOnboarded = useCallback(async () => {}, [])
+
   return { session, loading, login, loginWithGoogle, register, logout,
-           resendConfirmation, requestPasswordReset, updatePassword }
+           resendConfirmation, requestPasswordReset, updatePassword, markOnboarded }
 }
 
 // ---------------------------------------------------------------------------
@@ -199,8 +204,21 @@ function useSupabaseAuth() {
     if (error) throw error
   }, [])
 
+  // Writes `onboarded_at` into the user's own metadata, so the walkthrough
+  // stops reappearing when the same person signs in on a second device.
+  // localStorage alone cannot do that: it is per browser.
+  //
+  // The error is deliberately swallowed. Failing to record that someone saw a
+  // tutorial is not worth an error message, and the localStorage flag in
+  // HowTo.jsx still covers this browser.
+  const markOnboarded = useCallback(async () => {
+    try {
+      await supabase.auth.updateUser({ data: { onboarded_at: new Date().toISOString() } })
+    } catch { /* non-fatal, see above */ }
+  }, [])
+
   return { session, loading, login, loginWithGoogle, register, logout,
-           resendConfirmation, requestPasswordReset, updatePassword }
+           resendConfirmation, requestPasswordReset, updatePassword, markOnboarded }
 }
 
 // ---------------------------------------------------------------------------
