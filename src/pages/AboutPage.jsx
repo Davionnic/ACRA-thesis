@@ -1,6 +1,7 @@
 import React from 'react'
 import { Shell, Section, P } from '../components/layout/PublicPage'
 import { CONTACT_EMAIL } from '../lib/siteInfo'
+import { useSeo } from '../hooks/useSeo'
 
 import andreiPhoto from '../assets/team/andrei.webp'
 import davePhoto from '../assets/team/dave.webp'
@@ -85,6 +86,13 @@ function PersonCard({ name, role, email, photo }) {
 }
 
 export default function AboutPage() {
+  useSeo({
+    title: 'How it works and who built it',
+    description:
+      'How ACRA detects red-green colour conflicts, measures them in CIEDE2000, and re-encodes them. Built as an undergraduate thesis at Our Lady of Fatima University.',
+    path: '/about',
+  })
+
   return (
     <Shell
       title="About ACRA"

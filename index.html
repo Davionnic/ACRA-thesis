@@ -8,8 +8,104 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#04071c" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="description" content="ACRA - Adaptive Color Re-Encoding. Color accessibility correction for protanopia and deuteranopia." />
-    <title>ACRA - Adaptive Color Re-Encoding</title>
+
+    <!-- The title and description below are the HOME page's. Every other public
+         page overwrites them from useSeo() in src/hooks/useSeo.js, because this
+         is a single-page app: one index.html serves every route.
+
+         Google runs JavaScript, so it sees the per-page values. Facebook,
+         Twitter/X, LinkedIn and Messenger do NOT: they read the raw HTML and
+         stop. That is why the og: tags here are deliberately generic to the
+         whole site rather than describing the sign-in page specifically -- a
+         shared link of any ACRA page previews as ACRA. -->
+    <title>ACRA - Free Colour Correction for Red-Green Colour Blindness</title>
+    <meta
+      name="description"
+      content="Colour blind friendly images, free. ACRA finds red-green clashes in posters, charts and signs, then shifts the colours apart for deuteranomaly and deuteranopia."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://acra-sandy.vercel.app/" />
+
+    <!-- Share preview. og:image must be an absolute URL: scrapers do not
+         resolve relative paths. 1200x630 is the size Facebook and LinkedIn
+         crop to; anything else gets letterboxed. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ACRA" />
+    <meta property="og:url" content="https://acra-sandy.vercel.app/" />
+    <meta property="og:title" content="ACRA - Free Colour Correction for Red-Green Colour Blindness" />
+    <meta
+      property="og:description"
+      content="Finds red-green colour clashes in posters, charts and signs, then shifts them apart so readers with deuteranomaly or deuteranopia can tell them apart."
+    />
+    <meta property="og:image" content="https://acra-sandy.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ACRA, adaptive colour re-encoding" />
+    <meta property="og:locale" content="en_PH" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ACRA - Free Colour Correction for Red-Green Colour Blindness" />
+    <meta
+      name="twitter:description"
+      content="Finds red-green colour clashes in posters, charts and signs, then shifts them apart so readers with deuteranomaly or deuteranopia can tell them apart."
+    />
+    <meta name="twitter:image" content="https://acra-sandy.vercel.app/og-image.png" />
+
+    <!-- Structured data. WebApplication rather than Organization: ACRA is a
+         tool people use in the browser, not a company. No LocalBusiness block,
+         because there is no physical place to visit.
+
+         offers at price 0 is how Google is told it is free. Leaving it out
+         makes the listing look like it might charge. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://acra-sandy.vercel.app/#website",
+            "name": "ACRA",
+            "alternateName": "Adaptive Colour Re-Encoding",
+            "url": "https://acra-sandy.vercel.app/",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://acra-sandy.vercel.app/#app",
+            "name": "ACRA",
+            "alternateName": "Adaptive Colour Re-Encoding",
+            "url": "https://acra-sandy.vercel.app/",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Any, runs in a web browser",
+            "browserRequirements": "Requires JavaScript",
+            "description": "Detects red-green colour conflicts in images and re-encodes them in CIELAB so that readers with deuteranomaly or deuteranopia can tell the colours apart, while keeping the image close to the original.",
+            "featureList": [
+              "Detects red-green colour conflicts with a trained YOLOv8 model",
+              "Simulates deuteranomaly and deuteranopia on your own image",
+              "Measures colour separation in CIEDE2000",
+              "Keeps the corrected image inside a naturalness budget",
+              "Processes up to 50 images in one batch"
+            ],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "PHP"
+            },
+            "isPartOf": { "@id": "https://acra-sandy.vercel.app/#website" },
+            "creator": {
+              "@type": "CollegeOrUniversity",
+              "name": "Our Lady of Fatima University",
+              "department": {
+                "@type": "Organization",
+                "name": "College of Computer Studies"
+              }
+            },
+            "disambiguatingDescription": "ACRA is an undergraduate research project. It is not a medical device and does not diagnose colour vision deficiency."
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

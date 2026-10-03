@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SiteFooter } from '../components/layout/SiteFooter'
 import { useAuth } from '../hooks/useAuth'
+import { useSeo } from '../hooks/useSeo'
 import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
@@ -11,6 +12,16 @@ import { PasswordChecklist } from '../components/ui/PasswordChecklist'
 import { passwordError } from '../lib/passwordRules'
 
 export default function RegisterPage() {
+  // noindex: a sign-up form has nothing for a searcher to read, and Google
+  // treats thin pages like this as a quality signal against the whole site.
+  // `follow` stays on so the links out of it still count.
+  useSeo({
+    title: 'Create an account',
+    description: 'Create a free ACRA account to correct red-green colour conflicts in your images.',
+    path: '/register',
+    noindex: true,
+  })
+
   const { register } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()

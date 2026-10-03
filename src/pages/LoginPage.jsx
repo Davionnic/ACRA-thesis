@@ -7,8 +7,19 @@ import { Button } from '../components/ui/Button'
 import { useToast } from '../components/ui/Toast'
 import { describeAuthError } from '../lib/authErrors'
 import { SiteFooter } from '../components/layout/SiteFooter'
+import { useSeo } from '../hooks/useSeo'
 
 export default function LoginPage() {
+  // `bare` keeps the home title exactly as written. Everywhere else gets
+  // " - ACRA" appended, but the home page already leads with the name.
+  useSeo({
+    title: 'ACRA - Free Colour Correction for Red-Green Colour Blindness',
+    description:
+      'Colour blind friendly images, free. ACRA finds red-green clashes in posters, charts and signs, then shifts the colours apart for deuteranomaly and deuteranopia.',
+    path: '/',
+    bare: true,
+  })
+
   const { login, loginWithGoogle, session, resendConfirmation } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
