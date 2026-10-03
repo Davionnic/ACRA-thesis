@@ -142,7 +142,11 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 # Secrets are web-UI-only (no API to create one). v1 used this exact label.
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
-TRAIN_SEED = 1
+TRAIN_SEED = 2
+# v77: a SEED REPEAT of v75 (seed 1). Same config in every other
+# respect, so the gap between v75 and v77 IS the run-to-run noise at
+# the full 11 h budget. The 0.0025 clean-mAP50 floor in use today was
+# measured on shorter runs and has never been checked here.
 # v67: every run up to v66 trained on Ultralytics' default seed of 0, so every
 # comparison in EXPERIMENT_PLAN.md is one seed against one seed. That is why
 # small differences keep getting written off as "inside the noise" without a
@@ -167,14 +171,12 @@ BASE_MODEL = "yolov8m.pt"
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1280      # v76: the ONLY change from v75. Training below the 1536
-                  # export is safe (see v18 below) because it downscales real
-                  # pixels. Each epoch costs (1280/1536)^2 = 0.69x, so the same
-                  # 11 h budget buys about 1.45x more epochs. v68 needed 107 to
-                  # hit `patience`; this is the first run that can clear that
-                  # with margin. compare_models.py reads imgsz back out of the
-                  # checkpoint, so v76 is scored at 1280 and v75 at 1536, each
-                  # at its own native size.
+IMGSZ = 1536      # v77: back to v75's size. v76 tried 1280 to buy about 1.45x
+                  # more epochs per hour, since (1280/1536)^2 = 0.69. That is a
+                  # separate question and v76's score settles it. v77 holds the
+                  # size fixed at v75's so the ONLY difference from v75 is the
+                  # seed. compare_models.py reads imgsz back out of the
+                  # checkpoint, so every run is scored at its own native size.
                   #
                   # ROUND 1 SCREENING. 640 is ~6x cheaper than 1536 and has
                   # never changed the RANKING in anything measured, only the score,
