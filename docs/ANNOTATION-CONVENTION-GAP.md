@@ -102,3 +102,51 @@ Never compare two models across an annotation change without first checking
 that the answer key belongs to the same era as the training labels. Related:
 `Kaggle/bench/WHY_THE_BOXES_ARE_WRONG.md`, which said the same thing in
 September for a different pair of datasets, and `docs/MODEL-REGRESSION.md`.
+
+---
+
+## Worse than the convention gap: the bench is not held out
+
+Measured 3 Oct 2026, same way, on filenames.
+
+The 50-image bench split (`acra-bench-test`, the old `acra-drei-v3/test`) was
+checked against the splits of `acra-mary-andrei-raw`, which every run from v65
+onward trains on:
+
+| where the 50 bench images live now | count |
+|---|---|
+| mary-andrei **train/** | **39** |
+| mary-andrei valid/ | 4 |
+| mary-andrei test/ | 7 |
+
+**39 of the 50 benchmark images are in the training set.** The split was held
+out when it was made, under the old dataset. The re-annotation pass put those
+pages back into training without anyone re-cutting the bench.
+
+So the headline scores have two faults pulling opposite ways:
+
+- **Leakage inflates them.** The model has seen 78% of the bench during training.
+- **The convention gap deflates them.** It is graded against boxes drawn to the
+  old, looser rule.
+
+Neither is small, and they do not cancel in any knowable proportion. A number
+built from both is not a measurement of detection skill.
+
+## The replacement bench
+
+`acra-mary-andrei-raw/test` is 112 images, new convention, and verified clean:
+
+    test images also in train:  0
+    test images also in valid:  0
+    valid images also in train: 0
+
+Training uses `train/` and `val: valid/` only, so `test/` has never been seen.
+
+`zeref824/score-newconv-v75-v76` scores v75 and v76 against it. CPU only, so it
+costs no GPU quota. Its numbers are NOT comparable to any earlier score in
+`EXPERIMENT_PLAN.md`: different images, different answer key. It is a fresh
+baseline, not a continuation of the old one.
+
+Re-run the overlap check any time:
+
+    python Kaggle/bench/compare_label_eras.py
