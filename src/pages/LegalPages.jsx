@@ -1,6 +1,7 @@
 import React from 'react'
 import { Shell, Section, P } from '../components/layout/PublicPage'
 import { CONTACT_EMAIL, OPERATOR } from '../lib/siteInfo'
+import { useSeo } from '../hooks/useSeo'
 
 // Everything below is written from what the code ACTUALLY does, checked in
 // code/main.py on 2026-09-08:
@@ -31,6 +32,13 @@ function Callout({ children }) {
 }
 
 export function PrivacyPage() {
+  useSeo({
+    title: 'Privacy Policy',
+    description:
+      'What ACRA collects, how long it keeps it, and how to delete it. Images and results are removed within about 25 hours. No cookies, no analytics.',
+    path: '/privacy',
+  })
+
   return (
     <Shell
       title="Privacy Policy"
@@ -133,6 +141,13 @@ export function PrivacyPage() {
 }
 
 export function TermsPage() {
+  useSeo({
+    title: 'Terms of Use',
+    description:
+      'The rules for using ACRA, in plain language. ACRA is a research tool, not a medical device, and it does not diagnose colour vision deficiency.',
+    path: '/terms',
+  })
+
   return (
     <Shell
       title="Terms of Use"
