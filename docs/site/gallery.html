@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples &middot; ACRA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="deutan80" color-interpolation-filters="linearRGB">
+  <feColorMatrix type="matrix" values="0.4228 0.7811 -0.2039 0 0  0.2458 0.7096 0.0446 0 0  -0.0118 0.0374 0.9744 0 0  0 0 0 1 0"/>
+</filter></svg>
+
+<header class="mast">
+  <a class="wm" href="index.html">
+    <span class="dots"><i style="background:#d7261e"></i><i style="background:#0b7f9e"></i><i style="background:#1f7a45"></i></span>
+    <b>ACRA</b>
+  </a>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="app.html">Correct</a>
+    <a href="gallery.html" aria-current="page">Examples</a>
+    <a href="about.html">About</a>
+  </nav>
+</header>
+
+<section class="wrap" style="padding-top:48px; padding-bottom:34px">
+  <p class="eyebrow">Examples</p>
+  <h1 class="display" style="margin-top:18px; font-size:clamp(36px,5.4vw,74px)">Real posters,<br>real conflicts</h1>
+  <p class="lead" style="margin-top:22px">Every image here is from the set the detector was trained on: disaster preparedness material from PHIVOLCS and partner agencies. Each one is shown as a deutan reader sees it.</p>
+</section>
+
+<div class="tiles">
+  <a href="result.html">
+    <img src="/dataset/DRR-Info-pocket-18Feb2019final_conflicts.jpg" alt="Everyday safety guide" style="filter:url(#deutan80)">
+    <span class="meta"><b>Everyday Safety Guide</b><span>7</span></span>
+  </a>
+  <a href="result.html">
+    <img src="/dataset/reannotate/Flyer-Developing-A-Tsunami-Prepared-Community_001__27person.jpg" alt="Tsunami preparedness flyer" style="filter:url(#deutan80)">
+    <span class="meta"><b>Tsunami Prepared Community</b><span>11</span></span>
+  </a>
+  <a href="result.html">
+    <img src="/dataset/reannotate/Flyer-2019-Itbayat-Batanes-Earthquakes_000__40person.jpg" alt="Itbayat Batanes earthquake flyer" style="filter:url(#deutan80)">
+    <span class="meta"><b>Itbayat Earthquakes 2019</b><span>5</span></span>
+  </a>
+  <a href="result.html">
+    <img src="/dataset/reannotate/Copy-of-Vol-28-No1-Jan-Feb-2017_001__38person.jpg" alt="PHIVOLCS newsletter" style="filter:url(#deutan80)">
+    <span class="meta"><b>PHIVOLCS Vol 28 No 1</b><span>9</span></span>
+  </a>
+  <a href="result.html">
+    <img src="/dataset/reannotate/Copy-of-Vol-29-No1-Jan-Feb2018rev2_003__31person.jpg" alt="PHIVOLCS newsletter" style="filter:url(#deutan80)">
+    <span class="meta"><b>PHIVOLCS Vol 29 No 1</b><span>4</span></span>
+  </a>
+  <a href="result.html">
+    <img src="/dataset/reannotate/Flyer-PHIVOLCS-JICA-JST-Project-Accomplishment-2014_001__27person.jpg" alt="PHIVOLCS JICA project flyer" style="filter:url(#deutan80)">
+    <span class="meta"><b>PHIVOLCS JICA 2014</b><span>8</span></span>
+  </a>
+</div>
+
+<section class="band">
+  <h2 class="sect">Why these images</h2>
+  <p class="lead" style="margin-top:16px">Safety material is the hard case and the important one. It leans on red for danger and green for safe, on the same page, at small sizes, often printed rather than read on a screen. If a correction works here it works almost anywhere.</p>
+  <a class="btn" href="app.html" style="margin-top:28px">Try your own image</a>
+</section>
+
+<footer>
+  <p>Conflict counts shown here are illustrative. This is a design, not the running app.</p>
+  <nav><a href="index.html">Home</a><a href="app.html">Correct</a><a href="about.html">About</a></nav>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>
