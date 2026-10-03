@@ -24,6 +24,13 @@
       content="Colour blind friendly images, free. ACRA finds red-green clashes in posters, charts and signs, then shifts the colours apart for deuteranomaly and deuteranopia."
     />
     <meta name="robots" content="index, follow" />
+
+    <!-- Google Search Console ownership proof. Google fetches the home page and
+         looks for this exact string, so it must sit in the raw HTML and must
+         survive every deploy. The meta-tag method is used rather than the
+         uploaded HTML file because Vercel rewrites every path to "/" (see
+         vercel.json), which would serve the app instead of the proof file. -->
+    <meta name="google-site-verification" content="FrESwWtkHdo4gmUBoCgd4r4D0r2meeVI5_OSzEWHvYc" />
     <link rel="canonical" href="https://acra-sandy.vercel.app/" />
 
     <!-- Share preview. og:image must be an absolute URL: scrapers do not
