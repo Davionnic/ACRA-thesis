@@ -1,5 +1,17 @@
 # TODO
 
+## In Progress
+
+- acra-train-v80 - T4, 4.7 h budget, tests perspective=0.0005 against v79's +0.1638 photo gap
+- score-newconv-v79 - CPU, scores v79 stage 1 vs stage 2 on the clean 112-image split
+
+## Zeref Tasks
+
+- [ ] Say "push" to put the v80 commit on GitHub
+- [ ] Decide whether a kill-proof handoff is worth a Kaggle Secret (steps in the reply)
+- [ ] Delete the disabled weekly routine at https://claude.ai/code/routines
+- [ ] Check Search Console -> Pages around 12 Oct 2026
+
 ## Claude Tasks
 
 Full audit of the program against the thesis paper (1 Oct 2026).
