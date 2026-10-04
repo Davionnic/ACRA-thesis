@@ -1,0 +1,17 @@
+{
+  "id": "zeref824/score-newconv-v79",
+  "title": "score-newconv-v79",
+  "code_file": "score.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "zeref824/acra-mary-andrei-raw"
+  ],
+  "kernel_sources": [
+    "zeref824/acra-train-v79"
+  ],
+  "competition_sources": []
+}

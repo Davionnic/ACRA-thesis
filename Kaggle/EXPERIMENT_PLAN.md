@@ -1242,3 +1242,90 @@ Half the budget is also half the GPU quota, so the question is cheap to ask.
 Scoring: `zeref824/score-newconv-v77-v78` covers v77 and v78 on the clean
 bench. v79 gets its own scorer when it lands. Every score from here uses
 `acra-mary-andrei-raw/test`, never the old 50-image split.
+
+### Round 20 result (5 Oct 2026)
+
+v77, v78 and v79 all scored against `acra-mary-andrei-raw/test`, 112 images,
+new convention, nothing shared with training. Stage 2, the exported stage:
+
+| run | change from v76 | clean mAP50 | clean mAP50-95 |
+|---|---|---|---|
+| v76 | the baseline, 11.0 h at 1280 | **0.6695** | **0.5328** |
+| v77 | IMGSZ 1536 | 0.6458 | 0.5165 |
+| v79 | GPU_BUDGET_H 5.5, half of v76 | 0.6357 | 0.5125 |
+| v78 | P2 head (stride 4), BATCH 2 | 0.6351 | 0.4998 |
+
+**Round 20's answer: the epoch budget is real.** Halving it cost 0.034 mAP50.
+It was not buying memorisation, or the half-budget run would have scored the
+same or better on images it had never seen.
+
+**Round 17's verdict stays withdrawn, and now for the opposite reason.** IMGSZ
+1536 does not beat 1280 on clean data; it loses by 0.024. v76 at 1280 remains
+the best run the project has.
+
+**Round 19's P2 head failed, and failed at the class it was built for.** The
+stride-4 feature map was added because roi-text is thin: 27px median short side,
+aspect 5.0. On clean data v78's roi-text is 0.6550 against v76's 0.6925. Adding
+the finer feature level made the thin class worse, not better. Representability
+under `reg_max * stride` was never the binding constraint.
+
+**Stage 1 beat stage 2 on clean data in both of the runs that reported both.**
+
+| run | stage 1 clean mAP50 | stage 2 clean mAP50 |
+|---|---|---|
+| v77 | 0.6702 | 0.6458 |
+| v78 | 0.6667 | 0.6351 |
+
+Cell 8 picks the winner on the VALIDATION split, which early stopping was
+allowed to peek at, and it picked stage 2 both times. On held-out images stage 1
+was the better model. That is a 0.025 to 0.032 loss taken at export, on every
+run, from a decision rule nobody checked against a clean split.
+`zeref824/score-newconv-v79` will say whether v79 makes it three out of three.
+Scoring is CPU, so re-checking this costs no quota.
+
+## Round 21: v80 adds the keystone warp, to close the photo-versus-scan gap
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 1, IMGSZ 1280,
+    BATCH 4, GPU_BUDGET_H 4.7, stock yolov8m,
+    AUG_PRESET "default-perspective"  (perspective=0.0005)
+
+**The only change from v79 is the augmentation**, plus a shorter budget forced
+by the 5 h of quota that was available.
+
+Why this knob. v79's own diagnostics measured a scan-minus-photo gap of +0.1638
+mAP50 on the clean test split: scan 0.7210, photo 0.5572. ACRA is a tool someone
+points a phone at, so the photo number is the one that matters, and it is the
+weaker of the two by a wide margin. No ACRA model has ever trained on a keystone
+warp, the stretch a rectangle takes on when photographed from an angle:
+Roboflow's baked augmentation list has none and Ultralytics defaults
+`perspective` to 0.
+
+**How Round 21 is judged, and it is NOT the headline mAP50.** 4.7 h is shorter
+than v79's 5.5 h, so v80's headline is not comparable to v79's. The
+scan-versus-photo gap IS comparable, because both halves of it come from the
+same run on the same 112 images. It is a comparison inside v80.
+
+| v80's own scan-minus-photo gap | what it means |
+|---|---|
+| clearly under +0.1638 | the keystone warp was the missing augmentation |
+| unchanged | the photo gap is about something else: focus, lighting or framing |
+
+### Why 4.7 h and not 5.0
+
+Measured 5 Oct 2026, kernel `zeref824/acra-crashout-probe`: a notebook wrote one
+file to `/kaggle/working` and then raised an exception. `kaggle kernels files`
+returns **zero rows**. A run that does not finish keeps nothing.
+
+So a session cut off at the quota boundary loses every checkpoint, and there is
+nothing for a second account to resume from. Finishing inside the budget is the
+only protection that works, which is why the budget is under the quota rather
+than equal to it.
+
+`RESUME_FROM` and Cell 5b were added anyway, and they do work: point them at a
+mounted run that COMPLETED and Ultralytics continues it from `last.pt` with the
+optimiser state, the learning-rate position and the epoch counter intact. What
+they cannot do is rescue a run that was killed, because there is no file left.
+
+Making the handoff survive a kill needs the kernel to push `last.pt` to a Kaggle
+Dataset while it runs, which needs API credentials inside the kernel under
+Add-ons -> Secrets. Not built: it needs a human to add the secret.

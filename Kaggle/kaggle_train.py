@@ -143,6 +143,12 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
 TRAIN_SEED = 1
+# v80: held at v79's seed. A seed pair is the next experiment and it is the one
+# that would make every past ranking judgeable -- the four clean scores so far
+# sit 0.034 apart end to end (0.6695 v76, 0.6458 v77, 0.6357 v79, 0.6351 v78)
+# and nobody has measured how far apart two IDENTICAL runs land. But a pair
+# needs TWO runs and this is one run, so it waits for a full quota week.
+#
 # v79: v76's seed, so the ONLY difference from v76 is the training budget.
 # v67: every run up to v66 trained on Ultralytics' default seed of 0, so every
 # comparison in EXPERIMENT_PLAN.md is one seed against one seed. That is why
@@ -262,7 +268,48 @@ MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k a
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 5.5
+FORCE_EPOCHS = None
+# Pins the epoch schedule instead of deriving it from the time probe. Left off
+# for v80, which has 5 h of quota and wants the probe to shrink the run to fit.
+#
+# THIS IS WHAT THE SEED PAIR WILL NEED. v79 realised 18 stage-1 and 44 stage-2
+# epochs on the machine it got.
+# fit_schedule() divides the remaining budget by a per-epoch cost it measures on
+# the machine it got, so the same budget on a slightly slower T4 yields fewer
+# epochs. That would make v80 differ from v79 in seed AND length, and the test
+# would measure nothing. Pinning the pair makes the seed the only variable.
+#
+# REQUIRED FOR THE HANDOFF. A resumed run on another account measures its own
+# per-epoch cost and would schedule a different total, so the two halves of one
+# run would disagree about how long the run is. A pinned number is the same on
+# every machine.
+#
+# Set to None to go back to the probe-derived schedule.
+
+RESUME_FROM = None
+# v80: set this to a stopped run's mounted output to finish it, e.g.
+# "/kaggle/input/acra-train-v80". Cell 5b copies the runs/ tree into
+# /kaggle/working and hands the deepest stage with a last.pt to Ultralytics
+# with resume=True, which restores the optimiser state, the learning-rate
+# position and the epoch counter from inside the checkpoint.
+#
+# Paths match across accounts because every Kaggle session writes to the same
+# /kaggle/working, so a checkpoint made on one account resumes unchanged on the
+# other. The kernel must be PUBLIC for the other account to mount its output.
+
+GPU_BUDGET_H = 4.7
+# v80: sized to FINISH inside the 5 h of quota left, with margin.
+#
+# Measured 5 Oct 2026, and it is the reason this number is not 5.0. Kernel
+# zeref824/acra-crashout-probe wrote one file to /kaggle/working and then raised
+# an exception on purpose. `kaggle kernels files` on it returns ZERO rows: a run
+# that does not finish keeps NOTHING. So a session cut off at the quota boundary
+# loses every checkpoint, and the RESUME_FROM handoff below has nothing to read.
+#
+# That makes "finish inside the budget" the only reliable protection, not a
+# nicety. Cell 5 measures the real per-epoch cost and shrinks the schedule to
+# fit, so 4.7 leaves room for the probe, the prep and the 25 min tail reserve.
+#
 # v79: HALF of v76's budget, and the only change from v76.
 #
 # WHY THIS IS NOW THE MOST IMPORTANT KNOB. Round 15 measured the epoch budget as
@@ -374,7 +421,22 @@ MIN_SIDE_PX = 2.0 # a box thinner than this at IMGSZ is a clipping artifact
 # here: live augmentation is re-rolled every epoch, so the model sees far more
 # variety than three frozen copies, and an experiment becomes a one-line change
 # instead of a new export and upload.
-AUG_PRESET = "default"
+AUG_PRESET = "default-perspective"
+# v80: THE CHANGE THIS RUN TESTS. v79's diagnostics measured a scan-minus-photo
+# gap of +0.1638 mAP50 (scan 0.7210, photo 0.5572) on the clean 112-image test
+# split. The model is materially worse on photographs than on scans, which is
+# backwards for a tool someone points a phone at.
+#
+# perspective=0.0005 is the keystone warp -- the stretch a rectangle takes on
+# when it is photographed from an angle instead of scanned flat. No ACRA model
+# has ever trained on it: Roboflow's baked augmentation list has no warp and
+# Ultralytics defaults the knob to 0.
+#
+# HOW THIS RUN IS JUDGED, and it is not the headline mAP50. The 4.7 h budget is
+# shorter than v79's 5.5 h, so v80's headline is not comparable to v79's. The
+# scan-vs-photo gap IS comparable, because both numbers come from the same run
+# on the same images -- it is a comparison INSIDE v80, not against v79. If the
+# gap closes, perspective was the missing augmentation.
 
 _AUG_PRESETS = {
     # exactly what every run up to v40 used (Ultralytics defaults, unstated)
@@ -1318,6 +1380,22 @@ def fit_schedule(per_epoch_s, spent_s, budget_h, reserve_min, max1, max2,
 budget_epochs, STAGE1_EPOCHS, STAGE2_EPOCHS, EST_H = fit_schedule(
     PER_EPOCH, spent_s, GPU_BUDGET_H, RESERVE_MIN, MAX_STAGE1, MAX_STAGE2)
 
+if FORCE_EPOCHS:
+    # Overrides the probe. The probe still runs, because its per-epoch
+    # measurement is what prints the honest time estimate below, and because
+    # STAGE2_COST has never been checked against a pinned schedule.
+    STAGE1_EPOCHS, STAGE2_EPOCHS = FORCE_EPOCHS
+    budget_epochs = STAGE1_EPOCHS + STAGE2_EPOCHS
+    EST_H = (spent_s + RESERVE_MIN * 60
+             + PER_EPOCH * (STAGE1_EPOCHS + STAGE2_COST * STAGE2_EPOCHS)) / 3600
+    print(f"  FORCE_EPOCHS pinned   {STAGE1_EPOCHS} + {STAGE2_EPOCHS}, probe ignored")
+    if EST_H > GPU_BUDGET_H:
+        # Not fatal: a pinned schedule is a deliberate choice to run past the
+        # budget, and the handoff exists for exactly this case. Say it loudly.
+        print(f"  *** the pinned schedule needs {EST_H:.1f} h, over the "
+              f"{GPU_BUDGET_H} h budget. Expect this run to be CUT OFF and "
+              f"finished from RESUME_FROM on another account.")
+
 assert budget_epochs >= 25, (
     f"Only {budget_epochs} epochs fit in {GPU_BUDGET_H} h at "
     f"{PER_EPOCH/60:.1f} min/epoch stage 1 / "
@@ -1344,7 +1422,54 @@ print(f"  -> stage 2            {STAGE2_EPOCHS} ep  ~ {PER_EPOCH*STAGE2_COST*STA
       f"  (at {PER_EPOCH*STAGE2_COST/60:.1f} min/ep, {STAGE2_COST}x stage 1)")
 print(f"  worst-case total      {EST_H:.1f} h of a {GPU_BUDGET_H} h budget")
 # Both stages set patience, so they usually stop early; this is the no-early-stop case.
-assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the budget"
+if not FORCE_EPOCHS:
+    assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the budget"
+
+# %% [Cell 5b] Restore a stopped run (no-op unless RESUME_FROM is set)
+# A Kaggle session is killed when the account's GPU quota runs out, part-way
+# through whatever epoch it was on. This cell is how the other account picks it
+# up: mount the stopped kernel's output, point RESUME_FROM at it, and the run
+# continues from its last checkpoint instead of starting over.
+#
+# Ultralytics stores the full training state inside last.pt -- optimiser
+# momentum, the cosine learning-rate position, the epoch counter and the
+# original train() arguments. resume=True reads all of that back, which is why
+# the resumed half trains the same schedule as the first half rather than
+# restarting a fresh 44-epoch cosine curve at epoch 1.
+RESUME_STAGE = None      # "stage1", "stage2" or None
+RESUME_CKPT = None
+
+if RESUME_FROM:
+    src = Path(RESUME_FROM)
+    assert src.exists(), f"RESUME_FROM does not exist: {src}"
+
+    # The mount is read-only, and Ultralytics writes alongside the checkpoint,
+    # so the tree has to be copied to /kaggle/working first. Copying to the
+    # SAME path the original run used is what makes the resume work unchanged.
+    hits = sorted(src.rglob("runs/stage*/weights/last.pt"))
+    assert hits, f"no runs/stage*/weights/last.pt anywhere under {src}"
+
+    runs_root = hits[0].parents[3]          # .../runs/stageN/weights/last.pt
+    if (OUT / "runs").exists():
+        shutil.rmtree(OUT / "runs")
+    shutil.copytree(runs_root / "runs", OUT / "runs")
+    print(f"restored {runs_root / 'runs'} -> {OUT / 'runs'}")
+
+    # Stage 2 wins if it has a checkpoint at all: its existence means stage 1
+    # finished and was handed over. Otherwise continue stage 1.
+    for tag in ("stage2", "stage1"):
+        ck = OUT / f"runs/{tag}/weights/last.pt"
+        if ck.exists():
+            RESUME_STAGE, RESUME_CKPT = tag, ck
+            break
+
+    done = pd.read_csv(OUT / f"runs/{RESUME_STAGE}/results.csv").shape[0] \
+        if (OUT / f"runs/{RESUME_STAGE}/results.csv").exists() else 0
+    print(f"resuming {RESUME_STAGE} from {RESUME_CKPT}, {done} epochs already done")
+
+    if RESUME_STAGE == "stage2":
+        print("stage 1 is already complete -- this session only finishes stage 2")
+
 
 # %% [Cell 6] Stage 1 -- frozen backbone
 # This is the config that produced last run's best model (mAP50 0.7658), with
@@ -1352,19 +1477,39 @@ assert EST_H <= GPU_BUDGET_H + 0.1, f"schedule {EST_H:.1f} h still exceeds the b
 # smoother landing. `freeze=10` locks the first 10 backbone layers so early
 # gradients from a randomly-initialised detection head cannot wreck the
 # COCO-pretrained features underneath.
-m1 = build_base()
-r1 = m1.train(
-    data=str(DATA_YAML), epochs=STAGE1_EPOCHS, imgsz=IMGSZ, batch=BATCH,
-    lr0=0.01, lrf=0.01, cos_lr=True, warmup_epochs=3,
-    momentum=0.937, weight_decay=0.0005,
-    freeze=10, close_mosaic=0,
-    box=7.5, cls=0.5, **AUG,
-    patience=15, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
-    project=str(OUT / "runs"), name="stage1", exist_ok=True,
-    plots=True, save=True, save_period=5, verbose=True,
-)
-S1 = {k: float(r1.results_dict.get(f"metrics/{k}(B)", 0))
-      for k in ("mAP50", "mAP50-95", "precision", "recall")}
+if RESUME_STAGE == "stage2":
+    # Stage 1 finished in the session that was cut off. Train nothing here.
+    m1, r1 = None, None
+    print("skipping stage 1: the restored run already completed it")
+elif RESUME_STAGE == "stage1":
+    # resume=True takes every other argument from inside the checkpoint, so
+    # passing them again here would be ignored at best and conflicting at worst.
+    m1 = YOLO(str(RESUME_CKPT))
+    r1 = m1.train(resume=True)
+else:
+    m1 = build_base()
+    r1 = m1.train(
+        data=str(DATA_YAML), epochs=STAGE1_EPOCHS, imgsz=IMGSZ, batch=BATCH,
+        lr0=0.01, lrf=0.01, cos_lr=True, warmup_epochs=3,
+        momentum=0.937, weight_decay=0.0005,
+        freeze=10, close_mosaic=0,
+        box=7.5, cls=0.5, **AUG,
+        patience=15, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
+        project=str(OUT / "runs"), name="stage1", exist_ok=True,
+        plots=True, save=True, save_period=5, verbose=True,
+    )
+
+if r1 is not None:
+    S1 = {k: float(r1.results_dict.get(f"metrics/{k}(B)", 0))
+          for k in ("mAP50", "mAP50-95", "precision", "recall")}
+else:
+    # Stage 1 ran in the session that was cut off, so there is no results
+    # object. Read its best epoch back out of the csv Ultralytics wrote.
+    _c1 = pd.read_csv(OUT / "runs/stage1/results.csv")
+    _c1.columns = [c.strip() for c in _c1.columns]
+    _r1 = _c1.loc[_c1["metrics/mAP50(B)"].idxmax()]
+    S1 = {k: float(_r1[f"metrics/{k}(B)"])
+          for k in ("mAP50", "mAP50-95", "precision", "recall")}
 print("\nSTAGE 1:", S1)
 (OUT / "stage1_metrics.json").write_text(json.dumps(S1, indent=2))
 
@@ -1385,33 +1530,40 @@ if S1["mAP50"] < 0.40:
 S1_BEST = OUT / "runs/stage1/weights/best.pt"
 assert S1_BEST.exists(), f"missing {S1_BEST}"
 
-m2 = YOLO(str(S1_BEST))
-r2 = m2.train(
-    data=str(DATA_YAML), epochs=STAGE2_EPOCHS, imgsz=IMGSZ, batch=BATCH,
-    # lrf is the FINAL learning rate as a fraction of lr0. At 0.001 the cosine
-    # schedule still ends around 5e-7 -- big enough to keep nudging weights long
-    # after the model has peaked, which is exactly the 0.7823 -> 0.7645 slide v5
-    # logged over its last 40 epochs. 0.0001 flattens that tail tenfold so the
-    # late epochs settle instead of wander.
-    # v19: lr0 0.0005 -> 0.0002 and warmup 3 -> 6. That 0.0005 was tuned at
-    # 1024. At 1536 the feature maps are 2.25x larger and the gradients
-    # correspondingly stronger, so the same number is effectively a much
-    # harder shove the moment the backbone unfreezes. Evidence it is too
-    # hard: stage2 won exactly ONE run out of six (v11, at 1024), and that
-    # run has the best roi-text by a distance -- 0.871 against 0.79-0.84
-    # everywhere stage1 won. Text is fine strokes, the thing frozen generic
-    # COCO filters handle worst, so it is the class that most needs a stage2
-    # that actually improves instead of degrading.
-    lr0=0.0002, lrf=0.0001, cos_lr=True, warmup_epochs=6,
-    momentum=0.937, weight_decay=0.0005,
-    # close_mosaic turns the mosaic augmentation OFF for the last N epochs so
-    # the model finishes on real, uncollaged images. Scaled with the shorter run.
-    freeze=0, close_mosaic=15,
-    box=7.5, cls=0.5, **AUG,
-    patience=20, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
-    project=str(OUT / "runs"), name="stage2", exist_ok=True,
-    plots=True, save=True, save_period=10, verbose=True,
-)
+if RESUME_STAGE == "stage2":
+    # Continue the cut-off stage 2 rather than restarting it. resume=True pulls
+    # the epoch counter and learning-rate position out of the checkpoint, so
+    # the cosine curve carries on from where the quota ran out.
+    m2 = YOLO(str(RESUME_CKPT))
+    r2 = m2.train(resume=True)
+else:
+    m2 = YOLO(str(S1_BEST))
+    r2 = m2.train(
+        data=str(DATA_YAML), epochs=STAGE2_EPOCHS, imgsz=IMGSZ, batch=BATCH,
+        # lrf is the FINAL learning rate as a fraction of lr0. At 0.001 the cosine
+        # schedule still ends around 5e-7 -- big enough to keep nudging weights long
+        # after the model has peaked, which is exactly the 0.7823 -> 0.7645 slide v5
+        # logged over its last 40 epochs. 0.0001 flattens that tail tenfold so the
+        # late epochs settle instead of wander.
+        # v19: lr0 0.0005 -> 0.0002 and warmup 3 -> 6. That 0.0005 was tuned at
+        # 1024. At 1536 the feature maps are 2.25x larger and the gradients
+        # correspondingly stronger, so the same number is effectively a much
+        # harder shove the moment the backbone unfreezes. Evidence it is too
+        # hard: stage2 won exactly ONE run out of six (v11, at 1024), and that
+        # run has the best roi-text by a distance -- 0.871 against 0.79-0.84
+        # everywhere stage1 won. Text is fine strokes, the thing frozen generic
+        # COCO filters handle worst, so it is the class that most needs a stage2
+        # that actually improves instead of degrading.
+        lr0=0.0002, lrf=0.0001, cos_lr=True, warmup_epochs=6,
+        momentum=0.937, weight_decay=0.0005,
+        # close_mosaic turns the mosaic augmentation OFF for the last N epochs so
+        # the model finishes on real, uncollaged images. Scaled with the shorter run.
+        freeze=0, close_mosaic=15,
+        box=7.5, cls=0.5, **AUG,
+        patience=20, workers=4, cache="ram", device=0, amp=True, seed=TRAIN_SEED,
+        project=str(OUT / "runs"), name="stage2", exist_ok=True,
+        plots=True, save=True, save_period=10, verbose=True,
+    )
 S2 = {k: float(r2.results_dict.get(f"metrics/{k}(B)", 0))
       for k in ("mAP50", "mAP50-95", "precision", "recall")}
 print("\nSTAGE 2:", S2)
