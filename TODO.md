@@ -7,7 +7,7 @@
 
 ## Zeref Tasks
 
-- [ ] Say "push" to put the v80 commit on GitHub
+- [x] Say "push" to put the v80 commit on GitHub
 - [ ] Decide whether a kill-proof handoff is worth a Kaggle Secret (steps in the reply)
 - [ ] Delete the disabled weekly routine at https://claude.ai/code/routines
 - [ ] Check Search Console -> Pages around 12 Oct 2026
