@@ -1214,3 +1214,31 @@ Re-run either measurement:
 
     python Kaggle/bench/box_shapes.py
     python Kaggle/bench/feature_level_fit.py
+
+## Round 20: v79 halves the budget, to test whether epochs were buying memorisation
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 1, IMGSZ 1280,
+    BATCH 4, GPU_BUDGET_H 5.5, stock yolov8m
+
+**The only change from v76 is the budget**, 11.0 h down to 5.5 h.
+
+Why this and not another knob. Round 15 measured the epoch budget as the
+dominant term in the whole project, 0.00038 clean mAP50 per epoch, and Rounds
+16 through 19 were all planned around it. That measurement was taken on the old
+bench, which held 39 of its 50 images inside the training set.
+
+More passes over an image makes a model better at recalling that exact image.
+78% of the bench WAS those images. So "more epochs scores higher" and "more
+epochs memorises better" produce the same curve on that bench, and nothing
+measured so far can tell them apart.
+
+| v79 result on the CLEAN bench | what it means |
+|---|---|
+| matches or beats v76 | the long budget was buying overfitting; Round 15 onward has to be re-read |
+| clearly below v76 | the epoch effect is real and survives a held-out test |
+
+Half the budget is also half the GPU quota, so the question is cheap to ask.
+
+Scoring: `zeref824/score-newconv-v77-v78` covers v77 and v78 on the clean
+bench. v79 gets its own scorer when it lands. Every score from here uses
+`acra-mary-andrei-raw/test`, never the old 50-image split.

@@ -143,7 +143,7 @@ ROBOFLOW_VERSION      = None   # or pin an int to skip the name lookup entirely
 ROBOFLOW_SECRET_LABELS = ["ROBOFLOW_API_KEY", "roboflow_api_key", "ROBOFLOW"]
 
 TRAIN_SEED = 1
-# v78: back to v76's seed so the ONLY difference from v76 is the P2 head.
+# v79: v76's seed, so the ONLY difference from v76 is the training budget.
 # v67: every run up to v66 trained on Ultralytics' default seed of 0, so every
 # comparison in EXPERIMENT_PLAN.md is one seed against one seed. That is why
 # small differences keep getting written off as "inside the noise" without a
@@ -157,9 +157,10 @@ TRAIN_SEED = 1
 # 0 or the baked copies stop being reproducible. This one seeds the TRAINER:
 # weight init, batch shuffling and the live augmentation re-rolled each epoch.
 
-BASE_MODEL = "yolov8m-p2.yaml"
-PRETRAINED = "yolov8m.pt"   # weights loaded into the yaml; None = train from scratch
-# v78: THE P2 HEAD. Measured on train/ labels at imgsz 1280, the two weakest
+BASE_MODEL = "yolov8m.pt"
+PRETRAINED = None   # only used when BASE_MODEL is a .yaml; a .pt carries its own weights
+# v78 (history, kept for the reasoning): THE P2 HEAD. Measured on train/
+# labels at imgsz 1280, the two weakest
 # classes are the two thinnest:
 #
 #   class            AP50 (v76)   median short side   share under 16 px
@@ -192,8 +193,8 @@ PRETRAINED = "yolov8m.pt"   # weights loaded into the yaml; None = train from sc
 # is stock COCO weights used to FIND people, not our detector -- swapping it to
 # nano would quietly make every person label worse in both runs.
 
-IMGSZ = 1280      # v78: v76's size. v76 scored best of any run at 1280, so
-                  # this run holds it there and changes the head instead.
+IMGSZ = 1280      # v79: v76's size, held fixed. v76 scored best of any run at 1280, so
+                  # this run holds it there and changes the budget instead.
                   # compare_models.py reads imgsz back out of the checkpoint,
                   # so every run is scored at its own native size.
                   #
@@ -217,11 +218,8 @@ IMGSZ = 1280      # v78: v76's size. v76 scored best of any run at 1280, so
                   # stays at 4 so BatchNorm keeps a usable sample. If 1536xbatch4
                   # (v17) will not fit in 15 GB, this one still answers whether
                   # the per-class losses came from batch size or resolution.
-BATCH = 2      # v78: HALVED for the P2 head. The stride-4 feature map is
-               # 320x320 at imgsz 1280, four times the area of the stride-8
-               # map, and activation memory follows it. This is a second
-               # change against v76 and it is forced, not chosen: record it
-               # when reading the result.
+BATCH = 4      # v79: back to v76's batch. v78 halved it to 2, but only to fit
+               # the P2 head's stride-4 feature map, which is gone again here.
                # 16 fits at 640 on a T4 for both nano and medium. Back to 4 if
                   # IMGSZ goes back to 1536, or the run will OOM.
                   # would OOM on a T4 and would also change a second variable.
@@ -264,7 +262,24 @@ MAX_STAGE2 = 95      # the data, so match SAMPLES SEEN instead: 2679x55 = 147k a
 # one. Measured 2026-08-20: both accounts get 30 h, refreshing 2026-08-22.
 # Run v4 spent 2.7 h of it (2 probe + 25 + 75 epochs at 1024 on a T4).
 # Budget under the cap and let the schedule shrink to fit, never the reverse.
-GPU_BUDGET_H = 11.0
+GPU_BUDGET_H = 5.5
+# v79: HALF of v76's budget, and the only change from v76.
+#
+# WHY THIS IS NOW THE MOST IMPORTANT KNOB. Round 15 measured the epoch budget as
+# the dominant term, 0.00038 clean mAP50 per epoch, and every run since has been
+# built on that. It was measured on the OLD bench, which we now know contained
+# 39 of its 50 images in the training set.
+#
+# So "more epochs scores higher" may have been measuring MEMORISATION, not
+# learning. More passes over an image makes a model better at recalling that
+# exact image, and 78% of the bench was exactly those images.
+#
+# If v79 at half the budget matches or beats v76 on the CLEAN bench, the long
+# budget was buying overfitting and every epoch-budget conclusion from Round 15
+# onward has to be re-read. If v79 scores clearly lower, the epoch effect is
+# real and survives a held-out test.
+#
+# Half the budget also means half the GPU quota, so this costs little to ask.
 # v37/v38: cut from 12 for THIS PAIR ONLY, and the reason is the pairing,
 # not the run. Two kernels training at the same time each draw their own
 # quota, so a 12 h ceiling twice over wants 24 h. The account had 10 h 39 m
