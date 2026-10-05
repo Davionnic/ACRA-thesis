@@ -2,13 +2,14 @@
 
 ## In Progress
 
-- acra-train-v80 - T4, 4.7 h budget, tests perspective=0.0005 against v79's +0.1638 photo gap
-- score-newconv-v79 - CPU, scores v79 stage 1 vs stage 2 on the clean 112-image split
+- acra-train-v81 - johnandreimartinez, T4, 7 h budget, stage 2 OFF, stage 1 up to 90 epochs
 
 ## Zeref Tasks
 
-- [x] Say "push" to put the v80 commit on GitHub
-- [ ] Decide whether a kill-proof handoff is worth a Kaggle Secret (steps in the reply)
+- [ ] The Kaggle CLI is currently signed in as johnandreimartinez, not zeref824.
+      Switch it back with: cp ~/.kaggle/access_token.zeref824.saved ~/.kaggle/access_token
+      Leave it on the main account while v81 is being harvested.
+- [ ] Decide whether a kill-proof handoff is worth a Kaggle Secret
 - [ ] Delete the disabled weekly routine at https://claude.ai/code/routines
 - [ ] Check Search Console -> Pages around 12 Oct 2026
 
