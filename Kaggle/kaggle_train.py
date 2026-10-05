@@ -248,7 +248,11 @@ BATCH = 4      # v79: back to v76's batch. v78 halved it to 2, but only to fit
 #     was 23 of 25 -- textbook underfit, it was still climbing when it ran out.
 #   stage 2 peaked at epoch 34 of 75 and then slid 0.7823 -> 0.7645 while the
 #     loss gap opened to +0.108. Everything past ~45 was spent going backwards.
-MAX_STAGE1 = 35      # The raw exports hold 893 training images; the old 3x-baked
+MAX_STAGE1 = 90      # v81: 35 -> 90, because with stage 2 off the 35 cap would end
+                     # the run at ~1.9 h and leave the budget unspent. Stage 1 has
+                     # never gone past 18 epochs, so 90 is a ceiling nobody has
+                     # seen the far side of, not a target.
+                     # The raw exports hold 893 training images; the old 3x-baked
                   # sets held 2679. Equal epochs would show the model a third of
                   # 0.8138 -- its best run yet. It was cut off mid-climb, and
                   # stage2 inherits stage1's weights, so a better-trained
@@ -286,6 +290,36 @@ FORCE_EPOCHS = None
 #
 # Set to None to go back to the probe-derived schedule.
 
+RUN_STAGE2 = False
+# v81: STAGE 2 IS OFF, and this is the first genuinely new question in five
+# rounds. Measured 5 Oct 2026 on the clean 112-image split, every run that
+# scored both stages:
+#
+#   run   stage1    stage2    stage1 minus stage2
+#   v75   0.6745    0.6685    +0.0060
+#   v76   0.6674    0.6695    -0.0021
+#   v77   0.6702    0.6458    +0.0244
+#   v78   0.6667    0.6351    +0.0316
+#   v79   0.6752    0.6452    +0.0300
+#
+# Two things fall out of that table and both point here.
+#
+# STAGE 1 BARELY MOVES. Those five numbers span 0.0085, across runs that
+# differed in budget (5.5 h vs 11 h), input size (1280 vs 1536) and even
+# architecture (stock vs a P2 head). Every knob this project has turned lives
+# almost entirely in stage 2.
+#
+# STAGE 2 LOSES ON HELD-OUT IMAGES, 4 runs out of 5. It wins on the validation
+# split every time, which is the split early stopping was allowed to look at.
+# So the fine-tune is fitting the validation set, not learning.
+#
+# AND STAGE 1 HAS NEVER BEEN ALLOWED TO FINISH. STAGE1_SHARE caps it at 0.30 of
+# the epochs, so v79 ran 18 and v80 ran 15 -- and BOTH peaked on their very last
+# epoch, still climbing. The best clean score the project has, v79's stage 1 at
+# 0.6752, came from 18 epochs. Nobody has ever given stage 1 a real budget.
+#
+# This run gives it the whole thing. patience=15 stops it when it plateaus.
+
 RESUME_FROM = None
 # v80: set this to a stopped run's mounted output to finish it, e.g.
 # "/kaggle/input/acra-train-v80". Cell 5b copies the runs/ tree into
@@ -297,7 +331,13 @@ RESUME_FROM = None
 # /kaggle/working, so a checkpoint made on one account resumes unchanged on the
 # other. The kernel must be PUBLIC for the other account to mount its output.
 
-GPU_BUDGET_H = 4.7
+GPU_BUDGET_H = 7.0
+# v81: a fresh weekly quota on the main account, so the budget is set by what
+# the run needs rather than by what is left. At the ~3.2 min/epoch these runs
+# measure, MAX_STAGE1 90 is about 4.8 h of training; 7.0 covers that plus the
+# probe, the prep and the 25 min tail with room to spare. patience=15 will
+# usually stop it sooner.
+#
 # v80: sized to FINISH inside the 5 h of quota left, with margin.
 #
 # Measured 5 Oct 2026, and it is the reason this number is not 5.0. Kernel
@@ -421,8 +461,14 @@ MIN_SIDE_PX = 2.0 # a box thinner than this at IMGSZ is a clipping artifact
 # here: live augmentation is re-rolled every epoch, so the model sees far more
 # variety than three frozen copies, and an experiment becomes a one-line change
 # instead of a new export and upload.
-AUG_PRESET = "default-perspective"
-# v80: THE CHANGE THIS RUN TESTS. v79's diagnostics measured a scan-minus-photo
+AUG_PRESET = "default"
+# v81: back to the Ultralytics defaults. v80 tested perspective=0.0005 and it
+# FAILED: the scan-minus-photo gap went from v79's +0.1638 to +0.1725, slightly
+# wider rather than narrower (scan 0.7242, photo 0.5516). The keystone warp is
+# not what the photo images were missing, so the knob goes back to 0 and the
+# photo gap stays open. Do not re-propose it.
+#
+# v80 kept this comment for the record: THE CHANGE THAT RUN TESTED. v79's diagnostics measured a scan-minus-photo
 # gap of +0.1638 mAP50 (scan 0.7210, photo 0.5572) on the clean 112-image test
 # split. The model is materially worse on photographs than on scans, which is
 # backwards for a tool someone points a phone at.
@@ -1343,7 +1389,7 @@ avail_s = GPU_BUDGET_H * 3600 - spent_s - RESERVE_MIN * 60
 # hard-killed it at 12 h with stage 2 at epoch 73 of 95. Nothing from stage 2
 # was published.
 STAGE2_COST = 1.6
-STAGE1_SHARE = 0.30       # of the epoch count, not of the time
+STAGE1_SHARE = 1.00 if not RUN_STAGE2 else 0.30   # of the epoch count, not of the time
 
 
 def fit_schedule(per_epoch_s, spent_s, budget_h, reserve_min, max1, max2,
@@ -1530,7 +1576,13 @@ if S1["mAP50"] < 0.40:
 S1_BEST = OUT / "runs/stage1/weights/best.pt"
 assert S1_BEST.exists(), f"missing {S1_BEST}"
 
-if RESUME_STAGE == "stage2":
+if not RUN_STAGE2:
+    # Stage 2 off. S2 is filled with stage 1's numbers so Cell 8's comparison
+    # and the diagnostics below need no special case: stage 1 cannot lose to
+    # itself, so the winner comes out as stage1.
+    m2, r2 = None, None
+    print("stage 2 is switched off -- stage 1 is the model")
+elif RESUME_STAGE == "stage2":
     # Continue the cut-off stage 2 rather than restarting it. resume=True pulls
     # the epoch counter and learning-rate position out of the checkpoint, so
     # the cosine curve carries on from where the quota ran out.
@@ -1564,8 +1616,9 @@ else:
         project=str(OUT / "runs"), name="stage2", exist_ok=True,
         plots=True, save=True, save_period=10, verbose=True,
     )
-S2 = {k: float(r2.results_dict.get(f"metrics/{k}(B)", 0))
-      for k in ("mAP50", "mAP50-95", "precision", "recall")}
+S2 = (dict(S1) if r2 is None else
+      {k: float(r2.results_dict.get(f"metrics/{k}(B)", 0))
+       for k in ("mAP50", "mAP50-95", "precision", "recall")})
 print("\nSTAGE 2:", S2)
 (OUT / "stage2_metrics.json").write_text(json.dumps(S2, indent=2))
 
@@ -1574,7 +1627,15 @@ print("\nSTAGE 2:", S2)
 # same log. Whichever checkpoint actually scores higher on the validation
 # split is the model; the stage number is not an argument.
 S2_BEST = OUT / "runs/stage2/weights/best.pt"
-WINNER, WIN_TAG = (S2_BEST, "stage2") if S2["mAP50"] >= S1["mAP50"] else (S1_BEST, "stage1")
+if not RUN_STAGE2:
+    WINNER, WIN_TAG = S1_BEST, "stage1"
+else:
+    WINNER, WIN_TAG = ((S2_BEST, "stage2") if S2["mAP50"] >= S1["mAP50"]
+                       else (S1_BEST, "stage1"))
+    # NOTE, measured 5 Oct 2026: this rule has been wrong 4 times out of 5. It
+    # compares VALIDATION scores, the split early stopping already looked at,
+    # and it picked stage 2 on runs where stage 1 was up to 0.032 better on
+    # held-out images. See EXPERIMENT_PLAN.md Round 22.
 print(f"stage1 mAP50 {S1['mAP50']:.4f}  |  stage2 mAP50 {S2['mAP50']:.4f}")
 print(f"--> keeping {WIN_TAG}")
 if WIN_TAG == "stage1":
