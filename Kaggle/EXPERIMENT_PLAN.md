@@ -1329,3 +1329,94 @@ they cannot do is rescue a run that was killed, because there is no file left.
 Making the handoff survive a kill needs the kernel to push `last.pt` to a Kaggle
 Dataset while it runs, which needs API credentials inside the kernel under
 Add-ons -> Secrets. Not built: it needs a human to add the secret.
+
+### Round 21 result, and a correction to Round 20 (5 Oct 2026)
+
+**v80's keystone warp failed.** `perspective=0.0005` was supposed to close the
+scan-versus-photo gap. It did not:
+
+| run | augmentation | scan | photo | gap |
+|---|---|---|---|---|
+| v79 | default | 0.7210 | 0.5572 | +0.1638 |
+| v80 | default + perspective 0.0005 | 0.7242 | 0.5516 | **+0.1725** |
+
+Slightly wider, not narrower. The photo weakness is not a missing keystone
+warp, so the knob goes back to 0. Whatever makes a photographed poster harder
+is something else: focus, lighting, shadow, or glare.
+
+**ROUND 20'S VERDICT WAS MEASURED ON THE WRONG STAGE, and the correction
+matters.** `score-newconv-v79` and a re-read of `score-newconv-v75-v76` give
+every clean stage-1 score the project has:
+
+| run | budget | IMGSZ | stage 1 | stage 2 | stage 1 minus stage 2 |
+|---|---|---|---|---|---|
+| v75 | 11.0 h | 1536 | 0.6745 | 0.6685 | +0.0060 |
+| v76 | 11.0 h | 1280 | 0.6674 | **0.6695** | -0.0021 |
+| v77 | 11.0 h | 1536 | 0.6702 | 0.6458 | +0.0244 |
+| v78 | 11.0 h | 1280 P2 | 0.6667 | 0.6351 | +0.0316 |
+| v79 | 5.5 h | 1280 | **0.6752** | 0.6452 | +0.0300 |
+
+Three readings, and all three change what to do next.
+
+**v79's stage 1 is the best clean score in the project, at half the budget.**
+0.6752 against v76's 0.6674 stage 1, on 18 epochs versus v76's longer run. So
+Round 20's "halving the budget cost 0.034" was a fact about stage 2, not about
+learning. On stage 1 the shorter run scored HIGHER. Round 20's conclusion is
+withdrawn as stated.
+
+**Stage 1 barely responds to anything this project has changed.** Those five
+numbers span **0.0085**, across runs that differed in budget (5.5 h versus
+11 h), input size (1280 versus 1536) and architecture (stock versus a P2 head).
+Every effect Rounds 15 to 21 measured was an effect on stage 2.
+
+**Stage 2 loses on held-out images, 4 runs out of 5**, by up to 0.032. It wins
+on the validation split every time, and the validation split is the one early
+stopping is allowed to look at. That is the signature of fitting the
+validation set rather than learning.
+
+**And stage 1 has never been allowed to finish.** `STAGE1_SHARE` caps it at
+0.30 of the epochs. v79 ran 18, v80 ran 15, and both peaked on their LAST
+epoch, still climbing. The best score the project has came from 18 epochs of a
+stage that was cut off mid-climb.
+
+`Cell 8` now carries a note recording that its winner rule has been wrong 4
+times out of 5.
+
+## Round 22: v81 turns stage 2 off and gives stage 1 the whole budget
+
+    COCO_CONF 0.90, OFFLINE_AUG_MULT 2, TRAIN_SEED 1, IMGSZ 1280,
+    BATCH 4, stock yolov8m, AUG_PRESET "default",
+    RUN_STAGE2 False, STAGE1_SHARE 1.00, MAX_STAGE1 90, GPU_BUDGET_H 7.0
+
+Pushed to **`johnandreimartinez/acra-train-v81`**, the main account, on its own
+weekly quota. Its copy of `acra-mary-andrei-raw` was checked first:
+`test/images/` holds exactly 112 files, so it is the same new-convention
+dataset, not an older export.
+
+**This is the first genuinely new question since Round 15.** Every run so far
+has spent 70% of its epochs on a fine-tune that then gives back 0.03 on
+held-out images, while the stage that actually generalises was stopped
+mid-climb at 15 to 18 epochs. v81 spends everything on stage 1, up to 90
+epochs, with `patience=15` to stop it when it plateaus.
+
+| v81's clean mAP50 | what it means |
+|---|---|
+| above 0.6752 | stage 2 should be dropped, and the ceiling was never measured |
+| about 0.675 | stage 1 plateaus early; the data is the limit, not the schedule |
+| below 0.6752 | stage 1 needs stage 2's unfrozen backbone after all, and the fix is stage 2's learning rate, not its removal |
+
+Note the middle row is a real result, not a failure. If 18 epochs and 90 epochs
+land in the same place, then no schedule change can help and the remaining
+levers are all in the labels: `COCO_CONF` for `exclude-person` at 0.352, the
+289 disagreements in `label_suspects.csv`, and more photographs.
+
+### Mechanics added for this round
+
+- `RUN_STAGE2 = False` skips Cell 7 entirely and fills `S2` with stage 1's
+  numbers, so Cell 8 and the diagnostics need no special case.
+- `STAGE1_SHARE` becomes 1.00 automatically when stage 2 is off.
+- `MAX_STAGE1` 35 to 90, because the old cap would have ended the run at about
+  1.9 h and left the budget unspent.
+- `fit_schedule` floors stage 2 at 10 epochs even when it is off, so the time
+  estimate is about 0.8 h conservative. Harmless: stage 1 still gets its full
+  90 epochs and the run is expected to finish near 5.9 h of the 7.0 h budget.
