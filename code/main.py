@@ -7,6 +7,8 @@ Endpoints
 POST   /process               Upload image → run CVD pipeline → return job
 GET    /jobs                  List all active jobs for authenticated user
 GET    /jobs/{job_id}         Full job detail with metrics + boxes
+GET    /jobs/{job_id}/metrics One job's metrics as CSV or JSON
+GET    /metrics/export        Every job and test run, including fails and no-conflict images
 DELETE /jobs/{job_id}         Delete job and its images
 GET    /health                Server / model health check
 
@@ -67,7 +69,8 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent / ".env")
 load_dotenv(Path(__file__).parent.parent / ".env")
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -692,6 +695,70 @@ def _run_to_response(row: dict) -> Dict[str, Any]:
     }
 
 
+# ── Metrics export ─────────────────────────────────────────────────────────────
+def _export_body(rows: List[dict], fmt: str) -> Response:
+    import metrics_export
+
+    kind = (fmt or "csv").lower()
+    if kind not in ("csv", "json"):
+        raise HTTPException(400, detail="format must be 'csv' or 'json'.")
+    if kind == "json":
+        body = metrics_export.to_json(rows)
+        media = "application/json"
+        filename = "acra-metrics.json"
+    else:
+        body = metrics_export.to_csv(rows)
+        media = "text/csv; charset=utf-8"
+        filename = "acra-metrics.csv"
+    return Response(
+        content=body,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _remote_user_rows(table: str, user_id: str, page_size: int = 200) -> List[dict]:
+    rows: List[dict] = []
+    offset = 0
+    while offset < 5000:
+        result = (
+            _get_sb().table(table)
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        batch = result.data or []
+        rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+    return rows
+
+
+async def _metrics_export_rows(request: Request) -> List[dict]:
+    import metrics_export
+
+    user_id = _extract_user_id(request)
+    now = datetime.now(timezone.utc).isoformat()
+    if USE_LOCAL:
+        jobs = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
+        runs = await _to_thread(local_store.list_all_test_runs, DB_PATH, user_id)
+    else:
+        jobs = await _to_thread(_remote_user_rows, "jobs", user_id)
+        runs = await _to_thread(_remote_user_rows, "test_runs", user_id)
+
+    rows = [
+        metrics_export.metric_row("job", job)
+        for job in jobs
+        if (job.get("expires_at") or "") > now
+    ]
+    rows.extend(metrics_export.metric_row("test_run", run) for run in runs)
+    rows.sort(key=lambda row: row.get("created_at") or "", reverse=True)
+    return rows
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────────
 
 @app.get("/")
@@ -780,6 +847,17 @@ async def process_image(
     return _job_to_response(row)
 
 
+@app.get("/metrics/export")
+async def export_metrics(request: Request, format: str = Query("csv")):
+    """Every stored image for this user.
+
+    Failed pass flags and images with zero conflicts are included. Expired
+    jobs are left out because their rows are already gone from the active list.
+    """
+    rows = await _metrics_export_rows(request)
+    return _export_body(rows, format)
+
+
 @app.get("/jobs")
 async def list_jobs(request: Request):
     user_id = _extract_user_id(request)
@@ -807,6 +885,29 @@ async def list_jobs(request: Request):
 
     result = await _to_thread(_query)
     return [_job_to_response(r) for r in result.data]
+
+
+@app.get("/jobs/{job_id}/metrics")
+async def export_job_metrics(job_id: str, request: Request, format: str = Query("csv")):
+    user_id = _extract_user_id(request)
+    if USE_LOCAL:
+        row = await _to_thread(local_store.get_job, DB_PATH, job_id, user_id)
+    else:
+        def _query(jid=job_id, uid=user_id):
+            return (
+                _get_sb().table("jobs")
+                .select("*")
+                .eq("job_id", jid)
+                .eq("user_id", uid)
+                .execute()
+            )
+
+        result = await _to_thread(_query)
+        row = result.data[0] if result.data else None
+    if not row:
+        raise HTTPException(404, detail="Job not found or has expired.")
+    import metrics_export
+    return _export_body([metrics_export.metric_row("job", row)], format)
 
 
 @app.get("/jobs/{job_id}")

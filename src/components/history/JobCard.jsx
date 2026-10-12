@@ -20,8 +20,7 @@ function timeAgo(iso) {
 
 function MetricDots({ metrics }) {
   if (!metrics) return null
-  // Middle dot uses the three-tier resolution status so a naturalness-limited
-  // run reads amber instead of a hard red.
+  // The middle dot stays a pass/fail mark. Limited is extra wording, not a third verdict.
   const checks = [
     { pass: passesDeImprovement(metrics), limited: false },
     { pass: passesResolution(metrics), limited: resolutionStatus(metrics) === 'limited' },
@@ -32,10 +31,9 @@ function MetricDots({ metrics }) {
       {checks.map((c, i) => (
         <span
           key={i}
-          className={`w-2 h-2 rounded-full ${
-            c.pass ? 'bg-sky-400' : c.limited ? 'bg-amber-400' : 'bg-orange-400'
-          }`}
-          aria-label={c.pass ? 'Pass' : c.limited ? 'Limited' : 'Fail'}
+          className={`w-2 h-2 rounded-full ${c.pass ? 'bg-sky-400' : 'bg-orange-400'}`}
+          title={c.pass ? 'Pass' : c.limited ? 'Fail, limited' : 'Fail'}
+          aria-label={c.pass ? 'Pass' : c.limited ? 'Fail, limited' : 'Fail'}
         />
       ))}
     </div>

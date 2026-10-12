@@ -196,6 +196,38 @@ export async function getJobs() {
   return data
 }
 
+function saveBlob(blob, filename) {
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = objectUrl
+    a.download = filename
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+  }
+}
+
+// Backend export of every stored image: failed runs and no-conflict images
+// are rows, not filters. Pass jobId to download one result instead.
+export async function downloadMetricsExport({ format = 'csv', jobId } = {}) {
+  if (!API_CONFIGURED) {
+    throw new Error('Backend not connected.')
+  }
+  const path = jobId ? `/jobs/${jobId}/metrics` : '/metrics/export'
+  const { data } = await api.get(path, {
+    params: { format },
+    responseType: 'blob',
+    timeout: 60000,
+  })
+  const ext = format === 'json' ? 'json' : 'csv'
+  const name = jobId ? `acra-${jobId}-metrics.${ext}` : `acra-metrics.${ext}`
+  saveBlob(data, name)
+}
+
 export async function getJob(jobId, config = {}) {
   if (!API_CONFIGURED) return mockApi.getJob(jobId)
   const { data } = await api.get(`/jobs/${jobId}`, config)

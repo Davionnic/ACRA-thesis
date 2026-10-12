@@ -235,7 +235,7 @@ export default function DashboardPage() {
 
                 <div className="mt-2 pt-6 border-t border-border-default">
                   <SectionHeading title="Quality Metrics" />
-                  <MetricsPanel metrics={result.metrics} />
+                  <MetricsPanel metrics={result.metrics} exportJobId={result.job_id} />
                 </div>
               </Card>
             )}

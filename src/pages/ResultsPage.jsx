@@ -161,7 +161,7 @@ export default function ResultsPage() {
           <h2 id="metrics-heading" className="font-heading font-semibold text-lg text-text-primary mb-4">
             Quality Metrics
           </h2>
-          <MetricsPanel metrics={job?.metrics} />
+          <MetricsPanel metrics={job?.metrics} exportJobId={job?.job_id} />
         </section>
 
         <div className="flex flex-wrap gap-3 pb-4">

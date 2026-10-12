@@ -1,19 +1,24 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Card } from '../ui/Card'
-import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus } from '../../lib/api'
+import { Button } from '../ui/Button'
+import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus, downloadMetricsExport } from '../../lib/api'
 import { Badge } from '../ui/Badge'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, Download } from 'lucide-react'
 
 function MetricCard({ label, value, target, pass, status, explanation, lowerIsBetter = false }) {
-  const badgeVariant = status === 'limited' ? 'warning' : pass ? 'pass' : 'fail'
-  const badgeLabel = status === 'limited' ? 'Limited' : pass ? 'Pass' : 'Fail'
+  const limited = status === 'limited'
   return (
     <Card className="p-5 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</p>
-        <Badge variant={badgeVariant} size="sm">
-          {badgeLabel}
-        </Badge>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge variant={pass ? 'pass' : 'fail'} size="sm">
+            {pass ? 'Pass' : 'Fail'}
+          </Badge>
+          {limited && (
+            <Badge variant="warning" size="sm">Limited</Badge>
+          )}
+        </div>
       </div>
       <div className="flex items-end gap-2">
         <span className="font-mono text-3xl font-medium text-text-primary leading-none">{value}</span>
@@ -27,7 +32,23 @@ function MetricCard({ label, value, target, pass, status, explanation, lowerIsBe
   )
 }
 
-export function MetricsPanel({ metrics }) {
+export function MetricsPanel({ metrics, exportJobId }) {
+  const [exporting, setExporting] = useState(null)
+  const [exportError, setExportError] = useState(null)
+
+  async function download(format) {
+    if (!exportJobId) return
+    setExportError(null)
+    setExporting(format)
+    try {
+      await downloadMetricsExport({ format, jobId: exportJobId })
+    } catch {
+      setExportError('Could not download metrics.')
+    } finally {
+      setExporting(null)
+    }
+  }
+
   if (!metrics) return null
 
   const {
@@ -66,7 +87,7 @@ export function MetricsPanel({ metrics }) {
       explanation: noConflicts
         ? 'No conflicting color pairs detected - image is already CVD-safe, so there was nothing to resolve.'
         : resStatus === 'limited'
-          ? 'Some color pairs could not be separated without pushing the image past the naturalness budget (chroma ≤ 10, mean ΔE₀₀ < 12). The remaining conflicts are reported honestly rather than forced clear.'
+          ? 'Fails the > 80% target. Some pairs could not be separated without passing the naturalness budget (chroma ≤ 8, mean ΔE₀₀ < 12), so those leftovers stay reported.'
           : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
     },
     {
@@ -96,6 +117,31 @@ export function MetricsPanel({ metrics }) {
           value={inference_ms != null ? `${inference_ms.toFixed(0)} ms` : '-'}
         />
       </div>
+
+      {exportJobId && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => download('csv')}
+            loading={exporting === 'csv'}
+            disabled={exporting != null}
+          >
+            <Download size={14} aria-hidden="true" />
+            Download CSV
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => download('json')}
+            loading={exporting === 'json'}
+            disabled={exporting != null}
+          >
+            Download JSON
+          </Button>
+          {exportError && <p className="text-xs text-orange-300">{exportError}</p>}
+        </div>
+      )}
     </div>
   )
 }
