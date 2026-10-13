@@ -12,6 +12,19 @@ import json
 from typing import Any, Dict, Iterable, List, Optional
 
 
+# Rules this build actually applies. Older jobs did not store them, so the
+# export fills these in rather than leaving the cells blank.
+RESIZE_RULE = (
+    "long side LANCZOS to 1920; BOX downscale above 1500000 px; "
+    "BICUBIC restore; YOLO bilinear letterbox to model input"
+)
+WEIGHTING_RULE = (
+    "squared fuzzy membership; 3x3 mean filter; renormalize; "
+    "Gaussian sigma 1.5; chroma retain 0.45"
+)
+# Commit that trained v79 stage 1: "v79 halves the training budget".
+V79_COMMIT = "98d5d50673455be1374e0e3e48aeffb7666ed371"
+
 COLUMNS = [
     "source",
     "id",
@@ -19,6 +32,11 @@ COLUMNS = [
     "created_at",
     "cvd_type",
     "severity",
+    "regions",
+    "color_clusters",
+    "resize_rule",
+    "weighting_rule",
+    "model_commit",
     "de_before",
     "de_after",
     "de_improvement",
@@ -109,13 +127,23 @@ def metric_row(source: str, row: dict) -> dict:
     no_conflict = bool(metrics.get("already_accessible")) or found_n == 0
 
     record_id = row.get("job_id") or row.get("run_id") or row.get("id") or ""
+    image_name = (
+        row.get("filename")
+        or metrics.get("image_name")
+        or ""
+    )
     return {
         "source": source,
         "id": str(record_id),
-        "filename": row.get("filename") or "",
+        "filename": image_name,
         "created_at": row.get("created_at") or "",
         "cvd_type": row.get("cvd_type") or "",
         "severity": _num(row.get("severity")),
+        "regions": _int(metrics.get("boxes_detected"), 0),
+        "color_clusters": _int(metrics.get("auto_clusters"), 0),
+        "resize_rule": metrics.get("resize_rule") or RESIZE_RULE,
+        "weighting_rule": metrics.get("weighting_rule") or WEIGHTING_RULE,
+        "model_commit": metrics.get("model_commit") or V79_COMMIT,
         "de_before": _num(metrics.get("de_before_mean")),
         "de_after": _num(metrics.get("de_after_mean")),
         "de_improvement": _num(

@@ -90,6 +90,32 @@ def test_failed_and_no_conflict_rows_both_export():
     assert clear["new_conflicts"] == "0"
 
 
+def test_export_fills_regions_clusters_rules_and_v79_commit():
+    row = metric_row("job", _failed())
+    assert row["regions"] == 0
+    assert row["color_clusters"] == 0
+    assert "LANCZOS" in row["resize_rule"]
+    assert "squared fuzzy membership" in row["weighting_rule"]
+    assert row["model_commit"] == "98d5d50673455be1374e0e3e48aeffb7666ed371"
+
+    named = _failed()
+    named["metrics"] = {
+        **named["metrics"],
+        "boxes_detected": 4,
+        "auto_clusters": 33,
+    }
+    filled = metric_row("job", named)
+    assert filled["regions"] == 4
+    assert filled["color_clusters"] == 33
+
+
+def test_job_uses_uploaded_image_name_from_metrics():
+    job = _failed()
+    job["metrics"] = {**job["metrics"], "image_name": "poster-scan.jpg"}
+    row = metric_row("job", job)
+    assert row["filename"] == "poster-scan.jpg"
+
+
 def test_json_keeps_numbers_and_flags():
     payload = json.loads(to_json([metric_row("test_run", _no_conflict())]))
     assert payload[0]["source"] == "test_run"

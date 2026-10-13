@@ -819,6 +819,11 @@ async def process_image(
         raise HTTPException(500, detail=f"Pipeline error: {exc}")
 
     metrics["inference_ms"] = round((time.time() - t0) * 1000, 1)
+    metrics["image_name"] = Path(image.filename or "image").name
+    from metrics_export import RESIZE_RULE, WEIGHTING_RULE, V79_COMMIT
+    metrics["resize_rule"] = RESIZE_RULE
+    metrics["weighting_rule"] = WEIGHTING_RULE
+    metrics["model_commit"] = V79_COMMIT
 
     job_id     = str(uuid.uuid4())
     now        = datetime.now(timezone.utc)
@@ -1076,6 +1081,7 @@ async def create_test_run(
         raise HTTPException(500, detail=f"Pipeline error: {exc}")
 
     metrics["inference_ms"] = round((time.time() - t0) * 1000, 1)
+    metrics["image_name"] = Path(filename).name
 
     run_id = str(uuid.uuid4())
     now    = datetime.now(timezone.utc)
