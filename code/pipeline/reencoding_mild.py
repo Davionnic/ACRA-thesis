@@ -7,6 +7,8 @@ to use that path. This module only nudges L* enough to stop a CVD collapse.
 """
 from typing import List, Optional, Tuple
 
+import os
+
 import numpy as np
 
 from .conflict import delta_e_cie76, delta_e_ciede2000
@@ -39,6 +41,14 @@ MILD_RESCAN_PASSES = 2
 # 24-30 L* crush a lightness-only fix needs to clear the red-green bar.
 MILD_MAX_CHROMA_STEP = 10.0
 MILD_SOFT_L_BUDGET = 6.0
+
+
+def _fix_enabled(name: str) -> bool:
+    """Scratch A/B switch: ACRA_FIX=baseline|fix1|fix2|both."""
+    v = os.environ.get("ACRA_FIX", "baseline").strip().lower()
+    if v == "guarded":
+        return name in ("fix1", "fix2", "guard")
+    return v == "both" or v == name
 
 
 def _is_any_green(c: np.ndarray) -> bool:
@@ -222,6 +232,22 @@ def reencode_mild(
             del_current = _delivered(modified_centers, original_centers)
             sim_current = _simulate_lab_center(del_current, sim_matrix)
 
+            # FIX2: other conflict pairs that share a cluster with this pair.
+            joint_others = []
+            if _fix_enabled("fix2"):
+                for (pa, pb) in conflict_pairs:
+                    if {pa, pb} == {dark_idx, light_idx}:
+                        continue
+                    for mine, side in ((dark_idx, "d"), (light_idx, "l")):
+                        if mine in (pa, pb):
+                            other = pb if pa == mine else pa
+                            if other in (dark_idx, light_idx):
+                                continue
+                            if protected[mine] and protected[other]:
+                                continue
+                            _, _, rg_o = _classify_pair_mild(original_centers, mine, other)
+                            joint_others.append((side, other, rg_o))
+
             best_score = -np.inf
             best_dark = dark_base.copy()
             best_light = light_base.copy()
@@ -298,6 +324,17 @@ def reencode_mild(
                                 score -= max(0.0, mean_drift - 12.0) * 8.0
                                 score -= _clipping_penalty(cand_dark) * 8.0
                                 score -= _clipping_penalty(cand_light) * 8.0
+                                for side, other, rg_o in joint_others:
+                                    sim_me = sim_dark if side == "d" else sim_light
+                                    sim_o = sim_current[other]
+                                    de_o = delta_e_fn(sim_me, sim_o)
+                                    bar_o = 35.0 if rg_o else 20.0
+                                    lg_o = abs(float(sim_me[0]) - float(sim_o[0]))
+                                    l_exit_o = RG_L_GAP_EXIT if rg_o else 20.0
+                                    if de_o >= bar_o or lg_o >= l_exit_o:
+                                        score += 400.0
+                                    else:
+                                        score -= min(bar_o - de_o, (l_exit_o - lg_o) * 1.6) * 60.0
                                 for nb_idx in unconflicted_dark:
                                     de_nb = delta_e_fn(sim_dark, sim_current[nb_idx])
                                     if de_nb < 16.0:
@@ -394,6 +431,8 @@ def enforce_rg_separation_mild(
     gap = green_l - red_l
     shortfall = target_gap - abs(gap)
     if shortfall <= 0.0:
+        if _fix_enabled("fix1"):
+            return _per_pair_rg_enforce(out, orig, conflict_pairs, _is_pinned, severity, cvd_type, cap=cap)
         return out
 
     # Preserve current polarity (green above red by convention when tied).
@@ -421,6 +460,92 @@ def enforce_rg_separation_mild(
     else:
         single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
         _shift_group(green_free, shortfall, down=not red_down, current_cap=single_cap)
+    if _fix_enabled("fix1"):
+        return _per_pair_rg_enforce(out, orig, conflict_pairs, _is_pinned, severity, cvd_type, cap=cap)
+    return out
+
+
+NEIGHBOR_DE_MIN = 16.0
+
+
+def _breaks_neighbors(before, after, orig, moved_pair, sim_matrix):
+    """GUARD: True if the move takes any pair involving a moved cluster (other
+    than the pushed pair itself) from >= 16 to < 16 simulated dE00."""
+    sb = _simulate_lab_center(_delivered(before, orig), sim_matrix)
+    sa = _simulate_lab_center(_delivered(after, orig), sim_matrix)
+    r, g = moved_pair
+    for m in (r, g):
+        if abs(float(after[m, 0]) - float(before[m, 0])) < 1e-9:
+            continue
+        for k in range(len(after)):
+            if k == m or {k, m} == {r, g}:
+                continue
+            if delta_e_ciede2000(sa[m], sa[k]) < NEIGHBOR_DE_MIN <= delta_e_ciede2000(sb[m], sb[k]):
+                return True
+    return False
+
+
+def _per_pair_rg_enforce(out, orig, conflict_pairs, pinned_fn, severity, cvd_type,
+                         cap=11.0, single_cap=22.0, exit_gap=22.0, rounds=6,
+                         l_min=5.0, l_max=95.0):
+    """FIX1: push every still-collapsed red-green pair apart, judged on the
+    delivered + simulated centers the metric uses, keeping group polarity."""
+    sim_matrix = get_simulation_matrix(severity, cvd_type)
+    rg_pairs = []
+    for ci, cj in conflict_pairs:
+        if _is_red(orig[ci]) and _is_green(orig[cj]):
+            rg_pairs.append((ci, cj))
+        elif _is_red(orig[cj]) and _is_green(orig[ci]):
+            rg_pairs.append((cj, ci))
+    if not rg_pairs:
+        return out
+    # Group polarity: green above red if that is the median situation.
+    med_gap = float(np.median([out[g, 0] - out[r, 0] for r, g in rg_pairs]))
+    red_down = med_gap >= 0.0
+
+    def _move(i, delta, c):
+        lo = max(l_min, float(orig[i, 0]) - c)
+        hi = min(l_max, float(orig[i, 0]) + c)
+        out[i, 0] = float(np.clip(out[i, 0] + delta, lo, hi))
+
+    for _ in range(rounds):
+        moved = False
+        for r, g in rg_pairs:
+            rp, gp = pinned_fn(r), pinned_fn(g)
+            if rp and gp:
+                continue
+            dl = _delivered(out, orig)
+            sr = _simulate_lab_center(dl[r], sim_matrix)
+            sg = _simulate_lab_center(dl[g], sim_matrix)
+            if delta_e_ciede2000(sr, sg) >= 35.0:
+                continue
+            gap = abs(float(sr[0]) - float(sg[0]))
+            short = exit_gap - gap
+            if short <= 0.0:
+                continue
+            short += 0.5
+            sign_r = -1.0 if red_down else 1.0
+            before = (float(out[r, 0]), float(out[g, 0]))
+            snapshot = out.copy()
+            amount = short
+            for _try in range(4 if _fix_enabled("guard") else 1):
+                out[:] = snapshot
+                if not rp and not gp:
+                    _move(r, sign_r * amount / 2.0, cap)
+                    _move(g, -sign_r * amount / 2.0, cap)
+                elif not rp:
+                    _move(r, sign_r * amount, single_cap)
+                else:
+                    _move(g, -sign_r * amount, single_cap)
+                if not _fix_enabled("guard") or not _breaks_neighbors(snapshot, out, orig, (r, g), sim_matrix):
+                    break
+                amount *= 0.5
+            else:
+                out[:] = snapshot  # every halving still broke a neighbour: skip
+            if (float(out[r, 0]), float(out[g, 0])) != before:
+                moved = True
+        if not moved:
+            break
     return out
 
 
