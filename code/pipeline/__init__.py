@@ -155,7 +155,7 @@ def run_full_pipeline(
     use_segmentation: bool = True,
     seg_model: Optional[str] = None,
     seg_conf: float = 0.25,
-    seg_soft: float = 3.5,
+    seg_soft: float = 8.0,
     seg_imgsz: Optional[int] = None,
     seg_clusters_per_roi: Optional[int] = None,
     conflict_max_clusters: Optional[int] = None,

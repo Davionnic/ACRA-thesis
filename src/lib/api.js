@@ -175,7 +175,7 @@ export async function processImage(args, { signal } = {}) {
       'Backend not connected. Create .env.local with VITE_API_URL=http://localhost:8000, start the FastAPI server, then restart npm run dev.'
     )
   }
-  const { file, cvd_type, severity, conf_threshold, seg_soft = 3.0 } = args
+  const { file, cvd_type, severity, conf_threshold, seg_soft = 8.0 } = args
   const form = new FormData()
   form.append('image', file)
   form.append('cvd_type', cvd_type)

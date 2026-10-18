@@ -270,7 +270,7 @@ def build_protection_mask(
     boxes: List[Dict],
     h: int,
     w: int,
-    soft_edge_radius: float = 3.0,
+    soft_edge_radius: float = 8.0,
 ) -> Optional[np.ndarray]:
     """
     Union of every protected detection as a float mask, 1.0 = never re-encode.
@@ -538,7 +538,7 @@ def run_yolo_segmentation(
     # be touched and the user sees it, while a missed box only leaves a region
     # alone. See Kaggle/bench/WHY_THE_BOXES_ARE_WRONG.md.
     conf_threshold: float = 0.45,
-    soft_edge_radius: float = 3.0,
+    soft_edge_radius: float = 8.0,
     imgsz: Optional[int] = None,
     require_red_green: bool = True,
     clusters_per_roi: Optional[int] = None,
