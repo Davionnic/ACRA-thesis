@@ -146,7 +146,7 @@ def _build_cluster_overlay(
     return overlay, legend
 
 
-def run_full_pipeline(
+def _run_full_pipeline_core(
     image_input,
     severity: float,
     cvd_type: str,
@@ -333,7 +333,9 @@ def run_full_pipeline(
     else:
         from .reencoding_mild import (
             reencode_mild, enforce_rg_separation_mild, rescan_and_reencode_mild,
+            _trace_reset, _TRACE, _total_l_cap,
         )
+        _trace_reset()
         mod_centers = reencode_mild(
             centers, conflicts, severity, cvd_type,
             use_fast=fast_conflicts, target_de=target_de, target_rg_l_gap=target_rg_l_gap,
@@ -341,12 +343,15 @@ def run_full_pipeline(
             max_delta_chroma=max_delta_chroma, refinement_passes=refinement_passes,
             cluster_labels=seg_class_names, pinned_indices=pinned_indices,
         )
+        _stage_after_mix = mod_centers.copy()
         mod_centers = enforce_rg_separation_mild(
             mod_centers, target_gap=effective_rg_gap, conflict_pairs=conflicts,
             cluster_labels=seg_class_names, pinned_indices=pinned_indices,
             original_centers=centers, max_delta_l=max_delta_l,
             severity=severity, cvd_type=cvd_type,
         )
+        _push_after_enforce = dict(_TRACE["push_dl"])
+        _stage_after_enforce = mod_centers.copy()
         mod_centers, rescanned = rescan_and_reencode_mild(
             centers, mod_centers, severity, cvd_type,
             use_fast=fast_conflicts, cluster_labels=seg_class_names,
@@ -356,6 +361,10 @@ def run_full_pipeline(
             allow_chroma_shift=allow_chroma_shift, max_delta_l=max_delta_l,
             max_delta_chroma=max_delta_chroma, refinement_passes=refinement_passes,
         )
+        _cap12 = _total_l_cap(max_delta_l)
+        if _cap12 is not None:
+            mod_centers = mod_centers.copy()
+            mod_centers[:, 0] = np.clip(mod_centers[:, 0], centers[:, 0] - _cap12, centers[:, 0] + _cap12)
     _lap("reencoding")
 
     report(82, "Reconstructing image", "Blending modified cluster colors back into every pixel.")
@@ -422,6 +431,7 @@ def run_full_pipeline(
     corrected_lab[..., 1] = np.clip(corrected_lab[..., 1], -128.0, 127.0)
     corrected_lab[..., 2] = np.clip(corrected_lab[..., 2], -128.0, 127.0)
     corrected_lab_full = corrected_lab
+    centers_delivered_tr = (centers + shifts).astype(np.float64)
     _lap("reconstruction")
 
     report(88, "Converting output", "Returning corrected CIELAB colors to display-ready sRGB.")
@@ -462,6 +472,26 @@ def run_full_pipeline(
         })
     else:
         metrics = {}
+    if not legacy:
+        _final_push = dict(_TRACE["push_dl"])
+        trace = []
+        for i in range(len(centers)):
+            dl_total = float(centers_delivered_tr[i, 0] - centers[i, 0])
+            push = float(_final_push.get(i, 0.0))
+            trace.append({
+                "cluster": i,
+                "label": (seg_class_names[i] if seg_class_names is not None and i < len(seg_class_names) else ""),
+                "orig_L": float(centers[i, 0]), "orig_a": float(centers[i, 1]), "orig_b": float(centers[i, 2]),
+                "mix_L": float(_stage_after_mix[i, 0]),
+                "enforce_L": float(_stage_after_enforce[i, 0]),
+                "final_raw_L": float(mod_centers[i, 0]), "final_raw_a": float(mod_centers[i, 1]), "final_raw_b": float(mod_centers[i, 2]),
+                "final_L": float(centers_delivered_tr[i, 0]), "final_a": float(centers_delivered_tr[i, 1]), "final_b": float(centers_delivered_tr[i, 2]),
+                "abs_dL_total": abs(dl_total),
+                "dL_push": push,
+                "dL_push_first_enforce": float(_push_after_enforce.get(i, 0.0)),
+                "dL_other": dl_total - push,
+            })
+        metrics["center_trace"] = trace
     _lap("metrics")
     metrics['_sim_srgb'] = img_sim_srgb
     metrics['auto_clusters'] = actual_clusters
@@ -486,3 +516,37 @@ def run_full_pipeline(
         for box in (yolo_boxes_proc or [])
     ]
     return corrected_srgb, metrics
+
+
+_FALLBACK_RULES = ("pass_de_improvement", "pass_resolution_rate", "pass_naturalness")
+
+
+def _passes_all(m: Dict) -> bool:
+    return all(bool(m.get(k, False)) for k in _FALLBACK_RULES)
+
+
+def run_full_pipeline(image_input, severity: float, cvd_type: str, *args, **kwargs):
+    """Entry point. ACRA_FIX=guarded12_fb runs guarded12 first and keeps it if
+    it passes all three rules; only when it fails does it also run the
+    baseline, and it outputs the baseline only if the baseline passes all
+    three. The chosen path is recorded in metrics['fallback_choice']."""
+    from . import reencoding_mild as _rm
+    if os.environ.get("ACRA_FIX", "").strip().lower() != "guarded12_fb" or _rm._FIX_OVERRIDE is not None:
+        return _run_full_pipeline_core(image_input, severity, cvd_type, *args, **kwargs)
+    kwargs = dict(kwargs)
+    kwargs["compute_validation_metrics"] = True
+    try:
+        _rm._FIX_OVERRIDE = "guarded12"
+        out_g, m_g = _run_full_pipeline_core(image_input, severity, cvd_type, *args, **kwargs)
+        if _passes_all(m_g):
+            m_g["fallback_choice"] = "guarded12"
+            return out_g, m_g
+        _rm._FIX_OVERRIDE = "baseline"
+        out_b, m_b = _run_full_pipeline_core(image_input, severity, cvd_type, *args, **kwargs)
+    finally:
+        _rm._FIX_OVERRIDE = None
+    if _passes_all(m_b):
+        m_b["fallback_choice"] = "baseline"
+        return out_b, m_b
+    m_g["fallback_choice"] = "guarded12 (baseline also fails)"
+    return out_g, m_g
