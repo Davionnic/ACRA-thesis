@@ -34,7 +34,7 @@ export default function DashboardPage() {
   const analysis = useAnalysis('dashboard')
   const {
     file, setFile, settings, setSettings,
-    processing, elapsed, error, setError, result, delta,
+    processing, elapsed, error, setError, result, delta, upload, cancel,
     createAnother, rerun, submit,
   } = analysis
 
@@ -130,7 +130,7 @@ export default function DashboardPage() {
                     <CVDControls values={settings} onChange={setSettings} disabled={processing || !isApiConfigured} />
                   )}
 
-                  {processing && <ProcessingStatus elapsed={elapsed} />}
+                  {processing && <ProcessingStatus elapsed={elapsed} upload={upload} onCancel={cancel} />}
 
                   {error && (
                     <div className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/30 text-orange-300 text-sm">
@@ -174,7 +174,7 @@ export default function DashboardPage() {
 
                 {processing && (
                   <div className="sticky top-2 z-20">
-                    <ProcessingStatus elapsed={elapsed} compact />
+                    <ProcessingStatus elapsed={elapsed} upload={upload} onCancel={cancel} compact />
                   </div>
                 )}
 
