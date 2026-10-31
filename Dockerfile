@@ -90,11 +90,15 @@ COPY code/ code/
 # names overwritten to canonical before export. Do not re-export from best.pt
 # without redoing that.
 #
-# To ship code-best again: set this to acra_codebest_640_fixednames.onnx.
-ARG MODEL_FILE=acra_codebest_640_fixednames.onnx
-RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/main/${MODEL_FILE}" \
-    -O code/acra_medium_v7_best.onnx \
-    && test -s code/acra_medium_v7_best.onnx
+# Selected v124 export. Pin both repository revision and bytes for reproducible builds.
+# Rollback: restore the previous Dockerfile model download block.
+ARG MODEL_FILE=acra_v124_1280.onnx
+ARG MODEL_REVISION=1fe77c2a04023b2ebcbb46d8d53bf7ec9b279005
+ARG MODEL_SHA256=c490ef3fa87ce41d77aa36e17ae2ad7e0a4e47f3c5420cb4add22f42a4b1ae59
+RUN wget -q "https://huggingface.co/Zeref8425/acra-models/resolve/${MODEL_REVISION}/${MODEL_FILE}" \
+    -O "code/${MODEL_FILE}" \
+    && echo "${MODEL_SHA256}  code/${MODEL_FILE}" | sha256sum -c -
+ENV SEG_MODEL_PATH=/app/code/acra_v124_1280.onnx
 
 # Runtime directories for job images and SQLite (ephemeral on free tier)
 RUN mkdir -p code/static/jobs code/static/test-runs
