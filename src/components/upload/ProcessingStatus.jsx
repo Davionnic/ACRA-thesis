@@ -47,7 +47,7 @@ function useWalkedIndex(elapsed) {
   return idx
 }
 
-export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
+export function ProcessingStatus({ elapsed = 0, compact = false, label, upload, onCancel }) {
   const idx = useWalkedIndex(elapsed)
   const secs = (elapsed / 1000).toFixed(1)
   const current = label || stageLabelForElapsed(elapsed)
@@ -60,6 +60,20 @@ export function ProcessingStatus({ elapsed = 0, compact = false, label }) {
   // stage as half-done keeps the bar moving between steps instead of sitting
   // still for seconds, which is the other half of "it looks stuck".
   const pct = Math.min(97, ((idx + 0.5) / STAGES.length) * 100)
+
+  if (upload) {
+    const sent = upload.percent === 100
+    return (
+      <div className="flex flex-col gap-3 p-4 bg-bg-elevated rounded-lg border border-border-default" role="status">
+        <p className="text-sm text-text-primary">
+          {sent ? 'Upload complete. Waiting for the server result.' : `Uploading original image${upload.percent == null ? '' : `: ${upload.percent}%`}`}
+        </p>
+        {!sent && <progress className="w-full accent-primary" max="100" value={upload.percent ?? undefined} aria-label="Image upload" />}
+        <p className="text-xs text-text-secondary">{secs}s elapsed. Keep this tab open; slow connections can take several minutes.</p>
+        {onCancel && <button type="button" onClick={onCancel} className="self-start min-h-11 px-3 border border-border-default rounded-lg text-sm text-text-primary hover:bg-bg-base">Cancel request</button>}
+      </div>
+    )
+  }
 
   if (compact) {
     return (

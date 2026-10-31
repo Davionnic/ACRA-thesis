@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { supabase, SUPABASE_CONFIGURED } from './supabase'
+import { PROCESS_TIMEOUT_MS, canProcessOffline, uploadState } from './connection'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 export const isApiConfigured =
@@ -169,11 +170,15 @@ api.interceptors.response.use(
 // underlying request, so aborting it kills the upload mid-flight instead of
 // waiting for the server to answer -- that is what makes "Pause" in a batch
 // stop now rather than after the current image finishes.
-export async function processImage(args, { signal } = {}) {
+export async function processImage(args, { signal, onUploadProgress } = {}) {
   if (!API_CONFIGURED) {
     throw new Error(
       'Backend not connected. Create .env.local with VITE_API_URL=http://localhost:8000, start the FastAPI server, then restart npm run dev.'
     )
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false
+      && !canProcessOffline(API_URL, window.location.href)) {
+    throw Object.assign(new Error('Offline'), { code: 'ERR_OFFLINE' })
   }
   const { file, cvd_type, severity, conf_threshold, seg_soft = 3.0 } = args
   const form = new FormData()
@@ -184,8 +189,9 @@ export async function processImage(args, { signal } = {}) {
   form.append('seg_soft', seg_soft)
   const { data } = await api.post('/process', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 180000,
+    timeout: PROCESS_TIMEOUT_MS,
     signal,
+    onUploadProgress: onUploadProgress ? (event) => onUploadProgress(uploadState(event)) : undefined,
   })
   return data
 }
@@ -271,7 +277,7 @@ export async function createTestRun(args) {
   form.append('conf_threshold', conf_threshold)
   const { data } = await api.post('/test-runs', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,   // no timeout limit - user said "no matter the slowness"
+    timeout: PROCESS_TIMEOUT_MS,
   })
   return data
 }

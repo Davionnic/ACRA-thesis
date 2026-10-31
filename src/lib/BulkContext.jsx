@@ -5,6 +5,7 @@ import { useToast } from '../components/ui/Toast'
 import { ALLOWED_MIME, isAllowedImage } from './fileTypes'
 import { VIEWS, viewByKey, saveView } from './downloadViews'
 import { isAbortError } from './abortError'
+import { processErrorMessage } from './connection'
 
 export { VIEWS }
 
@@ -155,6 +156,12 @@ export function BulkProvider({ children }) {
           // item back to pending -- Resume picks it up again from the start.
           updateItem(item.id, { status: 'pending' })
           setStopped(true)
+          break
+        }
+        if (!err.response) {
+          updateItem(item.id, { status: 'pending' })
+          setStopped(true)
+          toast(processErrorMessage(err), 'warning')
           break
         }
         const msg = err.response?.data?.detail ?? err.message ?? 'Processing failed.'
