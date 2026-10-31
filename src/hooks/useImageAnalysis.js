@@ -1,14 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { processImage, isApiConfigured } from '../lib/api'
 import { DEFAULT_CVD_SETTINGS, toProcessArgs } from '../lib/processDefaults'
-
-function mapProcessError(err) {
-  const status = err.response?.status
-  if (status === 400) return err.response?.data?.detail ?? 'Invalid input. Please check your file.'
-  if (status === 500) return 'Server error. Please try again in a moment.'
-  if (!status) return 'Network error. Check your connection and try again.'
-  return 'An unexpected error occurred.'
-}
+import { processErrorMessage } from '../lib/connection'
 
 function metricDelta(prev, next) {
   if (!prev || !next) return null
@@ -36,11 +29,14 @@ export function useImageAnalysis({ onSuccess } = {}) {
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
   const [delta, setDelta] = useState(null)
+  const [upload, setUpload] = useState(null)
+  const abortRef = useRef(null)
   const elapsedRef = useRef(null)
   const prevMetricsRef = useRef(null)
 
   useEffect(() => () => {
     if (elapsedRef.current) clearInterval(elapsedRef.current)
+    abortRef.current?.abort()
   }, [])
 
   /** Clear results and file so the user can upload a different image. */
@@ -50,15 +46,19 @@ export function useImageAnalysis({ onSuccess } = {}) {
     setError(null)
     setElapsed(0)
     setDelta(null)
+    setUpload(null)
     prevMetricsRef.current = null
   }, [])
 
   const submit = useCallback(async ({ keepResult = false } = {}) => {
-    if (!file || !isApiConfigured) return
+    if (!file || !isApiConfigured || abortRef.current) return
+    const controller = new AbortController()
+    abortRef.current = controller
     setProcessing(true)
     setError(null)
     setElapsed(0)
     setDelta(null)
+    setUpload({ loaded: 0, total: file.size, percent: 0 })
 
     if (!keepResult) {
       setResult(null)
@@ -67,17 +67,20 @@ export function useImageAnalysis({ onSuccess } = {}) {
 
     elapsedRef.current = setInterval(() => setElapsed((p) => p + 100), 100)
     try {
-      const job = await processImage(toProcessArgs(file, settings))
+      const job = await processImage(toProcessArgs(file, settings), {
+        signal: controller.signal, onUploadProgress: setUpload,
+      })
       const prev = keepResult ? prevMetricsRef.current : null
       setResult(job)
       setDelta(keepResult ? metricDelta(prev, job.metrics) : null)
       prevMetricsRef.current = job.metrics ?? null
       onSuccess?.(job)
     } catch (err) {
-      setError(mapProcessError(err))
+      setError(processErrorMessage(err))
     } finally {
       clearInterval(elapsedRef.current)
       setProcessing(false)
+      abortRef.current = null
     }
   }, [file, settings, onSuccess])
 
@@ -91,6 +94,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
     file, setFile,
     settings, setSettings,
     processing, elapsed, error, setError,
+    upload, cancel: () => abortRef.current?.abort(),
     result,
     delta,
     stageLabel: stageLabelForElapsed(elapsed),

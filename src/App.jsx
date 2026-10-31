@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui/Toast'
 import { BulkProvider } from './lib/BulkContext'
 import { AnalysisProvider } from './lib/AnalysisContext'
 import { isApiConfigured } from './lib/api'
+import { ConnectionNotice } from './components/ui/ConnectionNotice'
 // The login page is where everyone lands, so it stays in the main bundle.
 import LoginPage from './pages/LoginPage'
 
@@ -97,6 +98,11 @@ function AppRoutes() {
 function DevModeBanner() {
   const authMock = MOCK_MODE
   const apiMock = !isApiConfigured
+  if (import.meta.env.VITE_OFFLINE_DEMO === 'true') return (
+    <div role="status" className="fixed inset-x-0 z-40 px-4 py-2 text-xs text-center bg-bg-elevated border-t border-border-default text-text-primary bottom-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:bottom-0">
+      Local offline backup: v124 processing on this laptop. Cloud accounts and cloud Storage are separate.
+    </div>
+  )
   if (!authMock && !apiMock) return null
 
   return (
@@ -122,6 +128,7 @@ function DevModeBanner() {
 export default function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ConnectionNotice />
       <ToastProvider>
         <BulkProvider>
           <AnalysisProvider>
