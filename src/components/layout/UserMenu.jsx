@@ -4,6 +4,7 @@ import { ChevronDown, KeyRound, LogOut, UserCog } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Modal } from '../ui/Modal'
 import { ChangePasswordForm } from '../account/ChangePasswordForm'
+import { setProcessingMode, useProcessingMode } from '../../device/mode'
 
 // The signed-in menu behind the email in the top bar.
 //
@@ -11,6 +12,7 @@ import { ChangePasswordForm } from '../account/ChangePasswordForm'
 // where anyone looks for them -- every other app on the planet puts them under
 // your own name in the corner.
 export function UserMenu({ email, initial, compact = false }) {
+  const mode = useProcessingMode()
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -63,7 +65,7 @@ export function UserMenu({ email, initial, compact = false }) {
         </span>
         {!compact && (
           <span className="text-xs text-text-muted truncate max-w-[160px]">
-            {email || 'Signed in'}
+            {email || (mode === 'device' ? 'This device' : 'Signed in')}
           </span>
         )}
         <ChevronDown
@@ -84,8 +86,8 @@ export function UserMenu({ email, initial, compact = false }) {
           style={{ borderColor: 'var(--menu-border)' }}
         >
           <div className="px-3 py-2.5 border-b" style={{ borderColor: 'var(--menu-border)' }}>
-            <p className="text-[11px] uppercase tracking-wide text-text-disabled">Signed in as</p>
-            <p className="text-xs text-text-secondary truncate">{email}</p>
+            <p className="text-[11px] uppercase tracking-wide text-text-disabled">{email ? 'Signed in as' : 'Local workspace'}</p>
+            <p className="text-xs text-text-secondary truncate">{email || 'This browser profile'}</p>
           </div>
 
           <button role="menuitem" className={item} onClick={() => { setOpen(false); navigate('/account') }}>
@@ -96,15 +98,15 @@ export function UserMenu({ email, initial, compact = false }) {
           {/* Opens a form right here. Emailing yourself a reset link to change
               a password you already know is a detour through your inbox for no
               reason -- that flow exists for people who are locked OUT. */}
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setPwOpen(true) }}>
+          {email && <button role="menuitem" className={item} onClick={() => { setOpen(false); setPwOpen(true) }}>
             <KeyRound size={15} aria-hidden="true" />
             Change password
-          </button>
+          </button>}
 
           <div className="border-t" style={{ borderColor: 'var(--menu-border)' }}>
-            <button role="menuitem" className={item} onClick={() => { setOpen(false); logout() }}>
+            <button role="menuitem" className={item} onClick={() => { setOpen(false); setProcessingMode('server'); if (email) logout(); navigate('/') }}>
               <LogOut size={15} aria-hidden="true" />
-              Sign out
+              {email ? 'Sign out' : 'Leave device workspace'}
             </button>
           </div>
         </div>

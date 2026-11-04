@@ -8,6 +8,8 @@ import { useToast } from '../components/ui/Toast'
 import { describeAuthError } from '../lib/authErrors'
 import { SiteFooter } from '../components/layout/SiteFooter'
 import { useSeo } from '../hooks/useSeo'
+import { engineReady, getManifest } from '../device/engine'
+import { setProcessingMode } from '../device/mode'
 
 export default function LoginPage() {
   // `bare` keeps the home title exactly as written. Everywhere else gets
@@ -24,6 +26,12 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const toast = useToast()
+  const [deviceReady, setDeviceReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    getManifest().then(engineReady).then(ready => { if (alive) setDeviceReady(ready) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -225,9 +233,9 @@ export default function LoginPage() {
             Continue with Google
           </Button>
 
-          <p className="text-sm text-center text-text-muted mt-6">
-            <Link to="/device" className="text-primary hover:text-primary-hover underline underline-offset-4">Use ACRA on this device</Link>
-          </p>
+            {deviceReady && <p className="text-sm text-center text-text-muted mt-6">
+              <button type="button" className="text-primary hover:text-primary-hover underline underline-offset-4 min-h-11" onClick={() => { setProcessingMode('device'); navigate('/dashboard') }}>Continue on this device</button>
+            </p>}
           <p className="text-sm text-center text-text-muted mt-6">
             Don't have an account?{' '}
             <Link to="/register" className="text-primary hover:text-primary-hover transition-colors">

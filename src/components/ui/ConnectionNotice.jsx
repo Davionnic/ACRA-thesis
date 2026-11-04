@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useProcessingMode } from '../../device/mode'
 
 export function ConnectionNotice() {
+  const mode = useProcessingMode()
   const [online, setOnline] = useState(() => navigator.onLine)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -11,10 +14,11 @@ export function ConnectionNotice() {
       window.removeEventListener('offline', update)
     }
   }, [])
-  if (online || ['127.0.0.1', 'localhost'].includes(window.location.hostname)) return null
+  if (mode !== 'device' && (online || ['127.0.0.1', 'localhost'].includes(window.location.hostname))) return null
   return (
     <div role="status" className="relative z-50 px-4 py-3 bg-bg-elevated border-b border-border-default text-sm text-text-primary">
-      You are offline. Prepared devices can process images in <a href="/device" className="underline">This device</a>. Cloud sign-in and cloud storage need a connection.
+      {mode === 'device' ? 'Processing on this device. Storage shows results saved in this browser.' : 'You are offline. Select this device in Account settings if you prepared offline use.'}{' '}
+      <Link to="/account" className="underline underline-offset-4">Account settings</Link>
     </div>
   )
 }

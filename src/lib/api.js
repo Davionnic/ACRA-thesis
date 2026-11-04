@@ -1,6 +1,8 @@
 import axios from 'axios'
 import { supabase, SUPABASE_CONFIGURED } from './supabase'
 import { PROCESS_TIMEOUT_MS, canProcessOffline, uploadState } from './connection'
+import { getProcessingMode } from '../device/mode'
+import { processDeviceImage, getDeviceJobs, getDeviceJob, deleteDeviceJob } from '../device/jobs'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 export const isApiConfigured =
@@ -170,7 +172,8 @@ api.interceptors.response.use(
 // underlying request, so aborting it kills the upload mid-flight instead of
 // waiting for the server to answer -- that is what makes "Pause" in a batch
 // stop now rather than after the current image finishes.
-export async function processImage(args, { signal, onUploadProgress } = {}) {
+export async function processImage(args, { signal, onUploadProgress, onDeviceProgress } = {}) {
+  if (getProcessingMode() === 'device') return processDeviceImage(args, { signal, onDeviceProgress })
   if (!API_CONFIGURED) {
     throw new Error(
       'Backend not connected. Create .env.local with VITE_API_URL=http://localhost:8000, start the FastAPI server, then restart npm run dev.'
@@ -197,18 +200,21 @@ export async function processImage(args, { signal, onUploadProgress } = {}) {
 }
 
 export async function getJobs() {
+  if (getProcessingMode() === 'device') return getDeviceJobs()
   if (!API_CONFIGURED) return mockApi.getJobs()
   const { data } = await api.get('/jobs')
   return data
 }
 
 export async function getJob(jobId, config = {}) {
+  if (jobId.startsWith('device-')) return getDeviceJob(jobId)
   if (!API_CONFIGURED) return mockApi.getJob(jobId)
   const { data } = await api.get(`/jobs/${jobId}`, config)
   return data
 }
 
 export async function deleteJob(jobId) {
+  if (jobId.startsWith('device-')) return deleteDeviceJob(jobId)
   if (!API_CONFIGURED) return mockApi.deleteJob(jobId)
   const { data } = await api.delete(`/jobs/${jobId}`)
   return data

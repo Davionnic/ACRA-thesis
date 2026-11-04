@@ -22,6 +22,7 @@
   "ignorePatterns": [
     "dist/",
     "node_modules/",
+    "public/device-runtime/",
     "video/out/"
   ],
   "rules": {

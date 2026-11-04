@@ -47,7 +47,7 @@ function useWalkedIndex(elapsed) {
   return idx
 }
 
-export function ProcessingStatus({ elapsed = 0, compact = false, label, upload, onCancel }) {
+export function ProcessingStatus({ elapsed = 0, compact = false, label, upload, deviceProgress, onCancel }) {
   const idx = useWalkedIndex(elapsed)
   const secs = (elapsed / 1000).toFixed(1)
   const current = label || stageLabelForElapsed(elapsed)
@@ -60,6 +60,15 @@ export function ProcessingStatus({ elapsed = 0, compact = false, label, upload, 
   // stage as half-done keeps the bar moving between steps instead of sitting
   // still for seconds, which is the other half of "it looks stuck".
   const pct = Math.min(97, ((idx + 0.5) / STAGES.length) * 100)
+
+  if (deviceProgress) return (
+    <div className="flex flex-col gap-3 p-4 bg-bg-elevated rounded-lg border border-border-default" role="status">
+      <p className="text-sm text-text-primary">{deviceProgress.title}</p>
+      <progress className="w-full accent-primary" max="100" value={deviceProgress.percent} aria-label="Device processing" />
+      <p className="text-xs text-text-secondary">{secs}s elapsed on this device. Keep this tab open.</p>
+      {onCancel && <button type="button" onClick={onCancel} className="self-start min-h-11 px-3 border border-border-default rounded-lg text-sm text-text-primary hover:bg-bg-base">Cancel processing</button>}
+    </div>
+  )
 
   if (upload) {
     const sent = upload.percent === 100

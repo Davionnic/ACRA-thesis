@@ -16,7 +16,7 @@ export async function engineReady(manifest) {
 
 async function download(url, expected, cache, key, signal, onBytes, headers = {}) {
   const response = await fetch(url, { headers, signal, cache: 'no-store' })
-  if (response.status === 401) throw new Error('Sign in online once to prepare this device, then return to This device.')
+  if (response.status === 401) throw new Error('Sign in online once, then prepare offline use in Account settings.')
   if (!response.ok) throw new Error('The offline download was interrupted. Reconnect and try again.')
   const reader = response.body.getReader()
   const chunks = []
@@ -57,7 +57,7 @@ export async function prepareEngine(manifest, signal, onProgress) {
   })
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
-  if (!token) throw new Error('Sign in online once to prepare this device, then return to This device.')
+  if (!token) throw new Error('Sign in online once, then prepare offline use in Account settings.')
   const cache = await caches.open(`acra-engine-${manifest.version}`)
   await cache.delete('/__device_ready__')
   const total = manifest.files.reduce((sum, file) => sum + file.bytes, manifest.model.bytes)
