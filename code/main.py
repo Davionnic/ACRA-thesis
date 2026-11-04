@@ -704,6 +704,13 @@ def root():
     }
 
 
+@app.get('/device-engine', include_in_schema=False)
+def device_engine(request: Request):
+    _extract_user_id(request)
+    from device_engine import engine_response
+    return engine_response(SEG_MODEL_PATH)
+
+
 @app.get("/health")
 def health():
     return {
