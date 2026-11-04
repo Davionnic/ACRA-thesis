@@ -3,6 +3,10 @@
 const CACHE = `acra-public-${VERSION}`
 const allowed = new Set(APP_ASSETS)
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'ACRA_DEVICE_SUPPORT') event.ports[0]?.postMessage({ supported: true })
+})
+
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_ASSETS)))
   // Wait for old tabs to close instead of replacing code under an active upload.
@@ -31,6 +35,18 @@ self.addEventListener('fetch', (event) => {
       } catch { /* An offline navigation can still display the public app. */ }
       finally { clearTimeout(timer) }
       return (await caches.open(CACHE)).match('/')
+    })())
+  } else if (url.pathname.startsWith('/device-runtime/')) {
+    event.respondWith((async () => {
+      const manifestResponse = await (await caches.open(CACHE)).match('/device/manifest.json')
+      if (manifestResponse) {
+        const manifest = await manifestResponse.json()
+        if (manifest.files.some(file => file.path === url.pathname)) {
+          const saved = await (await caches.open(`acra-engine-${manifest.version}`)).match(url.pathname)
+          if (saved) return saved
+        }
+      }
+      return fetch(request)
     })())
   } else if (allowed.has(url.pathname)) {
     event.respondWith((async () => {

@@ -10,7 +10,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tfmfdbztbsrqcbkajpwl.supabase.co; font-src 'self'; connect-src 'self' https://acra-thesis-acra-backend.hf.space https://tfmfdbztbsrqcbkajpwl.supabase.co wss://tfmfdbztbsrqcbkajpwl.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tfmfdbztbsrqcbkajpwl.supabase.co; font-src 'self'; connect-src 'self' https://acra-thesis-acra-backend.hf.space https://tfmfdbztbsrqcbkajpwl.supabase.co wss://tfmfdbztbsrqcbkajpwl.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
