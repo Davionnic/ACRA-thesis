@@ -46,6 +46,8 @@ export function BulkProvider({ children }) {
   const timingsRef = useRef([])
 
   useEffect(() => () => {
+    stopRef.current = true
+    abortRef.current?.abort()
     queueRef.current.forEach(revokeItemPreview)
   }, [])
 

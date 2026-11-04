@@ -1,8 +1,15 @@
 # TODO
 
+## Offline processing in the existing screens, 4 November 2026
+
+- [x] Move engine preparation to the Account Settings Online/Offline toggle. Use the existing Single analyze, Bulk, Results and Storage screens for both locations.
+- [x] Pass 68 frontend tests and a production build. Browser checks process one image and a two-image batch after offline reload without a cloud session, reopen results, delete all three results and remove the engine. Model download uses an authenticated test fixture.
+- [x] Verify online/offline mode switching and keep phone navigation inside the 375 by 850 viewport. Full lint passes after excluding bundled runtime files.
+- [ ] Deploy and check the production copy.
+
 ## In Progress
 
-- acra-train-v81 - johnandreimartinez, T4, 7 h budget, stage 2 OFF, stage 1 up to 90 epochs
+- Offline UI verification and deployment. Training remains stopped.
 
 ## Zeref Tasks
 
