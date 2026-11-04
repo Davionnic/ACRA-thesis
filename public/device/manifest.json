@@ -1,0 +1,100 @@
+{
+  "version": "d9268e0391c97ad5",
+  "backendRevision": "887d45960abf8488b8bd2ee1ca598b5b00dd8a48",
+  "packages": [
+    "numpy",
+    "scipy",
+    "pillow"
+  ],
+  "files": [
+    {
+      "path": "/device-runtime/pyodide.mjs",
+      "bytes": 13931,
+      "sha256": "04c052c815abb0bf2981fa38c2dfa58e3120ee5288c956df2b2a15e301782c5f"
+    },
+    {
+      "path": "/device-runtime/pyodide.asm.js",
+      "bytes": 1255688,
+      "sha256": "6b4c90de5b7172873f04f21884d0e9d2274e305fe32116558fe3e4fbe3618d51"
+    },
+    {
+      "path": "/device-runtime/pyodide.asm.wasm",
+      "bytes": 10105545,
+      "sha256": "a50dd1843f805a0b7c45b61037ee0d7b26dfe85efe0e18ef95a34ad24e401f5f"
+    },
+    {
+      "path": "/device-runtime/python_stdlib.zip",
+      "bytes": 2360737,
+      "sha256": "16611534726e5d8ac2bd8f926410b2dcb8d6f49aa24913463533b457a2115c16"
+    },
+    {
+      "path": "/device-runtime/pyodide-lock.json",
+      "bytes": 112205,
+      "sha256": "9c45b916001a750f4102fc287494f3eab215909c7535c626a20db80fd6333e2c"
+    },
+    {
+      "path": "/device-runtime/numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl",
+      "bytes": 3061133,
+      "sha256": "ebb61241d962b98b21597d7ce43b67668a6d5bab3acec4fbe958657320d7cd08"
+    },
+    {
+      "path": "/device-runtime/openblas-0.3.26.zip",
+      "bytes": 6117592,
+      "sha256": "787ea9a8a5cd160204388d03324b3b7ce5c9aea14b5680cec987f837e76c5198"
+    },
+    {
+      "path": "/device-runtime/scipy-1.14.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
+      "bytes": 13477451,
+      "sha256": "997c50a61564a8ce6a56ea98a42e7f4427e5eb98475a73233e83df6a184f415c"
+    },
+    {
+      "path": "/device-runtime/pillow-10.2.0-cp312-cp312-pyodide_2024_0_wasm32.whl",
+      "bytes": 987254,
+      "sha256": "43eab147a9355385a99eeac18fb577d4af2fe4bd0bbd23d3ba3ddb92e72c2815"
+    },
+    {
+      "path": "/device-runtime/ort.wasm.min.mjs",
+      "bytes": 50069,
+      "sha256": "9608e98a3fba9716f0cbd0bca0c94808b71dae2e9265ca3fe742ddc393a53ebc"
+    },
+    {
+      "path": "/device-runtime/ort.webgpu.min.mjs",
+      "bytes": 67169,
+      "sha256": "46988a5a025f49449850f39f95eb0d21e40e67b3beb13a0b54efd3ab5d83f60e"
+    },
+    {
+      "path": "/device-runtime/ort-wasm-simd-threaded.mjs",
+      "bytes": 24180,
+      "sha256": "0a1e718d99c41b22c21f2520ff4f9e883a6b5533856e398d21816ee8eb8185d3"
+    },
+    {
+      "path": "/device-runtime/ort-wasm-simd-threaded.wasm",
+      "bytes": 13479978,
+      "sha256": "d1ab1b94b16a65b29d710d0b587b29e7bed336827577623913479b8afe8113e6"
+    },
+    {
+      "path": "/device-runtime/ort-wasm-simd-threaded.jsep.mjs",
+      "bytes": 46614,
+      "sha256": "3ee381d20a80f51a788a1c4a5872f6f1d047538dd4342f4af00062de5f9ea4c6"
+    },
+    {
+      "path": "/device-runtime/ort-wasm-simd-threaded.jsep.wasm",
+      "bytes": 26827543,
+      "sha256": "78feeeb3d08f6bcee94d938ed322f69073bb8076b5f9d34697a574ffba8deb48"
+    },
+    {
+      "path": "/device-runtime/pipeline.json",
+      "bytes": 173539,
+      "sha256": "df074d026947fb91b2803ca5afa8c9a26512bfc82efc298bcc59ac64b990986e"
+    },
+    {
+      "path": "/device/bridge.py",
+      "bytes": 4276,
+      "sha256": "06635d26904810bf997d5a2e54b75882a3eaecd4f6681013ac4d7b5212ccd2f2"
+    }
+  ],
+  "model": {
+    "bytes": 104103596,
+    "sha256": "c490ef3fa87ce41d77aa36e17ae2ad7e0a4e47f3c5420cb4add22f42a4b1ae59"
+  }
+}
