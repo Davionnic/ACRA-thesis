@@ -65,7 +65,7 @@ export default function ResultsPage() {
       <AppShell>
         <div className="max-w-xl mx-auto mt-16 text-center">
           <Card className="p-8 flex flex-col items-center gap-4">
-            <AlertTriangle size={40} className="text-orange-400" aria-hidden="true" />
+            <AlertTriangle size={40} className="text-fail" aria-hidden="true" />
             <h1 className="font-heading font-semibold text-xl text-text-primary">Result not found</h1>
             <p className="text-text-muted text-sm">This result has expired or does not exist.</p>
             <Button variant="secondary" onClick={() => navigate('/dashboard')}>
@@ -90,7 +90,7 @@ export default function ResultsPage() {
       <div className="max-w-5xl mx-auto flex flex-col gap-8">
 
         {expired && (
-          <div className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-300 text-sm">
+          <div className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-warning text-sm">
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
             Images have expired and been deleted. Metrics are still available below.
           </div>
@@ -175,7 +175,7 @@ export default function ResultsPage() {
           <Button
             variant="ghost"
             onClick={() => setShowDeleteModal(true)}
-            className="text-orange-400 hover:text-orange-300"
+            className="text-fail hover:text-fail"
           >
             <Trash2 size={15} aria-hidden="true" />
             Delete This Result

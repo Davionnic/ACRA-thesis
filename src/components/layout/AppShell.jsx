@@ -114,7 +114,7 @@ function RailItem({ to, icon: Icon, label }) {
           // back on the spring curve (see index.css).
           'pressable pressable-icon relative flex items-center justify-center w-10 h-10 rounded-lg',
           isActive
-            ? 'text-primary'
+            ? 'text-link'
             : 'text-text-muted hover:text-text-secondary hover:bg-bg-elevated',
         ].join(' ')
       }
@@ -147,7 +147,7 @@ function TabItem({ to, icon: Icon, short }) {
       className={({ isActive }) =>
         [
           'pressable pressable-icon flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg min-w-0 flex-1',
-          isActive ? 'text-primary' : 'text-text-muted active:text-text-primary',
+          isActive ? 'text-link' : 'text-text-muted active:text-text-primary',
         ].join(' ')
       }
     >

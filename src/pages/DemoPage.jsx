@@ -253,17 +253,17 @@ function NormVisual({ originalSrc }) {
           <svg viewBox="0 0 200 210" className="w-full max-h-48">
             {[0,50,100,150,200].map(v => (
               <g key={v}>
-                <line x1={v} y1={0} x2={v} y2={200} stroke="rgb(30 41 59)" strokeWidth="0.5"/>
-                <line x1={0} y1={v} x2={200} y2={v} stroke="rgb(30 41 59)" strokeWidth="0.5"/>
+                <line x1={v} y1={0} x2={v} y2={200} stroke="rgb(var(--border-subtle))" strokeWidth="0.5"/>
+                <line x1={0} y1={v} x2={200} y2={v} stroke="rgb(var(--border-subtle))" strokeWidth="0.5"/>
               </g>
             ))}
-            <line x1={0} y1={200} x2={200} y2={0} stroke="rgb(51 65 85)" strokeWidth="1" strokeDasharray="4 4"/>
-            <polyline points={pts.join(' ')} fill="none" stroke="rgb(8 145 178)" strokeWidth="2.5"/>
-            <text x={4} y={208} fill="rgb(100 116 139)" fontSize="9">0</text>
-            <text x={192} y={208} fill="rgb(100 116 139)" fontSize="9">1</text>
-            <text x={2}  y={10}  fill="rgb(100 116 139)" fontSize="9">1</text>
-            <text x={55} y={125} fill="rgb(8 145 178)"   fontSize="9">linear</text>
-            <text x={110} y={80} fill="rgb(51 65 85)"    fontSize="9">identity</text>
+            <line x1={0} y1={200} x2={200} y2={0} stroke="rgb(var(--text-muted))" strokeWidth="1" strokeDasharray="4 4"/>
+            <polyline points={pts.join(' ')} fill="none" stroke="rgb(var(--link))" strokeWidth="2.5"/>
+            <text x={4} y={208} fill="rgb(var(--text-muted))" fontSize="9">0</text>
+            <text x={192} y={208} fill="rgb(var(--text-muted))" fontSize="9">1</text>
+            <text x={2}  y={10}  fill="rgb(var(--text-muted))" fontSize="9">1</text>
+            <text x={55} y={125} fill="rgb(var(--link))"   fontSize="9">linear</text>
+            <text x={110} y={80} fill="rgb(var(--text-muted))"    fontSize="9">identity</text>
           </svg>
           <p className="text-xs text-text-muted leading-relaxed">
             Gamma removal expands shadow detail and makes arithmetic on color channels physically meaningful.
@@ -432,7 +432,7 @@ function ClaheVisual({ originalSrc }) {
               type="button"
               onClick={() => setViewMode('lightness')}
               className={`px-2.5 py-1 text-xs font-medium transition-colors ${
-                viewMode === 'lightness' ? 'bg-primary/20 text-primary' : 'text-text-muted hover:text-text-primary'
+                viewMode === 'lightness' ? 'bg-primary/20 text-link' : 'text-text-muted hover:text-text-primary'
               }`}
             >
               L* Lightness
@@ -441,7 +441,7 @@ function ClaheVisual({ originalSrc }) {
               type="button"
               onClick={() => setViewMode('color')}
               className={`px-2.5 py-1 text-xs font-medium transition-colors border-l border-border-default ${
-                viewMode === 'color' ? 'bg-primary/20 text-primary' : 'text-text-muted hover:text-text-primary'
+                viewMode === 'color' ? 'bg-primary/20 text-link' : 'text-text-muted hover:text-text-primary'
               }`}
             >
               Full Color
@@ -454,7 +454,7 @@ function ClaheVisual({ originalSrc }) {
           onClick={() => setShowGrid((v) => !v)}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
             showGrid
-              ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+              ? 'bg-sky-500/10 border-sky-500/30 text-pass'
               : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary'
           }`}
         >
@@ -485,7 +485,7 @@ function ClaheVisual({ originalSrc }) {
             <span className="text-xs font-mono text-text-muted">
               {viewMode === 'lightness' ? 'CLAHE Equalized L* (25% blend)' : 'CLAHE Preview (Enhanced L*)'}
             </span>
-            <span className="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
+            <span className="text-[10px] font-mono text-pass bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
               clip 1.2 · 16×16
             </span>
           </div>
@@ -622,7 +622,7 @@ function AutoKVisual({ clusters }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6">
       <div className="text-center">
-        <div className="text-8xl font-bold font-heading text-primary tabular-nums">
+        <div className="text-8xl font-bold font-heading text-link tabular-nums">
           {clusters ? displayed : '-'}
         </div>
         <div className="text-text-muted text-lg mt-2">clusters detected</div>
@@ -706,7 +706,7 @@ function YoloVisual({ originalSrc, boxes }) {
               className={[
                 'flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors',
                 showLabels
-                  ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                  ? 'bg-sky-500/10 border-sky-500/30 text-pass'
                   : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
               ].join(' ')}
             >
@@ -719,7 +719,7 @@ function YoloVisual({ originalSrc, boxes }) {
                 className={[
                   'flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors',
                   showConf
-                    ? 'bg-violet-500/10 border-violet-500/30 text-violet-400'
+                    ? 'bg-violet-500/10 border-violet-500/30 text-deutan'
                     : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
                 ].join(' ')}
               >
@@ -752,7 +752,7 @@ function YoloVisual({ originalSrc, boxes }) {
           )}
           {loaded && !hasBoxes && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/20">
-              <div className="px-4 py-2 rounded-lg bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 text-center max-w-xs">
+              <div className="px-4 py-2 rounded-lg bg-amber-500/20 border border-amber-500/30 text-xs text-warning text-center max-w-xs">
                 CNN found no objects in this image.<br/>
                 The framework will use HSV color thresholding to isolate red/green regions instead.
               </div>
@@ -899,7 +899,7 @@ function PerfVisual({ metrics }) {
         </table>
         {ms != null && (
           <div className="mt-4 px-4 py-3 rounded-lg bg-primary/10 border border-primary/20 text-sm text-center">
-            This image processed in <span className="font-mono font-bold text-primary">{(ms / 1000).toFixed(2)} s</span>
+            This image processed in <span className="font-mono font-bold text-link">{(ms / 1000).toFixed(2)} s</span>
           </div>
         )}
       </div>
@@ -1147,11 +1147,11 @@ export default function DemoPage() {
                 className={[
                   'flex items-start gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors w-full',
                   i === stageIdx
-                    ? 'bg-primary/10 text-primary border border-primary/20'
+                    ? 'bg-primary/10 text-link border border-primary/20'
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-elevated',
                 ].join(' ')}
               >
-                <span className={`font-mono shrink-0 w-6 text-right ${i === stageIdx ? 'text-primary' : 'text-text-muted'}`}>
+                <span className={`font-mono shrink-0 w-6 text-right ${i === stageIdx ? 'text-link' : 'text-text-muted'}`}>
                   {s.num || '·'}
                 </span>
                 <span className="leading-tight">{s.title}</span>
@@ -1166,7 +1166,7 @@ export default function DemoPage() {
             <div className="shrink-0">
               <div className="flex items-baseline gap-3 flex-wrap">
                 {stage.num && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-link">
                     Stage {stage.num}
                   </span>
                 )}
@@ -1190,7 +1190,7 @@ export default function DemoPage() {
                   <ul className="flex flex-col gap-2">
                     {stage.bullets.map((b, i) => (
                       <li key={i} className="flex gap-2 text-xs text-text-muted leading-relaxed">
-                        <span className="text-primary shrink-0 mt-0.5">▸</span>
+                        <span className="text-link shrink-0 mt-0.5">▸</span>
                         <span>{b}</span>
                       </li>
                     ))}

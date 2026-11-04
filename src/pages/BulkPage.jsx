@@ -108,7 +108,7 @@ function MultiDropZone({ onFiles, disabled }) {
           disabled ? 'opacity-50 cursor-not-allowed' : '',
         ].join(' ')}
       >
-        <UploadCloud size={32} className={dragging ? 'text-primary' : 'text-text-muted'} aria-hidden="true" />
+        <UploadCloud size={32} className={dragging ? 'text-link' : 'text-text-muted'} aria-hidden="true" />
         <div className="text-center">
           <p className="text-sm font-medium text-text-primary">
             Drag & drop or click to select images
@@ -248,7 +248,7 @@ function QueueRow({ item, onRemove, isRunning }) {
 
       {/* Error message */}
       {item.status === 'error' && item.error && (
-        <div className="px-4 py-2 bg-orange-500/5 border-t border-orange-500/20 text-xs text-orange-300 rounded-b-lg">
+        <div className="px-4 py-2 bg-orange-500/5 border-t border-orange-500/20 text-xs text-fail rounded-b-lg">
           {item.error}
         </div>
       )}
@@ -271,7 +271,7 @@ function QueueRow({ item, onRemove, isRunning }) {
                 <span className="text-xs text-text-muted">{label}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-sm font-medium text-text-primary">{value ?? '-'}</span>
-                  <span className={`text-xs font-medium ${pass ? 'text-sky-400' : limited ? 'text-amber-400' : 'text-orange-400'}`}>
+                  <span className={`text-xs font-medium ${pass ? 'text-pass' : limited ? 'text-warning' : 'text-fail'}`}>
                     {pass ? 'Pass' : limited ? 'Limited' : 'Fail'}
                   </span>
                 </div>
@@ -322,7 +322,7 @@ export default function BulkPage() {
             className="font-heading font-bold text-2xl text-text-primary flex items-center gap-2"
             tabIndex={-1}
           >
-            <Layers size={24} className="text-primary" aria-hidden="true" />
+            <Layers size={24} className="text-link" aria-hidden="true" />
             Bulk Processing
           </h1>
           <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
@@ -363,7 +363,7 @@ export default function BulkPage() {
                 {errored > 0    && <span className="text-fail">{errored} failed</span>}
                 <span className="text-xs text-text-disabled">{fmtBytes(totalBytes)}</span>
                 {running && eta !== null && (
-                  <span className="text-xs font-mono text-amber-400">{fmtEta(eta)} remaining</span>
+                  <span className="text-xs font-mono text-warning">{fmtEta(eta)} remaining</span>
                 )}
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -446,7 +446,7 @@ export default function BulkPage() {
                       Batch complete - {done}/{queue.length} succeeded
                     </p>
                     {errored > 0 && (
-                      <p className="text-xs text-orange-300">{errored} image{errored !== 1 ? 's' : ''} failed</p>
+                      <p className="text-xs text-fail">{errored} image{errored !== 1 ? 's' : ''} failed</p>
                     )}
                   </div>
                 </div>

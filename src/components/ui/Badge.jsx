@@ -1,12 +1,12 @@
 import React from 'react'
 
 const variants = {
-  pass: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
-  fail: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
-  warning: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  neutral: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
-  deutan: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  info: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+  pass: 'bg-pass/10 text-pass border-pass/30',
+  fail: 'bg-fail/10 text-fail border-fail/30',
+  warning: 'bg-warning/10 text-warning border-warning/30',
+  neutral: 'bg-neutral/10 text-neutral border-neutral/30',
+  deutan: 'bg-deutan/10 text-deutan border-deutan/30',
+  info: 'bg-info/10 text-info border-info/30',
 }
 
 const sizes = {

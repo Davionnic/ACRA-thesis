@@ -45,7 +45,7 @@ export function ViewPicker({
         aria-label={label}
         title={trigger ? label : undefined}
         className={trigger
-          ? 'p-1.5 rounded text-text-muted hover:text-sky-400 transition-colors disabled:opacity-50'
+          ? 'p-1.5 rounded text-text-muted hover:text-pass transition-colors disabled:opacity-50'
           : `flex items-center gap-2 text-xs rounded-lg px-2.5 py-1.5 border
              border-border-default bg-bg-elevated text-text-primary
              hover:border-primary/50 transition-colors disabled:opacity-50`}
@@ -73,7 +73,7 @@ export function ViewPicker({
               onClick={() => { onChange(o.key); setOpen(false) }}
               className={[
                 'menu-item w-full text-left px-3 py-2 text-sm',
-                value !== undefined && o.key === value ? 'text-primary' : 'text-text-primary',
+                value !== undefined && o.key === value ? 'text-link' : 'text-text-primary',
               ].join(' ')}
             >
               {o.label}

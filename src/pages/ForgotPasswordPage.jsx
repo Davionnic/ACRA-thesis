@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
           <div className="p-8">
             {sent ? (
               <div className="flex flex-col items-center text-center gap-3">
-                <MailCheck size={40} className="text-primary" aria-hidden="true" />
+                <MailCheck size={40} className="text-link" aria-hidden="true" />
                 <h2 className="font-heading font-semibold text-xl text-text-primary">
                   Check your email
                 </h2>
@@ -122,7 +122,7 @@ export default function ForgotPasswordPage() {
 
                 <p className="text-sm text-center text-text-muted mt-6">
                   Remembered it?{' '}
-                  <Link to="/" className="text-primary hover:text-primary-hover transition-colors">
+                  <Link to="/" className="text-link hover:text-link transition-colors">
                     Sign in
                   </Link>
                 </p>

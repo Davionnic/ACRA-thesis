@@ -107,7 +107,7 @@ export function CameraCapture({ open, onClose, onCapture }) {
     <Modal open={open} onClose={handleClose} title="Take a photo">
       <div className="flex flex-col gap-4">
         {error ? (
-          <p role="alert" className="text-sm text-orange-300">{error}</p>
+          <p role="alert" className="text-sm text-fail">{error}</p>
         ) : (
           <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
             <video
@@ -118,7 +118,7 @@ export function CameraCapture({ open, onClose, onCapture }) {
               autoPlay
             />
             {!ready && (
-              <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
+              <p className="absolute inset-0 flex items-center justify-center text-sm text-white">
                 Starting camera…
               </p>
             )}

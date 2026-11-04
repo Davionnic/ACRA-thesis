@@ -9,7 +9,7 @@ export function FeedbackNote({ result, compact = false }) {
   if (!fb) return null
   const warn = fb.level === 'warn'
   const Icon = warn ? AlertCircle : Info
-  const tone = warn ? 'text-amber-300' : 'text-info'
+  const tone = warn ? 'text-warning' : 'text-info'
 
   if (compact) {
     return (
@@ -21,7 +21,7 @@ export function FeedbackNote({ result, compact = false }) {
   }
   return (
     <div
-      className={`flex items-start gap-3 p-4 rounded-lg text-sm border ${warn ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-info/10 border-info/30 text-info'}`}
+      className={`flex items-start gap-3 p-4 rounded-lg text-sm border ${warn ? 'bg-amber-500/10 border-amber-500/30 text-warning' : 'bg-info/10 border-info/30 text-info'}`}
       role="status"
     >
       <Icon size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
