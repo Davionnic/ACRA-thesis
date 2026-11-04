@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
 import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
 import { deleteAccount, deleteJob, getJobs } from '../lib/api'
@@ -30,7 +31,7 @@ function Section({ icon: Icon, title, sub, children, danger = false }) {
     >
       <div>
         <h2 className="font-heading text-lg font-semibold text-text-primary flex items-center gap-2">
-          <Icon size={18} className={danger ? 'text-fail' : 'text-primary'} aria-hidden="true" />
+          <Icon size={18} className={danger ? 'text-fail' : 'text-link'} aria-hidden="true" />
           {title}
         </h2>
         {sub && <p className="text-sm text-text-muted mt-1.5">{sub}</p>}
@@ -135,7 +136,7 @@ export default function AccountPage() {
                   {confirmed ? (
                     <span className="text-pass">Confirmed</span>
                   ) : (
-                    <span className="text-orange-400">Not confirmed yet</span>
+                    <span className="text-fail">Not confirmed yet</span>
                   )}
                 </dd>
               </div>
@@ -192,7 +193,7 @@ export default function AccountPage() {
           >
             <p className="text-sm">
               {jobs === null
-                ? 'Counting…'
+                ? <span role="status" aria-label="Counting stored images"><Skeleton className="h-5 w-44 inline-block" /></span>
                 : jobs.length === 0
                   ? 'Nothing stored right now.'
                   : `${jobs.length} image${jobs.length === 1 ? '' : 's'} still inside the 24-hour window.`}

@@ -223,7 +223,7 @@ function Walkthrough({ onClose }) {
                   muted is not a preference -- a browser refuses to autoplay a
                   video with sound. These have no audio track at all. */}
               <StepClip src={step.clip} title={step.title} />
-              <div className="flex items-center gap-2 text-primary">
+              <div className="flex items-center gap-2 text-link">
                 <Icon size={18} aria-hidden="true" />
               </div>
               <div className="flex flex-col gap-2">
@@ -261,8 +261,8 @@ function Walkthrough({ onClose }) {
                 </button>
                 <button
                   onClick={() => (last ? onClose() : setI((n) => n + 1))}
-                  className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-primary text-white
-                             hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[rgb(var(--button-primary))] text-white
+                             hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {last ? 'Got it' : <>Next <ArrowRight size={13} aria-hidden="true" /></>}
                 </button>

@@ -68,7 +68,7 @@ function ImagePanel({ label, src, boxes, showBoxes, showLabels, showConf, expire
           )}
 
           {simulated && loaded && (
-            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white/70 font-mono pointer-events-none">
+            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white font-mono pointer-events-none">
               CVD sim
             </div>
           )}
@@ -123,7 +123,7 @@ export function ImageComparison({
             !hasBoxes
               ? 'bg-bg-elevated border-border-default text-text-disabled opacity-50 cursor-not-allowed'
               : showBoxes
-                ? 'bg-primary/10 border-primary/30 text-primary'
+                ? 'bg-primary/10 border-primary/30 text-link'
                 : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
           ].join(' ')}
           aria-pressed={showBoxes}
@@ -141,7 +141,7 @@ export function ImageComparison({
               className={[
                 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                 showLabels
-                  ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                  ? 'bg-sky-500/10 border-sky-500/30 text-pass'
                   : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
               ].join(' ')}
               aria-pressed={showLabels}
@@ -155,7 +155,7 @@ export function ImageComparison({
               className={[
                 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                 showConf
-                  ? 'bg-violet-500/10 border-violet-500/30 text-violet-400'
+                  ? 'bg-violet-500/10 border-violet-500/30 text-deutan'
                   : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
               ].join(' ')}
               aria-pressed={showConf}

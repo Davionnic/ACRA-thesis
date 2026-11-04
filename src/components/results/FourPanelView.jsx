@@ -143,7 +143,7 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
 
           {/* CVD sim badge */}
           {simulated && loaded && (
-            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white/70 font-mono pointer-events-none">
+            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white font-mono pointer-events-none">
               CVD sim
             </div>
           )}
@@ -151,7 +151,7 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
           {/* FCM color cluster overlay on hover */}
           {hovered && loaded && colors.length > 0 && (
             <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 bg-black/75 flex items-center gap-1.5 flex-wrap pointer-events-none">
-              <span className="text-[9px] text-white/50 font-mono shrink-0">clusters</span>
+              <span className="text-[9px] text-white font-mono shrink-0">clusters</span>
               {colors.map((c, i) => (
                 <div
                   key={i}
@@ -209,7 +209,7 @@ export function FourPanelView({
             !hasBoxes
               ? 'bg-bg-elevated border-border-default text-text-disabled opacity-50 cursor-not-allowed'
               : showBoxes
-                ? 'bg-primary/10 border-primary/30 text-primary'
+                ? 'bg-primary/10 border-primary/30 text-link'
                 : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
           ].join(' ')}
           aria-pressed={showBoxes}
@@ -227,7 +227,7 @@ export function FourPanelView({
               className={[
                 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                 showLabels
-                  ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                  ? 'bg-sky-500/10 border-sky-500/30 text-pass'
                   : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
               ].join(' ')}
               aria-pressed={showLabels}
@@ -242,7 +242,7 @@ export function FourPanelView({
                 className={[
                   'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                   showConf
-                    ? 'bg-violet-500/10 border-violet-500/30 text-violet-400'
+                    ? 'bg-violet-500/10 border-violet-500/30 text-deutan'
                     : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
                 ].join(' ')}
                 aria-pressed={showConf}

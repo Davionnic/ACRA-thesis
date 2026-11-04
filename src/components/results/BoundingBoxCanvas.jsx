@@ -1,12 +1,7 @@
 import React, { useRef, useEffect, useCallback } from 'react'
 
-export const CLASS_COLORS = {
-  'roi-object':      '#3B82F6',
-  'roi-text':        '#F59E0B',
-  'roi-color':       '#EF4444',
-  'roi-symbol':      '#22C55E',
-  'exclude-person':  '#6B7280',
-}
+import { CLASS_COLORS, annotationTextColor } from '../../lib/annotationColors'
+export { CLASS_COLORS } from '../../lib/annotationColors'
 
 function draw(canvas, img, boxes, showLabels = true, showConf = false) {
   const ctx = canvas.getContext('2d')
@@ -45,13 +40,13 @@ function draw(canvas, img, boxes, showLabels = true, showConf = false) {
       ctx.save()
       ctx.font = '11px "Fira Code", monospace'
       const textWidth = ctx.measureText(label).width
-      const chipX = x
-      const chipY = y > 20 ? y - 20 : y + h
+      const chipX = Math.max(0, Math.min(x, cw - textWidth - 8))
+      const chipY = Math.max(0, Math.min(y > 20 ? y - 20 : y + h, ch - 18))
       ctx.fillStyle = color
       ctx.beginPath()
       ctx.roundRect(chipX, chipY, textWidth + 8, 18, 3)
       ctx.fill()
-      ctx.fillStyle = '#ffffff'
+      ctx.fillStyle = annotationTextColor(color)
       ctx.fillText(label, chipX + 4, chipY + 13)
       ctx.restore()
     }

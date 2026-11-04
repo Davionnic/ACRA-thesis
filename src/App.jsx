@@ -1,12 +1,14 @@
 import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
+import { useTheme } from './hooks/useTheme'
 import { ToastProvider } from './components/ui/Toast'
 import { BulkProvider } from './lib/BulkContext'
 import { AnalysisProvider } from './lib/AnalysisContext'
 import { isApiConfigured } from './lib/api'
 import { ConnectionNotice } from './components/ui/ConnectionNotice'
 import { useProcessingMode } from './device/mode'
+import { Skeleton, SkeletonCard } from './components/ui/Skeleton'
 // The login page is where everyone lands, so it stays in the main bundle.
 import LoginPage from './pages/LoginPage'
 
@@ -30,8 +32,12 @@ const TermsPage   = lazy(() => import('./pages/LegalPages').then((m) => ({ defau
 
 function PageLoading() {
   return (
-    <div className="min-h-dvh bg-bg-base flex items-center justify-center" aria-busy="true">
-      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+    <div className="min-h-full bg-bg-base p-5 sm:p-8" aria-busy="true" role="status" aria-label="Loading ACRA">
+      <div className="max-w-5xl mx-auto space-y-7">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-64 max-w-full" />
+        <div className="grid sm:grid-cols-2 gap-4"><SkeletonCard /><SkeletonCard /></div>
+      </div>
     </div>
   )
 }
@@ -44,14 +50,7 @@ function AuthGuard({ children }) {
   if (mode === 'device' && location.pathname !== '/demo') return children
 
   if (loading) {
-    return (
-      <div className="min-h-dvh bg-bg-base flex items-center justify-center" aria-busy="true">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-          <p className="text-text-muted text-sm">Loading…</p>
-        </div>
-      </div>
-    )
+    return <PageLoading />
   }
 
   if (!session) return <Navigate to="/" replace />
@@ -116,14 +115,14 @@ function DevModeBanner() {
       className="fixed inset-x-0 z-40 px-4 py-2 text-xs text-center border-t bottom-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:bottom-0"
     >
       {apiMock && (
-        <div className="bg-orange-500/15 border-orange-500/40 text-orange-200 py-1.5 px-3 rounded mb-1">
+        <div className="bg-orange-500/15 border-orange-500/40 text-fail py-1.5 px-3 rounded mb-1">
           Pipeline offline - uploads are not processed. Add{' '}
           <code className="font-mono">VITE_API_URL=http://localhost:8000</code> to{' '}
           <code className="font-mono">.env.local</code>, run the backend, then restart Vite.
         </div>
       )}
       {authMock && (
-        <div className="bg-indigo-500/10 border-indigo-500/30 text-indigo-300 py-1.5">
+        <div className="bg-indigo-500/10 border-indigo-500/30 text-info py-1.5">
           Auth mock mode - accounts are stored in this browser only.
         </div>
       )}
@@ -132,6 +131,7 @@ function DevModeBanner() {
 }
 
 export default function App() {
+  useTheme()
   const mode = useProcessingMode()
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
