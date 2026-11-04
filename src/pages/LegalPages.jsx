@@ -56,7 +56,7 @@ export function PrivacyPage() {
 
       <Section heading="Processing on this device">
         <P>
-          Offline use in Account settings downloads the processing engine during online
+          Offline mode in Account settings downloads the processing engine during online
           preparation, then processes selected images in your browser. It stores
           image files, detections, settings and results in this browser profile.
           Anyone using the same profile can open these results. Local results

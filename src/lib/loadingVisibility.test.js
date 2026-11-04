@@ -7,6 +7,17 @@ import { Button } from '../components/ui/Button'
 import { annotationTextColor, CLASS_COLORS } from './annotationColors'
 
 describe('processing and loading visibility', () => {
+  it.each([0, 42, 99])('shows measured offline preparation progress at %s percent', progress => {
+    const html = renderToStaticMarkup(React.createElement(ProcessingStatus, {
+      preparationProgress: progress, onCancel: () => {},
+    }))
+    expect(html).toContain('Preparing offline mode')
+    expect(html).toContain('aria-label="Offline preparation"')
+    expect(html).toContain(`aria-valuenow="${progress}"`)
+    expect(html).toContain(`${progress}% ready`)
+    expect(html).toContain('aria-label="Cancel download"')
+    expect(html).not.toContain('until your result appears')
+  })
   it('shows actual device progress including zero', () => {
     const html = renderToStaticMarkup(React.createElement(ProcessingStatus, {
       deviceProgress: { percent: 0, title: 'Loading the device engine' }, elapsed: 1100,
