@@ -2,6 +2,7 @@ import { engineReady, getManifest } from './engine'
 import { deleteResult, listResults, saveResult } from './storage'
 
 let worker
+let workerVersion
 let busy = false
 const urls = new Map()
 const deviceError = (message, status = 400) => Object.assign(new Error(message), {
@@ -66,10 +67,13 @@ export async function processDeviceImage(args, { signal, onDeviceProgress } = {}
     onDeviceProgress?.({ percent: 0, title: 'Starting device processing' })
     if (!args.file || args.file.size > 10 * 1024 * 1024) throw deviceError('Choose an image under 10 MB.')
     if (args.cvd_type !== 'deutan') throw deviceError('On-device processing supports Deutan images.')
-    if (!await engineReady(await getManifest())) throw deviceError('Open Account settings and prepare offline mode first.')
+    const manifest = await getManifest()
+    if (!await engineReady(manifest)) throw deviceError('Open Account settings and prepare offline mode first.')
     const image = await args.file.arrayBuffer()
     if (signal?.aborted) throw cancelled()
+    if (worker && workerVersion !== manifest.version) { worker.terminate(); worker = undefined }
     worker ||= new Worker('/device/worker.js', { type: 'module' })
+    workerVersion = manifest.version
     const engine = worker
     const record = await new Promise((resolve, reject) => {
       function cleanup() {
@@ -91,7 +95,7 @@ export async function processDeviceImage(args, { signal, onDeviceProgress } = {}
         if (data.type === 'error') fail(deviceError(data.message))
         if (data.type === 'result') { cleanup(); resolve(data.record) }
       }
-      engine.postMessage({ image, severity: args.severity, conf_threshold: args.conf_threshold ?? 0.45,
+      engine.postMessage({ image, manifest, severity: args.severity, conf_threshold: args.conf_threshold ?? 0.45,
         seg_soft: args.seg_soft ?? 8 }, [image])
     })
     if (signal?.aborted) throw cancelled()

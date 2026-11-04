@@ -2,6 +2,7 @@ let pyodide
 let session
 let ort
 let manifest
+let runtimeRoot
 let runtimeCache
 let active = false
 let usingGPU = false
@@ -10,42 +11,46 @@ function progress(percent, title) {
   self.postMessage({ type: 'progress', percent, title })
 }
 
-async function initialize() {
-  const response = await fetch('/device/manifest.json')
-  if (!response.ok) throw new Error('Open ACRA online and prepare the offline engine again.')
-  manifest = await response.json()
+async function initialize(preparedManifest) {
+  manifest = preparedManifest
+  if (!manifest) {
+    const response = await fetch('/device/manifest.json')
+    if (!response.ok) throw new Error('Open ACRA online and prepare the offline engine again.')
+    manifest = await response.json()
+  }
+  runtimeRoot = `/device-runtime/${manifest.version}/`
   runtimeCache = await caches.open(`acra-engine-${manifest.version}`)
   const ready = await runtimeCache.match('/__device_ready__')
-  if (!ready) throw new Error('Prepare offline use before processing on this device.')
+  if (!ready) throw new Error('Prepare offline mode before processing on this device.')
   progress(2, 'Loading the device engine')
-  const { loadPyodide } = await import('/device-runtime/pyodide.mjs')
-  pyodide = await loadPyodide({ indexURL: '/device-runtime/' })
+  const { loadPyodide } = await import(runtimeRoot + 'pyodide.mjs')
+  pyodide = await loadPyodide({ indexURL: runtimeRoot })
   await pyodide.loadPackage(manifest.packages)
   pyodide.FS.mkdirTree('/work')
   pyodide.FS.mkdirTree('/home/pyodide/pipeline')
-  const sources = await (await fetch('/device-runtime/pipeline.json')).json()
+  const sources = await (await fetch(runtimeRoot + 'pipeline.json')).json()
   for (const [name, source] of Object.entries(sources)) {
     pyodide.FS.writeFile(`/home/pyodide/${name}`, source)
   }
-  const bridge = await (await fetch('/device/bridge.py')).text()
+  const bridge = await (await fetch(runtimeRoot + 'bridge.py')).text()
   pyodide.runPython(bridge)
   const model = await runtimeCache.match('/__device_model__')
-  if (!model) throw new Error('The offline model is missing. Prepare offline use again.')
+  if (!model) throw new Error('The offline model is missing. Prepare offline mode again.')
   const bytes = await model.arrayBuffer()
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('')
   if (digest !== manifest.model.sha256) throw new Error('The offline model check failed. Remove and prepare the engine again.')
   // Browser GPU support varies. Keep a CPU path for the same FP32 model.
   try {
     if (!self.navigator.gpu || self.location.search.includes('cpu')) throw new Error('GPU unavailable')
-    ort = await import('/device-runtime/ort.webgpu.min.mjs')
-    ort.env.wasm.wasmPaths = '/device-runtime/'
+    ort = await import(runtimeRoot + 'ort.webgpu.min.mjs')
+    ort.env.wasm.wasmPaths = runtimeRoot
     ort.env.wasm.numThreads = 1
     session = await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' })
     usingGPU = true
     self.postMessage({ type: 'processor', value: 'GPU' })
   } catch {
-    ort = await import('/device-runtime/ort.wasm.min.mjs')
-    ort.env.wasm.wasmPaths = '/device-runtime/'
+    ort = await import(runtimeRoot + 'ort.wasm.min.mjs')
+    ort.env.wasm.wasmPaths = runtimeRoot
     ort.env.wasm.numThreads = 1
     session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
     self.postMessage({ type: 'processor', value: 'CPU' })
@@ -56,7 +61,7 @@ self.onmessage = async ({ data }) => {
   if (active) return
   active = true
   try {
-    if (!session) await initialize()
+    if (!session) await initialize(data.manifest)
     const start = performance.now()
     pyodide.FS.writeFile('/work/input', new Uint8Array(data.image))
     const dimensions = JSON.parse(pyodide.runPython('prepare_input()'))
@@ -70,8 +75,8 @@ self.onmessage = async ({ data }) => {
     } catch (error) {
       if (!usingGPU) throw error
       await session.release()
-      ort = await import('/device-runtime/ort.wasm.min.mjs')
-      ort.env.wasm.wasmPaths = '/device-runtime/'
+      ort = await import(runtimeRoot + 'ort.wasm.min.mjs')
+      ort.env.wasm.wasmPaths = runtimeRoot
       ort.env.wasm.numThreads = 1
       const model = await runtimeCache.match('/__device_model__')
       session = await ort.InferenceSession.create(await model.arrayBuffer(), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
