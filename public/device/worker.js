@@ -84,8 +84,10 @@ self.onmessage = async ({ data }) => {
     pyodide.globals.set('browser_output', output.data)
     pyodide.globals.set('browser_shape', output.dims)
     pyodide.globals.set('browser_severity', data.severity)
+    pyodide.globals.set('browser_confidence', data.conf_threshold ?? 0.45)
+    pyodide.globals.set('browser_soft_edge', data.seg_soft ?? 8)
     pyodide.globals.set('browser_progress', (percent, title) => progress(30 + percent * 0.65, title))
-    const record = JSON.parse(pyodide.runPython('finish_input(browser_output, browser_shape, browser_severity, browser_progress)'))
+    const record = JSON.parse(pyodide.runPython('finish_input(browser_output, browser_shape, browser_severity, browser_progress, browser_confidence, browser_soft_edge)'))
     record.metrics.inference_ms = performance.now() - start
     record.width = dimensions.width
     record.height = dimensions.height

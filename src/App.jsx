@@ -6,6 +6,7 @@ import { BulkProvider } from './lib/BulkContext'
 import { AnalysisProvider } from './lib/AnalysisContext'
 import { isApiConfigured } from './lib/api'
 import { ConnectionNotice } from './components/ui/ConnectionNotice'
+import { useProcessingMode } from './device/mode'
 // The login page is where everyone lands, so it stays in the main bundle.
 import LoginPage from './pages/LoginPage'
 
@@ -23,7 +24,6 @@ const HistoryPage        = lazy(() => import('./pages/HistoryPage'))
 const DemoPage           = lazy(() => import('./pages/DemoPage'))
 const AboutPage          = lazy(() => import('./pages/AboutPage'))
 const AccountPage        = lazy(() => import('./pages/AccountPage'))
-const DevicePage         = lazy(() => import('./pages/DevicePage'))
 // LegalPages exports two named components rather than a default one.
 const PrivacyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPage })))
 const TermsPage   = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })))
@@ -38,6 +38,10 @@ function PageLoading() {
 
 function AuthGuard({ children }) {
   const { session, loading } = useAuth()
+  const mode = useProcessingMode()
+  const location = useLocation()
+  // Local workspace access grants no cloud session or server permissions.
+  if (mode === 'device' && location.pathname !== '/demo') return children
 
   if (loading) {
     return (
@@ -67,7 +71,7 @@ function AppRoutes() {
     <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/" element={<LoginPage />} />
-      <Route path="/device" element={<DevicePage />} />
+      <Route path="/device" element={<Navigate to="/account" replace />} />
       <Route path="/register" element={<RegisterPage />} />
       {/* Both are public: a locked-out user has no session by definition. */}
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -128,17 +132,22 @@ function DevModeBanner() {
 }
 
 export default function App() {
+  const mode = useProcessingMode()
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <ConnectionNotice />
-      <ToastProvider>
-        <BulkProvider>
-          <AnalysisProvider>
-            <DevModeBanner />
-            <AppRoutes />
-          </AnalysisProvider>
-        </BulkProvider>
-      </ToastProvider>
+      <div className="h-dvh flex flex-col overflow-hidden">
+        <ConnectionNotice />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <ToastProvider>
+            <BulkProvider key={mode}>
+              <AnalysisProvider>
+                <DevModeBanner />
+                <AppRoutes />
+              </AnalysisProvider>
+            </BulkProvider>
+          </ToastProvider>
+        </div>
+      </div>
     </BrowserRouter>
   )
 }

@@ -30,6 +30,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
   const [result, setResult] = useState(null)
   const [delta, setDelta] = useState(null)
   const [upload, setUpload] = useState(null)
+  const [deviceProgress, setDeviceProgress] = useState(null)
   const abortRef = useRef(null)
   const elapsedRef = useRef(null)
   const prevMetricsRef = useRef(null)
@@ -47,6 +48,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
     setElapsed(0)
     setDelta(null)
     setUpload(null)
+    setDeviceProgress(null)
     prevMetricsRef.current = null
   }, [])
 
@@ -58,6 +60,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
     setError(null)
     setElapsed(0)
     setDelta(null)
+    setDeviceProgress(null)
     setUpload({ loaded: 0, total: file.size, percent: 0 })
 
     if (!keepResult) {
@@ -69,6 +72,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
     try {
       const job = await processImage(toProcessArgs(file, settings), {
         signal: controller.signal, onUploadProgress: setUpload,
+        onDeviceProgress: progress => { setUpload(null); setDeviceProgress(progress) },
       })
       const prev = keepResult ? prevMetricsRef.current : null
       setResult(job)
@@ -94,7 +98,7 @@ export function useImageAnalysis({ onSuccess } = {}) {
     file, setFile,
     settings, setSettings,
     processing, elapsed, error, setError,
-    upload, cancel: () => abortRef.current?.abort(),
+    upload, deviceProgress, cancel: () => abortRef.current?.abort(),
     result,
     delta,
     stageLabel: stageLabelForElapsed(elapsed),

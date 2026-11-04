@@ -16,6 +16,8 @@ export function uploadState(event) {
 }
 
 export function processErrorMessage(err) {
+  if (err?.code === 'ERR_DEVICE') return err.message
+  if (err?.code === 'ERR_CANCELED' && err.device) return 'Device processing cancelled. Your image is still selected.'
   if (err?.code === 'ERR_CANCELED') return 'Request cancelled. Check Storage before retrying if the upload finished.'
   if (err?.code === 'ERR_OFFLINE') return 'You are offline. Keep this tab open to retain the selected image, then reconnect and try again.'
   if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') {
