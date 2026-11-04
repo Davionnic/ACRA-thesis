@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '../ui/Button'
 import { Skeleton } from '../ui/Skeleton'
+import { ProcessingStatus } from '../upload/ProcessingStatus'
 import { engineReady, getManifest, prepareEngine, removeEngine } from '../../device/engine'
 import { stopDeviceEngine } from '../../device/jobs'
 import { setProcessingMode, useProcessingMode } from '../../device/mode'
@@ -68,15 +69,11 @@ export function OfflineSettings({ signedIn }) {
         <span aria-hidden="true" className="pointer-events-none relative h-6 w-11 rounded-full border border-border-default bg-bg-elevated peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:h-4 after:w-4 after:rounded-full after:bg-text-secondary after:transition-transform peer-checked:after:translate-x-5 peer-checked:after:bg-white" />
       </span>
     </label>
-    <p className="text-sm text-text-secondary">Online uses the ACRA server. Offline uses this device's processor with the same Single analyze and Bulk screens. Turning Offline on for the first time prepares this device with a download of about {megabytes || '200'} MB.</p>
-    {!manifest && !error
+    <p className="text-sm text-text-secondary">Online uses the ACRA server. Offline modes this device's processor with the same Single analyze and Bulk screens. Turning Offline on for the first time prepares this device with a download of about {megabytes || '200'} MB.</p>
+    {busy ? <ProcessingStatus preparationProgress={progress} onCancel={() => controller.current?.abort()} /> : !manifest && !error
       ? <div role="status" aria-label="Checking offline availability"><Skeleton className="h-5 w-40" /></div>
-      : <p className="text-sm font-medium text-text-primary" role="status">{busy ? `Preparing offline use · ${progress}%` : ready ? 'Offline ready' : 'Offline engine not prepared'}</p>}
-    <div className="flex flex-wrap gap-3">
-      {busy && <Button variant="secondary" onClick={() => controller.current?.abort()}>Cancel download</Button>}
-      {ready && <Button variant="secondary" onClick={remove} disabled={busy || processing}>Remove offline engine</Button>}
-    </div>
-    {busy && <progress className="w-full accent-primary" max="100" value={progress} aria-label="Offline preparation" />}
+      : <p className="text-sm font-medium text-text-primary" role="status">{ready ? 'Offline ready' : 'Offline engine not prepared'}</p>}
+    {ready && <Button variant="secondary" onClick={remove} disabled={busy || processing}>Remove offline engine</Button>}
     <p className="text-xs text-text-muted">Storage shows the selected location. Offline results stay in this browser profile, accessible to anyone using it. They expire after 24 hours, with cleanup when ACRA checks storage. Clearing site data removes them and the engine.</p>
     {!signedIn && <p className="text-sm text-text-secondary">Sign in online to prepare or update the engine. Prepared devices can keep processing offline.</p>}
     {error && <p role="alert" className="text-sm text-fail break-words">{error}</p>}

@@ -1,5 +1,11 @@
 # TODO
 
+## Offline mode preparation loader, 4 November 2026
+
+- [x] Rename visible Offline use wording to Offline mode and reuse the themed progress panel for preparation.
+- [x] Pass 99 tests, full lint and the production build. Verify measured progress, cancellation, retry and activation in both themes at 1440px and 375px using the real model through a test download fixture.
+- [ ] Publish and verify the live preparation loader.
+
 ## Theme visibility and loading, 4 November 2026
 
 - [x] Remove the persistent device-processing notice. Apply the saved theme on direct public-page entry.
@@ -7,7 +13,7 @@
 - [x] Restyle the processing indicator and enable real skeleton animation with reduced-motion support. Add structured dashboard, Storage, Account and route-loading placeholders.
 - [x] Restyle the existing four team profiles using circular portraits and centered cards. Preserve their names, roles, contact addresses and order.
 - [x] Check 798 rendered text elements across both themes with zero measured contrast failures. Add palette and loading regression tests.
-- [ ] Publish and verify the production copy.
+- [x] Publish at commit 1666f0d and verify 770 live text checks with zero measured contrast failures. Evidence output/theme-visibility/LIVE_AUDIT.json in John's workspace.
 
 ## Offline processing in the existing screens, 4 November 2026
 
@@ -18,7 +24,7 @@
 
 ## In Progress
 
-- Theme visibility and loading verification and deployment. Training remains stopped.
+- Offline preparation loader verification and deployment. Training remains stopped.
 
 ## Zeref Tasks
 
