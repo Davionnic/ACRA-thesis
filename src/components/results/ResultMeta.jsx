@@ -15,7 +15,7 @@ export function ResultMeta({ fileName, settings }) {
           {fileName}
         </span>
       )}
-      <span className="px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-primary">
+      <span className="px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-link">
         {subtype}{sev != null ? ` · ${sev}` : ''}
       </span>
     </div>
@@ -34,7 +34,7 @@ export function MetricDeltaBanner({ delta }) {
       <span className="font-medium text-text-primary">vs previous run</span>
       {items.map(({ key, label, value, digits, suffix = '' }) => {
         const sign = value > 0.0005 ? '+' : value < -0.0005 ? '' : '±'
-        const color = value > 0.0005 ? 'text-emerald-400' : value < -0.0005 ? 'text-orange-300' : 'text-text-muted'
+        const color = value > 0.0005 ? 'text-positive' : value < -0.0005 ? 'text-fail' : 'text-text-muted'
         return (
           <span key={key} className={`font-mono ${color}`}>
             {label} {sign}{Math.abs(value).toFixed(digits)}{suffix}

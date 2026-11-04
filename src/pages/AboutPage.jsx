@@ -46,18 +46,10 @@ const TEAM = [
   },
 ]
 
-// Laid out after the team poster: portrait inside a thin outlined square, then
-// the ROLE in small caps above the name, then the name. The poster lets the
-// head break out above the frame -- that needs cut-out portraits with a
-// transparent background, and these source photos have solid backdrops, so the
-// portrait sits inside the frame instead. Same structure, honest materials.
 function PersonCard({ name, role, email, photo }) {
   return (
-    <li className="flex flex-col gap-3">
-      {/* Capped rather than filling the grid cell: at full column width these
-          render ~230px, which is bigger than a headshot needs and makes the
-          section dominate the page. */}
-      <div className="relative w-full max-w-[150px] border border-border-strong/70 p-1.5">
+    <li className="flex flex-col items-center rounded-xl border border-border-default bg-bg-surface px-5 py-7 text-center shadow-sm">
+      <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border border-border-default bg-bg-elevated">
         <img
           src={photo}
           alt={`Portrait of ${name}`}
@@ -65,18 +57,16 @@ function PersonCard({ name, role, email, photo }) {
           height={400}
           loading="lazy"
           decoding="async"
-          className="w-full aspect-square object-cover"
+          className="h-full w-full object-cover"
         />
       </div>
 
-      <div className="flex flex-col gap-1">
-        <p className="font-heading text-xs font-bold uppercase tracking-wide text-primary leading-tight text-balance">
-          {role}
-        </p>
-        <p className="text-sm text-text-primary leading-snug">{name}</p>
+      <div className="mt-5 flex flex-1 flex-col items-center gap-2">
+        <h3 className="font-heading text-base font-semibold text-text-primary leading-snug">{name}</h3>
+        <p className="text-xs text-text-muted leading-relaxed text-balance">{role}</p>
         <a
           href={`mailto:${email}`}
-          className="text-xs text-text-muted hover:text-primary underline underline-offset-2 break-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mt-auto pt-3 text-xs text-link hover:underline underline-offset-4 break-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {email}
         </a>
@@ -124,11 +114,12 @@ export default function AboutPage() {
         </P>
       </Section>
 
-      <section className="flex flex-col gap-5">
-        <h2 className="font-heading text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-text-primary">
-          Team ACRA
-        </h2>
-        <ul className="grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-4">
+      <section className="flex flex-col gap-5" aria-labelledby="team-heading">
+        <div>
+          <h2 id="team-heading" className="font-heading text-xl font-bold text-text-primary">The team behind ACRA</h2>
+          <p className="mt-2 text-sm text-text-muted">Computer Science students, Our Lady of Fatima University</p>
+        </div>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {TEAM.map((p) => <PersonCard key={p.email} {...p} />)}
         </ul>
       </section>

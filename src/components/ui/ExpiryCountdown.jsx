@@ -67,13 +67,13 @@ export function ExpiryCountdown({ expiresAt }) {
     colorClass = 'text-text-muted'
   } else if (totalSeconds > 3600) {
     text = `Expires in ${h}h ${m}m - download soon`
-    colorClass = 'text-amber-400'
+    colorClass = 'text-warning'
   } else if (totalSeconds > 120) {
     text = `Expires in ${m}m ${s}s`
-    colorClass = 'text-amber-400'
+    colorClass = 'text-warning'
   } else {
     text = `Expires in ${s}s`
-    colorClass = 'text-orange-400'
+    colorClass = 'text-fail'
   }
 
   return (
@@ -99,10 +99,10 @@ export function ExpiryWarningBanner({ expiresAt, downloadUrl, downloadName }) {
     : ''
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-warning text-sm">
       <Clock size={16} className="shrink-0" aria-hidden="true" />
       <p className="flex-1 min-w-0">
-        Images expire in <strong className="text-amber-100">{label}</strong>. Download now to keep a copy.
+        Images expire in <strong className="text-warning">{label}</strong>. Download now to keep a copy.
       </p>
       {downloadUrl && (
         /* Button, not <a download>: the file lives on Supabase, a different
@@ -111,7 +111,7 @@ export function ExpiryWarningBanner({ expiresAt, downloadUrl, downloadName }) {
         <button
           type="button"
           onClick={() => downloadFile(downloadUrl, downloadName || 'acra-corrected.jpg').catch(() => {})}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-100 text-xs font-medium hover:bg-amber-500/30 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-warning text-xs font-medium hover:bg-amber-500/30 transition-colors"
         >
           <Download size={13} aria-hidden="true" />
           Download now

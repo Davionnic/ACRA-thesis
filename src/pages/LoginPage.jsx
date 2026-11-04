@@ -197,7 +197,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleResend}
                   disabled={resending || resendWait > 0}
-                  className="underline text-primary hover:text-primary-hover disabled:opacity-60 disabled:no-underline"
+                  className="underline text-link hover:text-link disabled:opacity-60 disabled:no-underline"
                 >
                   {resending
                     ? 'Sending…'
@@ -211,7 +211,7 @@ export default function LoginPage() {
             <div className="flex justify-end -mt-1">
               <Link
                 to="/forgot-password"
-                className="text-sm text-text-muted hover:text-primary transition-colors"
+                className="text-sm text-text-muted hover:text-link transition-colors"
               >
                 Forgot password?
               </Link>
@@ -234,11 +234,11 @@ export default function LoginPage() {
           </Button>
 
             {deviceReady && <p className="text-sm text-center text-text-muted mt-6">
-              <button type="button" className="text-primary hover:text-primary-hover underline underline-offset-4 min-h-11" onClick={() => { setProcessingMode('device'); navigate('/dashboard') }}>Continue on this device</button>
+              <button type="button" className="text-link hover:text-link underline underline-offset-4 min-h-11" onClick={() => { setProcessingMode('device'); navigate('/dashboard') }}>Continue on this device</button>
             </p>}
           <p className="text-sm text-center text-text-muted mt-6">
             Don't have an account?{' '}
-            <Link to="/register" className="text-primary hover:text-primary-hover transition-colors">
+            <Link to="/register" className="text-link hover:text-link transition-colors">
               Register
             </Link>
           </p>

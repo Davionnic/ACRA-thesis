@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useId, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize2, X, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
-import { CLASS_COLORS } from '../../components/results/BoundingBoxCanvas'
+import { CLASS_COLORS, annotationTextColor } from '../../lib/annotationColors'
 
 function useViewportFit(natSize, open) {
   const [viewport, setViewport] = useState(() => ({
@@ -183,7 +183,7 @@ export function ImageViewer({
           >
             <ZoomOut size={18} />
           </button>
-          <span className="font-mono text-xs text-white/60 w-12 text-center select-none tabular-nums">
+          <span className="font-mono text-xs text-white w-12 text-center select-none tabular-nums">
             {(zoom * 100).toFixed(0)}%
           </span>
           <button
@@ -204,9 +204,9 @@ export function ImageViewer({
             <RotateCcw size={16} />
           </button>
           {simulated && (
-            <span className="text-[10px] font-mono text-white/40 ml-1.5 truncate">CVD sim</span>
+            <span className="text-[10px] font-mono text-white ml-1.5 truncate">CVD sim</span>
           )}
-          <span className="text-xs text-white/30 ml-2 hidden sm:inline">scroll to zoom · drag to pan · Esc to close</span>
+          <span className="text-xs text-white ml-2 hidden sm:inline">scroll to zoom · drag to pan · Esc to close</span>
         </div>
         <button
           type="button"
@@ -279,7 +279,7 @@ export function ImageViewer({
                     {label && (
                       <text
                         x={box.x1 + 4} y={chipY + 13}
-                        fill="white" fontSize={12}
+                        fill={annotationTextColor(color)} fontSize={12}
                         fontFamily='"Fira Code", monospace'
                         paintOrder="stroke"
                         stroke={color} strokeWidth={3} strokeLinejoin="round"

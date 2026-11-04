@@ -24,10 +24,10 @@ export function SkeletonText({ lines = 3, className = '' }) {
   )
 }
 
-export function SkeletonCard({ className = '' }) {
+export function SkeletonCard({ className = '', compact = false }) {
   return (
     <div className={`bg-bg-surface border border-border-default rounded-lg p-4 ${className}`} aria-hidden="true">
-      <Skeleton className="h-40 w-full mb-4" />
+      <Skeleton className={`${compact ? 'h-28' : 'h-36'} w-full mb-4`} />
       <SkeletonText lines={2} />
     </div>
   )

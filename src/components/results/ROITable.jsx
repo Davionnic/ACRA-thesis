@@ -2,13 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { Badge } from '../ui/Badge'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 
-const CLASS_COLORS = {
-  'roi-object': '#3B82F6',
-  'roi-text': '#F59E0B',
-  'roi-color': '#EF4444',
-  'roi-symbol': '#22C55E',
-  'exclude-person': '#6B7280',
-}
+import { CLASS_COLORS } from '../../lib/annotationColors'
 
 function SortButton({ field, current, direction, onSort, children }) {
   const active = current === field

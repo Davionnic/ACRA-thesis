@@ -182,7 +182,7 @@ export function CompareSlider({
               className={[
                 'pressable px-2.5 py-1 rounded-md text-xs font-medium',
                 pair === opt.id
-                  ? 'bg-primary/15 text-primary'
+                  ? 'bg-primary/15 text-link'
                   : 'text-text-muted hover:text-text-primary',
               ].join(' ')}
             >
@@ -251,10 +251,10 @@ export function CompareSlider({
           </div>
         </div>
 
-        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white/80 font-mono pointer-events-none">
+        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white font-mono pointer-events-none">
           {beforeLabel}{simulated ? ' · CVD' : ''}
         </span>
-        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white/80 font-mono pointer-events-none">
+        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white font-mono pointer-events-none">
           {afterLabel}{simulated ? ' · CVD' : ''}
         </span>
       </div>

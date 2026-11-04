@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
+import { SkeletonCard } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
@@ -270,9 +271,9 @@ export default function HistoryPage() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true" aria-label="Loading stored results">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="bg-bg-surface border border-border-default rounded-lg h-48 animate-pulse" aria-hidden="true" />
+              <SkeletonCard key={i} />
             ))}
           </div>
         ) : filtered.length === 0 && jobs.length === 0 ? (
@@ -281,15 +282,15 @@ export default function HistoryPage() {
             <p className="font-medium text-text-secondary">No analysis history</p>
             <p className="text-sm text-text-muted">Start with a single image on the Dashboard, or a bulk batch</p>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-link hover:text-link transition-colors">
                 <ScanSearch size={15} aria-hidden="true" />
                 Single analyze
               </Link>
-              <Link to="/bulk" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+              <Link to="/bulk" className="flex items-center gap-2 text-sm text-link hover:text-link transition-colors">
                 <Layers size={15} aria-hidden="true" />
                 Bulk Processing
               </Link>
-              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors">
+              <Link to="/dashboard" className="flex items-center gap-2 text-sm text-link hover:text-link transition-colors">
                 <LayoutDashboard size={15} aria-hidden="true" />
                 Dashboard
               </Link>
@@ -350,7 +351,7 @@ function FilterGroup({ label, value, onChange, options }) {
           className={[
             'px-3 py-1.5 rounded-md text-xs font-medium transition-colors duration-150',
             value === opt.value
-              ? 'bg-primary/15 text-primary border border-primary/25'
+              ? 'bg-primary/15 text-link border border-primary/25'
               : 'text-text-muted hover:text-text-primary',
           ].join(' ')}
           aria-pressed={value === opt.value}
