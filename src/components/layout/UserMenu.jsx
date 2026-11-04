@@ -58,7 +58,7 @@ export function UserMenu({ email, initial, compact = false }) {
       >
         <span
           className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center text-[10px] font-bold text-white select-none"
-          style={{ background: 'linear-gradient(135deg, rgb(var(--primary)) 0%, rgb(14,120,152) 100%)' }}
+          style={{ background: 'linear-gradient(135deg, rgb(var(--button-primary)) 0%, rgb(14,120,152) 100%)' }}
           aria-hidden="true"
         >
           {initial}

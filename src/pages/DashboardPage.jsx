@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
+import { Skeleton, SkeletonCard } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { UploadZone } from '../components/upload/UploadZone'
 import { CVDControls } from '../components/upload/CVDControls'
@@ -98,7 +99,11 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {!jobsLoading && (
+        {jobsLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-busy="true" aria-label="Loading overview">
+            {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24" />)}
+          </div>
+        ) : (
           <div className="animate-slide-up stagger-2">
             <StatsPanel jobs={jobs} />
           </div>
@@ -133,14 +138,14 @@ export default function DashboardPage() {
                   {processing && <ProcessingStatus elapsed={elapsed} upload={upload} deviceProgress={deviceProgress} onCancel={cancel} />}
 
                   {error && (
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/30 text-orange-300 text-sm">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/30 text-fail text-sm">
                       <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
                       <div className="flex-1">
                         <p>{error}</p>
                         <button
                           type="button"
                           onClick={() => setError(null)}
-                          className="underline mt-1 text-orange-400 hover:text-orange-300"
+                          className="underline mt-1 text-fail hover:text-fail"
                         >
                           Try again
                         </button>
@@ -257,16 +262,16 @@ export default function DashboardPage() {
               <p className="text-xs text-text-muted mt-0.5 ml-3">Last 24 hours</p>
             </div>
             {jobs.length > 4 && (
-              <Link to="/history" className="text-sm text-primary hover:text-primary-hover transition-colors">
+              <Link to="/history" className="text-sm text-link hover:text-link transition-colors">
                 View all
               </Link>
             )}
           </div>
 
           {jobsLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-busy="true" aria-label="Loading recent analyses">
               {[1, 2].map((i) => (
-                <div key={i} className="rounded-lg h-48 animate-pulse" style={{ background: 'rgba(255,255,255,0.04)' }} aria-hidden="true" />
+                <SkeletonCard key={i} compact />
               ))}
             </div>
           ) : recentJobs.length === 0 ? (

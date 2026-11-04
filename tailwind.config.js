@@ -47,6 +47,8 @@ export default {
         warning: 'rgb(var(--warning) / <alpha-value>)',
         info:    'rgb(var(--info)    / <alpha-value>)',
         neutral: 'rgb(var(--neutral) / <alpha-value>)',
+        deutan: 'rgb(var(--deutan) / <alpha-value>)',
+        positive: 'rgb(var(--positive) / <alpha-value>)',
         border: {
           subtle:  'rgb(var(--border-subtle)  / <alpha-value>)',
           default: 'rgb(var(--border-default) / <alpha-value>)',

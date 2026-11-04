@@ -4,10 +4,10 @@ import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from 'lucide-react'
 const ToastContext = createContext(null)
 
 const icons = {
-  success: <CheckCircle size={16} className="text-sky-400 shrink-0" />,
-  error: <AlertCircle size={16} className="text-orange-400 shrink-0" />,
-  warning: <AlertTriangle size={16} className="text-amber-400 shrink-0" />,
-  info: <Info size={16} className="text-indigo-400 shrink-0" />,
+  success: <CheckCircle size={16} className="text-pass shrink-0" />,
+  error: <AlertCircle size={16} className="text-fail shrink-0" />,
+  warning: <AlertTriangle size={16} className="text-warning shrink-0" />,
+  info: <Info size={16} className="text-info shrink-0" />,
 }
 
 // Semantic colour lives in the border + icon; the body is a frosted

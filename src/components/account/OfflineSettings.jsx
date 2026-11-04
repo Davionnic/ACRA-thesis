@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '../ui/Button'
+import { Skeleton } from '../ui/Skeleton'
 import { engineReady, getManifest, prepareEngine, removeEngine } from '../../device/engine'
 import { stopDeviceEngine } from '../../device/jobs'
 import { setProcessingMode, useProcessingMode } from '../../device/mode'
@@ -68,7 +69,9 @@ export function OfflineSettings({ signedIn }) {
       </span>
     </label>
     <p className="text-sm text-text-secondary">Online uses the ACRA server. Offline uses this device's processor with the same Single analyze and Bulk screens. Turning Offline on for the first time prepares this device with a download of about {megabytes || '200'} MB.</p>
-    <p className="text-sm font-medium text-text-primary" role="status">{busy ? `Preparing offline use · ${progress}%` : ready ? 'Offline ready' : 'Offline engine not prepared'}</p>
+    {!manifest && !error
+      ? <div role="status" aria-label="Checking offline availability"><Skeleton className="h-5 w-40" /></div>
+      : <p className="text-sm font-medium text-text-primary" role="status">{busy ? `Preparing offline use · ${progress}%` : ready ? 'Offline ready' : 'Offline engine not prepared'}</p>}
     <div className="flex flex-wrap gap-3">
       {busy && <Button variant="secondary" onClick={() => controller.current?.abort()}>Cancel download</Button>}
       {ready && <Button variant="secondary" onClick={remove} disabled={busy || processing}>Remove offline engine</Button>}

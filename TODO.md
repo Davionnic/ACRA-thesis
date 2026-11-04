@@ -1,15 +1,24 @@
 # TODO
 
+## Theme visibility and loading, 4 November 2026
+
+- [x] Remove the persistent device-processing notice. Apply the saved theme on direct public-page entry.
+- [x] Use theme-aware label and warning colors, readable annotation text and visible controls in light and dark modes.
+- [x] Restyle the processing indicator and enable real skeleton animation with reduced-motion support. Add structured dashboard, Storage, Account and route-loading placeholders.
+- [x] Restyle the existing four team profiles using circular portraits and centered cards. Preserve their names, roles, contact addresses and order.
+- [x] Check 798 rendered text elements across both themes with zero measured contrast failures. Add palette and loading regression tests.
+- [ ] Publish and verify the production copy.
+
 ## Offline processing in the existing screens, 4 November 2026
 
 - [x] Move engine preparation to the Account Settings Online/Offline toggle. Use the existing Single analyze, Bulk, Results and Storage screens for both locations.
 - [x] Pass 68 frontend tests and a production build. Browser checks process one image and a two-image batch after offline reload without a cloud session, reopen results, delete all three results and remove the engine. Model download uses an authenticated test fixture.
 - [x] Verify online/offline mode switching and keep phone navigation inside the 375 by 850 viewport. Full lint passes after excluding bundled runtime files.
-- [ ] Deploy and check the production copy.
+- [x] Deploy and check the production copy at commit 690ba46. Evidence output/browser-offline-test/EXISTING_UI_LIVE.json in John's workspace.
 
 ## In Progress
 
-- Offline UI verification and deployment. Training remains stopped.
+- Theme visibility and loading verification and deployment. Training remains stopped.
 
 ## Zeref Tasks
 

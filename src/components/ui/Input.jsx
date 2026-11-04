@@ -42,7 +42,7 @@ export function Input({
             'focus:border-primary focus:ring-1 focus:ring-primary',
             error
               ? 'border-fail/60 focus:border-fail focus:ring-fail'
-              : 'border-border-default',
+              : 'border-border-strong',
             isPassword ? 'pr-10' : '',
           ]
             .filter(Boolean)
@@ -66,7 +66,7 @@ export function Input({
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-orange-300">
+        <p id={errorId} role="alert" className="text-xs text-fail">
           {error}
         </p>
       )}

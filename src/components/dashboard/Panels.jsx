@@ -93,7 +93,7 @@ export function CVDBreakdown({ jobs, title = 'CVD Type Breakdown' }) {
         <div className="flex h-7 rounded-lg overflow-hidden gap-px">
           {anomaly > 0 && (
             <div
-              className="flex items-center justify-center text-[10px] text-white font-semibold px-2"
+              className="flex items-center justify-center text-[10px] text-black font-semibold px-2"
               style={{ width: `${anomalyPct}%`, background: 'rgba(249,115,22,0.85)' }}
               title={`Deuteranomaly: ${anomaly}`}
             >
@@ -102,7 +102,7 @@ export function CVDBreakdown({ jobs, title = 'CVD Type Breakdown' }) {
           )}
           {anopia > 0 && (
             <div
-              className="flex-1 flex items-center justify-center text-[10px] text-white font-semibold px-2"
+              className="flex-1 flex items-center justify-center text-[10px] text-black font-semibold px-2"
               style={{ background: 'rgb(var(--primary))' }}
               title={`Deuteranopia: ${anopia}`}
             >

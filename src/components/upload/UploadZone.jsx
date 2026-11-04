@@ -119,7 +119,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
     return (
       <div className={['animate-fade-in border border-border-default rounded-lg overflow-hidden bg-bg-elevated', grow ? 'flex flex-col flex-1' : ''].join(' ')}>
         <div className="flex items-center gap-3 px-4 py-3 border-b border-border-default shrink-0">
-          <FileImage size={18} className="text-primary shrink-0" aria-hidden="true" />
+          <FileImage size={18} className="text-link shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-text-primary truncate">{file.name}</p>
             <p className="text-xs text-text-muted">{formatBytes(file.size)}</p>
@@ -197,11 +197,11 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         )}
         <div className={'shrink-0 ' + (dragging || busy ? '' : 'animate-float')}>
           {busy ? (
-            <Loader2 size={26} className="text-primary animate-spin" aria-hidden="true" />
+            <Loader2 size={26} className="text-link animate-spin" aria-hidden="true" />
           ) : (
             <UploadCloud
               size={26}
-              className={dragging ? 'text-primary' : 'text-text-muted'}
+              className={dragging ? 'text-link' : 'text-text-muted'}
               aria-hidden="true"
             />
           )}
@@ -271,7 +271,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
         tabIndex={-1}
       />
       {error && (
-        <p role="alert" className="text-xs text-orange-300 mt-2">
+        <p role="alert" className="text-xs text-fail mt-2">
           {error}
         </p>
       )}

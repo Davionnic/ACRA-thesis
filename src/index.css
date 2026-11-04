@@ -54,7 +54,7 @@
      --bg-base -- under the 4.5:1 WCAG AA floor for body text. Slate-400 gives
      6.20:1 and 7.78:1 without changing the palette's character. */
   --text-muted:     148 163 184;
-  --text-disabled:   71  85 105;
+  --text-disabled:  148 163 184;
 
   /* Panels that used to hardcode a dark gradient inline. Kept as tokens so the
      light theme can override them -- see the note in .light below. */
@@ -67,23 +67,26 @@
   --menu-hover: rgba(255,255,255,0.10);
 
   --primary:        6  148 185;
+  --button-primary: 4 106 134;
   --primary-hover: 12  120 152;
-  /* Link colour for TEXT specifically. In dark mode --primary sits at 5.65:1
-     against --bg-base, which clears the 4.5:1 WCAG AA floor for normal text,
-     so links reuse it. Light mode cannot -- see the override below. */
-  --link:           6  148 185;
+  /* Text also needs contrast on selected controls with a teal tint. */
+  --link:          34 211 238;
   --primary-glow:   6  148 185;
   --accent:        245 158  11;
 
-  --pass:    14  165 233;
-  --fail:    249 115  22;
-  --warning: 251 191  36;
-  --info:    129 140 248;
-  --neutral: 148 163 184;
+  --pass:    125 211 252;
+  --fail:    253 186 116;
+  --warning: 252 211 77;
+  --info:    165 180 252;
+  --neutral: 203 213 225;
+  --deutan:  216 180 254;
+  --positive: 110 231 183;
+  --skeleton-base: 38 54 80;
+  --skeleton-highlight: 51 65 85;
 
   --border-subtle:  30  41  59;
   --border-default: 51  65  85;
-  --border-strong:  71  85 105;
+  --border-strong: 100 116 139;
 
   /* Apple's motion vocabulary (WWDC 2018, "Designing Fluid Interfaces").
      --ease-spring is the iOS sheet curve: fast start, long graceful settle,
@@ -115,14 +118,10 @@
   --text-secondary: 51  65  85;
   /* 100 116 139 measured 4.34:1 on --bg-elevated, just under AA. */
   --text-muted:     71  85 105;
-  --text-disabled: 100 116 139;
+  --text-disabled:  71 85 105;
 
-  /* MEASURED: --primary (6 148 185) on white is 3.53:1 -- fine for a button or
-     an icon (3:1 UI floor) but BELOW the 4.5:1 AA floor for normal-size text.
-     Every link on the About and legal pages uses it, so light mode needed a
-     darker shade. 4 106 134 measures 6.16:1 on white. --primary itself is left
-     alone so buttons keep the brand colour. */
-  --link:            4 106 134;
+  /* Text uses a deeper teal so selected, tinted controls remain readable. */
+  --link:            3 95 121;
 
   /* THE light-mode legibility bug. The auth cards hardcoded the dark gradient
      inline, so switching to light flipped the text to near-black while the card
@@ -137,11 +136,20 @@
   --chrome-bg:     248 250 252;  /* = --bg-surface */
   --chrome-alpha:  0.78;
 
-  /* primary, accent, pass, fail, warning, info, neutral unchanged */
+  --pass:     12 74 110;
+  --fail:    154  52 18;
+  --warning: 146  64 14;
+  --info:     55  48 163;
+  --neutral:  51  65 85;
+  --deutan:  107  33 168;
+  --positive: 6  95 70;
+  --accent:  146  64 14;
+  --skeleton-base: 226 232 240;
+  --skeleton-highlight: 203 213 225;
 
   --border-subtle:  226 232 240;
   --border-default: 203 213 225;
-  --border-strong:  148 163 184;
+  --border-strong:  100 116 139;
 
   color-scheme: light;
 }
@@ -401,19 +409,34 @@ body::before {
 }
 
 /* ── Shimmer skeleton ────────────────────────────────────────────────────── */
+.processing-status {
+  background: linear-gradient(135deg, rgb(var(--primary) / 0.06), rgb(var(--bg-surface)) 65%);
+}
+.processing-track { height: 6px; background: rgb(var(--primary) / 0.16); }
+.processing-fill { background: rgb(var(--link)); transform-origin: left; transition: transform 220ms ease-out; }
+.processing-indeterminate { width: 36%; animation: processing-sweep 1.8s ease-in-out infinite; }
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes processing-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(390%); }
+}
 .shimmer {
   background: linear-gradient(
     90deg,
-    rgb(var(--bg-elevated)) 0%,
-    rgb(var(--bg-overlay))  50%,
-    rgb(var(--bg-elevated)) 100%
+    rgb(var(--skeleton-base)) 0%,
+    rgb(var(--skeleton-highlight)) 50%,
+    rgb(var(--skeleton-base)) 100%
   );
   background-size: 200% 100%;
   animation: shimmer 2s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer { animation: none; background: rgb(var(--bg-elevated)); }
+  .shimmer { animation: none; background: rgb(var(--skeleton-base)); }
+  .processing-indeterminate { animation: none; width: 100%; opacity: 0.6; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

@@ -13,7 +13,7 @@ const variants = {
   ghost:
     'pressable bg-transparent text-text-secondary hover:text-text-primary hover:bg-bg-elevated focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
   danger:
-    'pressable bg-fail/10 text-orange-300 border border-fail/30 hover:bg-fail/20 focus-visible:ring-2 focus-visible:ring-fail focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
+    'pressable bg-fail/10 text-fail border border-fail/30 hover:bg-fail/20 focus-visible:ring-2 focus-visible:ring-fail focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base disabled:opacity-50 disabled:cursor-not-allowed',
 }
 
 const sizes = {
@@ -35,8 +35,8 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      style={(variant === 'primary' && !disabled && !loading) ? {
-        background: 'linear-gradient(135deg, rgb(var(--primary)) 0%, rgb(14,120,152) 100%)',
+      style={variant === 'primary' ? {
+        background: 'linear-gradient(135deg, rgb(var(--button-primary)) 0%, rgb(14,120,152) 100%)',
       } : undefined}
       className={[
         'inline-flex items-center justify-center font-medium rounded-md outline-none',
