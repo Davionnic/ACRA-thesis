@@ -1,8 +1,9 @@
 import { supabase } from '../lib/supabase'
+import { ensureOfflineWorker } from './activation'
 
 export async function getManifest() {
   const response = await fetch('/device/manifest.json')
-  if (!response.ok) throw new Error('The offline engine could not be loaded. Reconnect and refresh ACRA.')
+  if (!response.ok) throw new Error('The offline engine could not be loaded. Reconnect and try enabling Offline mode again.')
   return response.json()
 }
 
@@ -40,21 +41,9 @@ async function download(url, expected, cache, key, signal, onBytes, headers = {}
 
 export async function prepareEngine(manifest, signal, onProgress) {
   if (!('serviceWorker' in navigator)) throw new Error('This browser cannot prepare offline mode.')
-  await navigator.serviceWorker.register('/sw.js')
-  const registration = await navigator.serviceWorker.ready
-  await new Promise((resolve, reject) => {
-    const channel = new MessageChannel()
-    const timer = setTimeout(() => {
-      channel.port1.close()
-      reject(new Error('Close all ACRA tabs, reopen this page online, and prepare offline mode again to finish the site update.'))
-    }, 3000)
-    channel.port1.onmessage = event => {
-      clearTimeout(timer); channel.port1.close()
-      if (event.data?.supported) resolve()
-      else reject(new Error('Reopen ACRA online to finish the site update.'))
-    }
-    registration.active.postMessage({ type: 'ACRA_DEVICE_SUPPORT' }, [channel.port2])
-  })
+  await ensureOfflineWorker(signal)
+  // Read the manifest controlled by the newly activated worker.
+  manifest = await getManifest()
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new Error('Sign in online once, then prepare offline mode in Account settings.')
@@ -74,11 +63,9 @@ export async function prepareEngine(manifest, signal, onProgress) {
   else await download(`${import.meta.env.VITE_API_URL}/device-engine`, manifest.model, cache, '/__device_model__', signal, update, { Authorization: `Bearer ${token}` })
   if (signal.aborted) throw new DOMException('Download cancelled', 'AbortError')
   await cache.put('/__device_ready__', new Response(manifest.version))
-  for (const name of await caches.keys()) {
-    if (name.startsWith('acra-engine-') && name !== `acra-engine-${manifest.version}`) await caches.delete(name)
-  }
   await navigator.storage?.persist?.()
   onProgress(100)
+  return manifest
 }
 
 export async function removeEngine() {

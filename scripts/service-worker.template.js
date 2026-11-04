@@ -5,25 +5,26 @@ const allowed = new Set(APP_ASSETS)
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'ACRA_DEVICE_SUPPORT') event.ports[0]?.postMessage({ supported: true })
+  if (event.data?.type === 'ACRA_ACTIVATE_UPDATE') event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_ASSETS)))
-  // Wait for old tabs to close instead of replacing code under an active upload.
+  event.waitUntil(caches.open(CACHE).then(async cache => {
+    await cache.addAll(APP_ASSETS)
+    await self.skipWaiting()
+  }))
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys()
-    await Promise.all(keys.filter((key) => key.startsWith('acra-public-') && key !== CACHE).map((key) => caches.delete(key)))
-    await self.clients.claim()
-  })())
+  // Older open tabs can still request their original code and engine files.
+  event.waitUntil(self.clients.claim())
 })
 
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Authorization')) return
+  const engineFile = url.pathname.match(/^\/device-runtime\/([a-f0-9]{16})\/(.+)$/)
   // Never intercept API requests, user images, authentication or account data.
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
@@ -35,6 +36,12 @@ self.addEventListener('fetch', (event) => {
       } catch { /* An offline navigation can still display the public app. */ }
       finally { clearTimeout(timer) }
       return (await caches.open(CACHE)).match('/')
+    })())
+  } else if (engineFile) {
+    event.respondWith((async () => {
+      const path = engineFile[2] === 'bridge.py' ? '/device/bridge.py' : `/device-runtime/${engineFile[2]}`
+      const saved = await (await caches.open(`acra-engine-${engineFile[1]}`)).match(path)
+      return saved || new Response('Offline engine file missing. Prepare Offline mode again.', { status: 503 })
     })())
   } else if (url.pathname.startsWith('/device-runtime/')) {
     event.respondWith((async () => {
@@ -48,10 +55,17 @@ self.addEventListener('fetch', (event) => {
       }
       return fetch(request)
     })())
-  } else if (allowed.has(url.pathname)) {
+  } else if (allowed.has(url.pathname) || url.pathname.startsWith('/assets/')) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE)
-      return (await cache.match(url.pathname)) || fetch(request)
+      const current = await cache.match(url.pathname)
+      if (current) return current
+      for (const name of await caches.keys()) {
+        if (!name.startsWith('acra-public-') || name === CACHE) continue
+        const saved = await (await caches.open(name)).match(url.pathname)
+        if (saved) return saved
+      }
+      return fetch(request)
     })())
   }
 })

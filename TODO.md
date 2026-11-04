@@ -1,10 +1,17 @@
 # TODO
 
+## In-place offline updates, 4 November 2026
+
+- [x] Activate completed worker updates automatically and wait for control handoff during preparation. Remove the close-tabs recovery requirement.
+- [x] Keep old public assets and versioned engine files available to open tabs and running jobs. Include worker template changes in the public cache version.
+- [x] Pass 108 tests, full lint and a production build. Verify two-tab legacy migration, selected-file preservation, cancel/retry, a real job surviving another update and processing after offline reload.
+- [ ] Deploy and verify preparation from an already-open production tab.
+
 ## Offline mode preparation loader, 4 November 2026
 
 - [x] Rename visible Offline use wording to Offline mode and reuse the themed progress panel for preparation.
 - [x] Pass 99 tests, full lint and the production build. Verify measured progress, cancellation, retry and activation in both themes at 1440px and 375px using the real model through a test download fixture.
-- [ ] Publish and verify the live preparation loader.
+- [x] Publish and verify the live preparation loader at commit 9b65a0a. Evidence output/theme-visibility/PREPARATION_LIVE.json in John's workspace.
 
 ## Theme visibility and loading, 4 November 2026
 
