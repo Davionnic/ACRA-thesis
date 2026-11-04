@@ -66,7 +66,7 @@ export async function processDeviceImage(args, { signal, onDeviceProgress } = {}
     onDeviceProgress?.({ percent: 0, title: 'Starting device processing' })
     if (!args.file || args.file.size > 10 * 1024 * 1024) throw deviceError('Choose an image under 10 MB.')
     if (args.cvd_type !== 'deutan') throw deviceError('On-device processing supports Deutan images.')
-    if (!await engineReady(await getManifest())) throw deviceError('Open Account settings and prepare offline use first.')
+    if (!await engineReady(await getManifest())) throw deviceError('Open Account settings and prepare offline mode first.')
     const image = await args.file.arrayBuffer()
     if (signal?.aborted) throw cancelled()
     worker ||= new Worker('/device/worker.js', { type: 'module' })

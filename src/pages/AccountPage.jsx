@@ -119,7 +119,7 @@ export default function AccountPage() {
 
         <div className="mt-9 flex flex-col gap-6">
 
-          <Section icon={ImageIcon} title="Offline use">
+          <Section icon={ImageIcon} title="Offline mode">
             <OfflineSettings signedIn={Boolean(session)} />
           </Section>
 

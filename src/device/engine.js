@@ -16,7 +16,7 @@ export async function engineReady(manifest) {
 
 async function download(url, expected, cache, key, signal, onBytes, headers = {}) {
   const response = await fetch(url, { headers, signal, cache: 'no-store' })
-  if (response.status === 401) throw new Error('Sign in online once, then prepare offline use in Account settings.')
+  if (response.status === 401) throw new Error('Sign in online once, then prepare offline mode in Account settings.')
   if (!response.ok) throw new Error('The offline download was interrupted. Reconnect and try again.')
   const reader = response.body.getReader()
   const chunks = []
@@ -39,14 +39,14 @@ async function download(url, expected, cache, key, signal, onBytes, headers = {}
 }
 
 export async function prepareEngine(manifest, signal, onProgress) {
-  if (!('serviceWorker' in navigator)) throw new Error('This browser cannot prepare offline use.')
+  if (!('serviceWorker' in navigator)) throw new Error('This browser cannot prepare offline mode.')
   await navigator.serviceWorker.register('/sw.js')
   const registration = await navigator.serviceWorker.ready
   await new Promise((resolve, reject) => {
     const channel = new MessageChannel()
     const timer = setTimeout(() => {
       channel.port1.close()
-      reject(new Error('Close all ACRA tabs, reopen this page online, and prepare offline use again to finish the site update.'))
+      reject(new Error('Close all ACRA tabs, reopen this page online, and prepare offline mode again to finish the site update.'))
     }, 3000)
     channel.port1.onmessage = event => {
       clearTimeout(timer); channel.port1.close()
@@ -57,7 +57,7 @@ export async function prepareEngine(manifest, signal, onProgress) {
   })
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
-  if (!token) throw new Error('Sign in online once, then prepare offline use in Account settings.')
+  if (!token) throw new Error('Sign in online once, then prepare offline mode in Account settings.')
   const cache = await caches.open(`acra-engine-${manifest.version}`)
   await cache.delete('/__device_ready__')
   const total = manifest.files.reduce((sum, file) => sum + file.bytes, manifest.model.bytes)
