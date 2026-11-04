@@ -43,6 +43,8 @@ const backendRevision = '887d45960abf8488b8bd2ee1ca598b5b00dd8a48'
 await save('pipeline.json', await readFile(new URL('src/device/deployed-pipeline.json', root)), 'df074d026947fb91b2803ca5afa8c9a26512bfc82efc298bcc59ac64b990986e')
 const bridge = await readFile(new URL('public/device/bridge.py', root))
 files.push({ path: '/device/bridge.py', bytes: bridge.length, sha256: digest(bridge) })
+const licenses = await readFile(new URL('public/device/licenses.txt', root))
+files.push({ path: '/device/licenses.txt', bytes: licenses.length, sha256: digest(licenses) })
 const version = digest(Buffer.from(JSON.stringify(files))).slice(0, 16)
 const manifest = { version, backendRevision, packages: ['numpy', 'scipy', 'pillow'], files,
   model: { bytes: 104103596, sha256: 'c490ef3fa87ce41d77aa36e17ae2ad7e0a4e47f3c5420cb4add22f42a4b1ae59' } }
