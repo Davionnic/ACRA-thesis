@@ -35,7 +35,7 @@ for (const name of packages) {
   }
   await save(item.file_name, bytes, item.sha256)
 }
-for (const name of ['ort.wasm.min.mjs', 'ort.webgpu.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) {
+for (const name of ['ort.wasm.min.mjs', 'ort.webgpu.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm']) {
   await save(name, await readFile(new URL(`node_modules/onnxruntime-web/dist/${name}`, root)))
 }
 // Pull only the numerical processing modules from the recorded deployed build.
