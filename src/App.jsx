@@ -23,6 +23,7 @@ const HistoryPage        = lazy(() => import('./pages/HistoryPage'))
 const DemoPage           = lazy(() => import('./pages/DemoPage'))
 const AboutPage          = lazy(() => import('./pages/AboutPage'))
 const AccountPage        = lazy(() => import('./pages/AccountPage'))
+const DevicePage         = lazy(() => import('./pages/DevicePage'))
 // LegalPages exports two named components rather than a default one.
 const PrivacyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPage })))
 const TermsPage   = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })))
@@ -66,6 +67,7 @@ function AppRoutes() {
     <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/" element={<LoginPage />} />
+      <Route path="/device" element={<DevicePage />} />
       <Route path="/register" element={<RegisterPage />} />
       {/* Both are public: a locked-out user has no session by definition. */}
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

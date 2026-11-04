@@ -14,7 +14,7 @@ export function ConnectionNotice() {
   if (online || ['127.0.0.1', 'localhost'].includes(window.location.hostname)) return null
   return (
     <div role="status" className="relative z-50 px-4 py-3 bg-bg-elevated border-b border-border-default text-sm text-text-primary">
-      You are offline. Processing and sign-in need a connection. Keep this tab open to retain selected images, then reconnect and retry.
+      You are offline. Prepared devices can process images in <a href="/device" className="underline">This device</a>. Cloud sign-in and cloud storage need a connection.
     </div>
   )
 }

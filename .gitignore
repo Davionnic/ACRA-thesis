@@ -9,6 +9,7 @@ lerna-debug.log*
 
 # Diagnostics
 node_modules
+public/device-runtime/
 dist
 dist-ssr
 *.local

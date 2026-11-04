@@ -89,6 +89,7 @@ export function AmbientBackground() {
 }
 
 const mainNavItems = [
+  { to: '/device', icon: LayoutDashboard, label: 'This device', short: 'Device' },
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', short: 'Home'    },
   { to: '/bulk',      icon: Layers,          label: 'Bulk',      short: 'Bulk'    },
   { to: '/history',   icon: Clock,           label: 'Storage',   short: 'Storage' },

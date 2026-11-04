@@ -226,6 +226,9 @@ export default function LoginPage() {
           </Button>
 
           <p className="text-sm text-center text-text-muted mt-6">
+            <Link to="/device" className="text-primary hover:text-primary-hover underline underline-offset-4">Use ACRA on this device</Link>
+          </p>
+          <p className="text-sm text-center text-text-muted mt-6">
             Don't have an account?{' '}
             <Link to="/register" className="text-primary hover:text-primary-hover transition-colors">
               Register

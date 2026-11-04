@@ -12,7 +12,7 @@ import { useSeo } from '../hooks/useSeo'
 //     in localStorage.
 // If any of that changes, this page changes with it. A policy that describes
 // behaviour the software does not have is worse than no policy.
-const LAST_UPDATED = '8 September 2026'
+const LAST_UPDATED = '4 November 2026'
 
 function List({ items }) {
   return (
@@ -49,8 +49,21 @@ export function PrivacyPage() {
         <P>
           ACRA needs an email address so you can have an account, and it needs the
           pictures you upload so it can process them. That is all it asks for.
-          Your images are deleted automatically about a day after you upload them.
+          Cloud images are deleted automatically about a day after upload.
           There are no cookies, no advertising, and no tracking scripts of any kind.
+        </P>
+      </Section>
+
+      <Section heading="Processing on this device">
+        <P>
+          The This device workspace downloads its processing engine during online
+          preparation, then processes selected images in your browser. It stores
+          image files, detections, settings and results in this browser profile.
+          Anyone using the same profile can open these results. Local results
+          expire after 24 hours and are deleted when ACRA next checks device storage.
+          You can delete individual results, delete all results or remove the engine.
+          Clearing site data also removes these saved files. Device results stay
+          separate from your cloud account.
         </P>
       </Section>
 
