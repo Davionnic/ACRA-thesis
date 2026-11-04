@@ -41,8 +41,8 @@ export function OfflineSettings({ signedIn }) {
     setError(''); setBusy(true); setProgress(0)
     controller.current = new AbortController()
     try {
-      await prepareEngine(manifest, controller.current.signal, value => { if (mounted.current) setProgress(value) })
-      if (mounted.current) { setReady(true); setProcessingMode('device') }
+      const prepared = await prepareEngine(manifest, controller.current.signal, value => { if (mounted.current) setProgress(value) })
+      if (mounted.current) { setManifest(prepared); setReady(true); setProcessingMode('device') }
     } catch (err) {
       if (mounted.current) setError(err.name === 'AbortError' ? 'Preparation cancelled. You can resume the download.' : err.message)
     } finally { if (mounted.current) setBusy(false) }
