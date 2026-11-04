@@ -1,5 +1,5 @@
 {
-  "version": "11c7eb2849005130",
+  "version": "d4a07291a1d0c30f",
   "backendRevision": "887d45960abf8488b8bd2ee1ca598b5b00dd8a48",
   "packages": [
     "numpy",
@@ -89,8 +89,8 @@
     },
     {
       "path": "/device/bridge.py",
-      "bytes": 4276,
-      "sha256": "06635d26904810bf997d5a2e54b75882a3eaecd4f6681013ac4d7b5212ccd2f2"
+      "bytes": 4334,
+      "sha256": "e09ff32f4e9b174a5cdf8975a5cc33945c9981d21be601c53aae4b369bb6098b"
     },
     {
       "path": "/device/licenses.txt",

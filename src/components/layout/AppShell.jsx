@@ -89,7 +89,6 @@ export function AmbientBackground() {
 }
 
 const mainNavItems = [
-  { to: '/device', icon: LayoutDashboard, label: 'This device', short: 'Device' },
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', short: 'Home'    },
   { to: '/bulk',      icon: Layers,          label: 'Bulk',      short: 'Bulk'    },
   { to: '/history',   icon: Clock,           label: 'Storage',   short: 'Storage' },
@@ -182,7 +181,7 @@ export function AppShell({ children }) {
   const allNavItems = [...mainNavItems, ...toolNavItems]
 
   return (
-    <div className="flex flex-col h-dvh overflow-hidden bg-bg-base">
+      <div className="flex flex-col h-full overflow-hidden bg-bg-base">
 
       {/* ── Background layer (blobs + cursor glow) ─────────────────────── */}
       <AmbientBackground />

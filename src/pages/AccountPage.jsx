@@ -10,6 +10,8 @@ import { ChangePasswordForm } from '../components/account/ChangePasswordForm'
 import { deleteAccount, deleteJob, getJobs } from '../lib/api'
 import { AmbientBackground } from '../components/layout/AppShell'
 import { SiteFooter } from '../components/layout/SiteFooter'
+import { OfflineSettings } from '../components/account/OfflineSettings'
+import { useProcessingMode } from '../device/mode'
 
 // The phrase you have to type to arm deletion. Long enough that it cannot be
 // hit by accident, and it says what you are agreeing to rather than being a
@@ -39,6 +41,7 @@ function Section({ icon: Icon, title, sub, children, danger = false }) {
 }
 
 export default function AccountPage() {
+  const mode = useProcessingMode()
   const { session, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
@@ -115,6 +118,11 @@ export default function AccountPage() {
 
         <div className="mt-9 flex flex-col gap-6">
 
+          <Section icon={ImageIcon} title="Offline use">
+            <OfflineSettings signedIn={Boolean(session)} />
+          </Section>
+
+          {session && <>
           <Section icon={Mail} title="Sign-in details">
             <dl className="grid gap-4 sm:grid-cols-2 text-sm">
               <div>
@@ -175,11 +183,12 @@ export default function AccountPage() {
           >
             <ChangePasswordForm />
           </Section>
+          </>}
 
           <Section
             icon={ImageIcon}
-            title="Your images"
-            sub="Everything you upload is deleted automatically 24 hours after it is processed."
+            title={mode === 'device' ? 'Images on this device' : 'Your images'}
+            sub={mode === 'device' ? 'Device results expire after 24 hours and are removed when ACRA checks storage.' : 'Everything you upload is deleted automatically 24 hours after it is processed.'}
           >
             <p className="text-sm">
               {jobs === null
@@ -208,7 +217,7 @@ export default function AccountPage() {
             </p>
           </Section>
 
-          <Section
+          {session && <Section
             icon={AlertTriangle}
             title="Delete this account"
             danger
@@ -235,7 +244,7 @@ export default function AccountPage() {
                 {busy ? 'Deleting…' : 'Permanently delete my account'}
               </Button>
             </div>
-          </Section>
+          </Section>}
         </div>
 
         <SiteFooter />

@@ -83,12 +83,12 @@ def prepare_input():
     return json.dumps({'width': w, 'height': h})
 
 
-def finish_input(raw_values, shape, severity, progress):
+def finish_input(raw_values, shape, severity, progress, confidence=0.45, soft_edge=8.0):
     global raw_output
     raw_output = np.asarray(raw_values.to_py(), dtype=np.float32).reshape(shape.to_py())
     corrected, raw = pipeline.run_full_pipeline(
         original, float(severity), 'deutan', seg_model='browser-v124',
-        seg_conf=0.45, seg_soft=8.0, max_proc_pixels=1_500_000,
+        seg_conf=float(confidence), seg_soft=float(soft_edge), max_proc_pixels=1_500_000,
         progress_callback=lambda percent, title, detail: progress(percent, title),
     )
     boxes = raw['yolo_boxes']

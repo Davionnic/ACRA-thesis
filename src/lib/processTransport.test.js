@@ -1,6 +1,12 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 
 vi.mock('./supabase', () => ({ supabase: null, SUPABASE_CONFIGURED: false }))
+vi.mock('../device/jobs', () => ({
+  processDeviceImage: vi.fn(async () => ({ job_id: 'device-local' })),
+  getDeviceJobs: vi.fn(async () => [{ job_id: 'device-local' }]),
+  getDeviceJob: vi.fn(async () => ({ job_id: 'device-local' })),
+  deleteDeviceJob: vi.fn(async () => {}),
+}))
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetModules() })
 
 async function processingApi(online = true) {
@@ -20,6 +26,15 @@ async function processingApi(online = true) {
 }
 
 describe('process upload transport', () => {
+  it('routes offline mode through the device engine and local Storage without an upload', async () => {
+    const api = await processingApi(false)
+    vi.stubGlobal('localStorage', { getItem: key => key === 'acra-processing-mode' ? 'device' : null })
+    expect(await api.processImage({})).toEqual({ job_id: 'device-local' })
+    expect(await api.getJobs()).toEqual([{ job_id: 'device-local' }])
+    expect(await api.getJob('device-local')).toEqual({ job_id: 'device-local' })
+    await api.deleteJob('device-local')
+    expect(api.observed).toHaveLength(0)
+  })
   it('sends the exact file once with actual progress and the bounded timeout', async () => {
     const { processImage, observed } = await processingApi()
     const file = new File(['abcdef'], 'poster.jpg', { type: 'image/jpeg' })
