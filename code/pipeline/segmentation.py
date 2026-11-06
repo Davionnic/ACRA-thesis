@@ -40,7 +40,7 @@ _MODEL_CACHE: dict = {}
 # thread pool in parallel, and a crash there takes the whole server down.
 _INFER_LOCK = threading.Lock()
 _CODE_DIR = Path(__file__).resolve().parent.parent
-_MODEL_CANDIDATES = ("acra_medium_v7_best.onnx",)
+_MODEL_CANDIDATES = ("acra_v124_1280.onnx", "acra_medium_v7_best.onnx")
 
 
 def resolve_seg_model(explicit: Optional[str] = None) -> Optional[str]:
@@ -338,7 +338,7 @@ def _soften_mask(mask_f: np.ndarray, radius: float) -> np.ndarray:
     return np.array(mask_pil, dtype=np.float32) / 255.0
 
 
-def _merge_close_centers(centers: np.ndarray, threshold: float = 16.5) -> np.ndarray:
+def _merge_close_centers(centers: np.ndarray, threshold: float = 20.0) -> np.ndarray:
     """
     Merge cluster centers a normal viewer perceives as the same colour.
 
@@ -647,7 +647,7 @@ def run_yolo_segmentation(
         # ── Chromatic sub-clusters - centers from chromatic pixels only ──────
         if clusters_per_roi is None:
             chrom_pixels = lab_flat[chrom_idx] if len(chrom_idx) else lab_flat[:0]
-            target_k = estimate_n_clusters(chrom_pixels, k_min=2, k_max=8)
+            target_k = estimate_n_clusters(chrom_pixels, k_min=2, k_max=4)
         else:
             target_k = clusters_per_roi
         min_for_fcm = max(target_k * 10, 30)

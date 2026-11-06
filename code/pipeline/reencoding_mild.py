@@ -28,8 +28,8 @@ from .reencoding import (
     reencode,
 )
 
-MILD_MAX_DELTA_L = 12.0
-MILD_GAP_CAP = 14.0
+MILD_MAX_DELTA_L = 16.0
+MILD_GAP_CAP = 22.0
 MILD_POLARITY = 1.0
 MILD_CHROMA_RETAIN = 0.45
 MILD_RESCAN_PASSES = 2
@@ -38,7 +38,7 @@ MILD_RESCAN_PASSES = 2
 # spending any lightness. This keeps red red and green green instead of the
 # 24-30 L* crush a lightness-only fix needs to clear the red-green bar.
 MILD_MAX_CHROMA_STEP = 10.0
-MILD_SOFT_L_BUDGET = 6.0
+MILD_SOFT_L_BUDGET = 10.0
 
 
 def _is_any_green(c: np.ndarray) -> bool:
@@ -120,10 +120,10 @@ def reencode_mild(
     # Lightness budget depends on the pair. The detector clears a red-green
     # pair on a simulated L* gap >= 22 (cheaper than the dE >= 35 exit), so rg
     # pairs get up to +/-11 each; other pairs stay on the soft 6-point nudge.
-    dark_steps = np.array([0.0, -2.0, -4.0, -6.0])
-    light_steps = np.array([0.0, 2.0, 4.0, 6.0])
-    rg_dark_steps = np.array([0.0, -3.0, -6.0, -8.0, -10.0, -12.0])
-    rg_light_steps = np.array([0.0, 3.0, 6.0, 8.0, 10.0, 12.0])
+    dark_steps = np.array([0.0, -2.5, -5.0, -7.5, -10.0])
+    light_steps = np.array([0.0, 2.5, 5.0, 7.5, 10.0])
+    rg_dark_steps = np.array([0.0, -3.0, -6.0, -9.0, -12.0, -15.0])
+    rg_light_steps = np.array([0.0, 3.0, 6.0, 9.0, 12.0, 15.0])
     single_rg_steps_dark = np.array([0.0, -4.0, -8.0, -12.0, -16.0, -20.0, -22.0])
     single_rg_steps_light = np.array([0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 22.0])
     RG_L_GAP_EXIT = 22.0
@@ -149,7 +149,7 @@ def reencode_mild(
         _, _, is_rg = _classify_pair_mild(original_centers, ci, cj)
         # Match the conflict detector's own thresholds so a pair the mixer calls
         # done is a pair the metric also calls resolved.
-        pair_thresh = 35.0 if is_rg else 20.0
+        pair_thresh = 35.0 if is_rg else 24.0
         l_thresh = 22.0 if is_rg else 20.0
         if de_sim >= pair_thresh or abs(float(sim_i[0]) - float(sim_j[0])) >= l_thresh:
             return False
@@ -161,6 +161,13 @@ def reencode_mild(
             if not _pair_is_flagged(ci, cj):
                 continue
             dark_idx, light_idx, is_rg_pair = _classify_pair_mild(original_centers, ci, cj)
+            if is_rg_pair and len(conflict_pairs) > 1:
+                l_diff_orig = abs(float(original_centers[ci][0]) - float(original_centers[cj][0]))
+                if l_diff_orig <= 10.0:
+                    if _is_red(original_centers[ci]) and _is_green(original_centers[cj]):
+                        dark_idx, light_idx = ci, cj
+                    elif _is_red(original_centers[cj]) and _is_green(original_centers[ci]):
+                        dark_idx, light_idx = cj, ci
             if protected[dark_idx] and protected[light_idx]:
                 continue
 
@@ -198,6 +205,9 @@ def reencode_mild(
                 if is_rg_pair and not protected[light_idx]:
                     light_l_budget = min(float(max_delta_l), RG_L_GAP_EXIT)
                     pair_light_steps = single_rg_steps_light
+                elif not protected[light_idx]:
+                    light_l_budget = min(float(max_delta_l), 12.0)
+                    pair_light_steps = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0])
             if protected[light_idx]:
                 pair_light_steps = np.array([0.0])
                 light_chroma_options = neutral_chroma
@@ -205,19 +215,32 @@ def reencode_mild(
                 if is_rg_pair and not protected[dark_idx]:
                     dark_l_budget = min(float(max_delta_l), RG_L_GAP_EXIT)
                     pair_dark_steps = single_rg_steps_dark
+                elif not protected[dark_idx]:
+                    dark_l_budget = min(float(max_delta_l), 12.0)
+                    pair_dark_steps = np.array([0.0, -2.0, -4.0, -6.0, -8.0, -10.0, -12.0])
 
             conflict_set = set(conflict_pairs)
+
+            def _scope(idx: int) -> str:
+                if cluster_labels and idx < len(cluster_labels):
+                    return cluster_labels[idx].lower().split(" #")[0].split(" (")[0].strip()
+                return str(idx)
+
+            dark_scope = _scope(dark_idx)
+            light_scope = _scope(light_idx)
             unconflicted_dark = [
                 idx for idx in range(len(modified_centers))
                 if idx != dark_idx and idx != light_idx
                 and (min(dark_idx, idx), max(dark_idx, idx)) not in conflict_set
                 and not protected[idx]
+                and _scope(idx) != dark_scope
             ]
             unconflicted_light = [
                 idx for idx in range(len(modified_centers))
                 if idx != dark_idx and idx != light_idx
                 and (min(light_idx, idx), max(light_idx, idx)) not in conflict_set
                 and not protected[idx]
+                and _scope(idx) != light_scope
             ]
             del_current = _delivered(modified_centers, original_centers)
             sim_current = _simulate_lab_center(del_current, sim_matrix)
@@ -273,7 +296,7 @@ def reencode_mild(
                                 # when chroma alone cannot reach the bar. A pair
                                 # is cleared by EITHER detector exit: dE >= bar,
                                 # or (red-green) a simulated L* gap >= 22.
-                                pair_bar = 35.0 if is_rg_pair else 20.0
+                                pair_bar = 35.0 if is_rg_pair else 24.0
                                 sim_l_gap = abs(float(sim_dark[0]) - float(sim_light[0]))
                                 cleared = (de_sim >= pair_bar) or (
                                     is_rg_pair and sim_l_gap >= RG_L_GAP_EXIT
@@ -300,12 +323,12 @@ def reencode_mild(
                                 score -= _clipping_penalty(cand_light) * 8.0
                                 for nb_idx in unconflicted_dark:
                                     de_nb = delta_e_fn(sim_dark, sim_current[nb_idx])
-                                    if de_nb < 16.0:
-                                        score -= (16.0 - de_nb) * 20.0
+                                    if de_nb < 14.0:
+                                        score -= (14.0 - de_nb) * 10.0
                                 for nb_idx in unconflicted_light:
                                     de_nb = delta_e_fn(sim_light, sim_current[nb_idx])
-                                    if de_nb < 16.0:
-                                        score -= (16.0 - de_nb) * 20.0
+                                    if de_nb < 14.0:
+                                        score -= (14.0 - de_nb) * 10.0
                                 if score > best_score:
                                     best_score = score
                                     best_dark = cand_dark

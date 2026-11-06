@@ -250,6 +250,17 @@ def detect_conflicts(
             is_green_j = (a_j < -a_min_j) and (orig_chroma[j] > c_min_j)
             is_rg_pair = (is_red_i and is_green_j) or (is_green_i and is_red_j)
 
+            # ROI sub-clusters of the same color family (two reds or two greens across ROIs,
+            # or two shading sub-clusters on the same side of the a* axis within the
+            # same detected region) are gradient artifacts of FCM, not CVD confusion pairs.
+            if cluster_labels is not None and scope_i.startswith("roi-") and scope_j.startswith("roi-"):
+                if (is_red_i and is_red_j) or (is_green_i and is_green_j):
+                    continue
+                if scope_i == scope_j and not is_rg_pair and (a_i * a_j >= 0):
+                    continue
+
+            if min(w_i, w_j) < min_cluster_weight * 0.15:
+                continue
             if min(w_i, w_j) < min_cluster_weight and not is_rg_pair:
                 continue
 
@@ -278,8 +289,10 @@ def detect_conflicts(
                 if ((not after_reencode) and abs(L_orig_i - L_orig_j) >= 20.0) or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 20.0:
                     continue
 
-            if is_cross_roi and not is_rg_pair:
-                if de_sim >= 18.0 or abs(float(ci_sim[0]) - float(cj_sim[0])) >= 14.0:
+            if is_cross_roi:
+                cross_thresh = 28.0 if is_rg_pair else 18.0
+                cross_l_gap = 16.0 if is_rg_pair else 14.0
+                if de_sim >= cross_thresh or abs(float(ci_sim[0]) - float(cj_sim[0])) >= cross_l_gap:
                     continue
 
             if de_sim >= pair_threshold:
