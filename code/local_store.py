@@ -205,6 +205,15 @@ def delete_job(db_path: Path, job_id: str) -> None:
         con.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
 
 
+def list_all_test_runs(db_path: Path, user_id: str) -> List[dict]:
+    with _connect(db_path) as con:
+        rows = con.execute(
+            "SELECT * FROM test_runs WHERE user_id = ? ORDER BY created_at DESC",
+            (user_id,),
+        ).fetchall()
+    return [_decode_run(r) for r in rows]
+
+
 def list_test_runs(db_path: Path, user_id: str, limit: int, offset: int) -> List[dict]:
     with _connect(db_path) as con:
         rows = con.execute(

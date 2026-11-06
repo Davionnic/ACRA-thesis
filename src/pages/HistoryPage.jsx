@@ -7,7 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
 import { useToast } from '../components/ui/Toast'
-import { getJobs, deleteJob } from '../lib/api'
+import { getJobs, deleteJob, downloadMetricsExport } from '../lib/api'
 import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
 import { cvdSubtypeOf } from '../lib/processDefaults'
 import { isExpired } from '../components/ui/ExpiryCountdown'
@@ -31,6 +31,7 @@ export default function HistoryPage() {
   const [deleting, setDeleting]       = useState(false)
   const [confirmAll, setConfirmAll]   = useState(false)
   const [downloading, setDownloading] = useState(0)   // 0 = idle, else how many left
+  const [exportingMetrics, setExportingMetrics] = useState(false)
   // Which of the four views the batch save produces. The two CVD views are
   // drawn in the browser, so they cost a little time per image -- hence a
   // choice rather than saving all four for every job.
@@ -77,6 +78,18 @@ export default function HistoryPage() {
   function exitSelectMode() {
     setSelectMode(false)
     setSelected(new Set())
+  }
+
+  async function downloadAllMetrics() {
+    setExportingMetrics(true)
+    try {
+      await downloadMetricsExport({ format: 'csv' })
+      toast('Metrics CSV saved. Failed and no-conflict images are included.', 'success')
+    } catch {
+      toast('Could not download metrics.', 'error')
+    } finally {
+      setExportingMetrics(false)
+    }
   }
 
   async function downloadSelected() {
@@ -177,8 +190,19 @@ export default function HistoryPage() {
           </div>
 
           {/* Toolbar buttons */}
-          {!loading && jobs.length > 0 && (
+          {!loading && (
             <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={downloadAllMetrics}
+                loading={exportingMetrics}
+                disabled={exportingMetrics}
+              >
+                <Download size={14} aria-hidden="true" />
+                Metrics CSV
+              </Button>
+              {jobs.length > 0 && (<>
               {selectMode ? (
                 <>
                   <button
@@ -243,6 +267,7 @@ export default function HistoryPage() {
                   </Button>
                 </>
               )}
+              </>)}
             </div>
           )}
         </div>
