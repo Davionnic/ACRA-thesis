@@ -1,5 +1,13 @@
 # TODO
 
+## Metrics export integration, 6 November 2026
+
+- [x] Integrate requested commit 130a753 with Offline mode and theme tokens. Preserve Fail alongside Limited.
+- [x] Verify 110 frontend tests and lint, 71 backend tests, production build, and browser CSV downloads in both themes at 1440px and 375px. Offline exports make zero server calls.
+- [x] Test export ownership, missing authentication, expired records, failure/no-conflict inclusion, CSV formula escaping and export pagination beyond 5,000 records.
+- [ ] Merge and deploy frontend and backend, then verify published behavior.
+- [ ] Finish the separate defense-risk report. Audit findings do not authorize unrelated implementation changes.
+
 ## In-place offline updates, 4 November 2026
 
 - [x] Activate completed worker updates automatically and wait for control handoff during preparation. Remove the close-tabs recovery requirement.

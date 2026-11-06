@@ -3,6 +3,7 @@ import { supabase, SUPABASE_CONFIGURED } from './supabase'
 import { PROCESS_TIMEOUT_MS, canProcessOffline, uploadState } from './connection'
 import { getProcessingMode } from '../device/mode'
 import { processDeviceImage, getDeviceJobs, getDeviceJob, deleteDeviceJob } from '../device/jobs'
+import { deviceMetricRow, metricsCsv } from './metricsExport'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 export const isApiConfigured =
@@ -204,6 +205,46 @@ export async function getJobs() {
   if (!API_CONFIGURED) return mockApi.getJobs()
   const { data } = await api.get('/jobs')
   return data
+}
+
+function saveBlob(blob, filename) {
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = objectUrl
+    a.download = filename
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+  }
+}
+
+// Backend export of every stored image: failed runs and no-conflict images
+// are rows, not filters. Pass jobId to download one result instead.
+export async function downloadMetricsExport({ format = 'csv', jobId } = {}) {
+  if (!['csv', 'json'].includes(format)) throw new Error('Choose CSV or JSON.')
+  const ext = format
+  const name = jobId ? `acra-${jobId}-metrics.${ext}` : `acra-metrics.${ext}`
+  if (jobId?.startsWith('device-') || (!jobId && getProcessingMode() === 'device')) {
+    const jobs = jobId ? [await getDeviceJob(jobId)] : await getDeviceJobs()
+    const rows = jobs.map(deviceMetricRow)
+    const body = format === 'json' ? JSON.stringify(rows, null, 2) : metricsCsv(rows)
+    saveBlob(new Blob([body], { type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }), name)
+    return
+  }
+  if (!API_CONFIGURED) {
+    throw new Error('Backend not connected.')
+  }
+  const path = jobId ? `/jobs/${jobId}/metrics` : '/metrics/export'
+  const { data } = await api.get(path, {
+    params: { format },
+    responseType: 'blob',
+    timeout: 60000,
+  })
+  saveBlob(data, name)
 }
 
 export async function getJob(jobId, config = {}) {

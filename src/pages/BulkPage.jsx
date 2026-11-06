@@ -271,9 +271,12 @@ function QueueRow({ item, onRemove, isRunning }) {
                 <span className="text-xs text-text-muted">{label}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-sm font-medium text-text-primary">{value ?? '-'}</span>
-                  <span className={`text-xs font-medium ${pass ? 'text-pass' : limited ? 'text-warning' : 'text-fail'}`}>
-                    {pass ? 'Pass' : limited ? 'Limited' : 'Fail'}
+                  <span className={`text-xs font-medium ${pass ? 'text-pass' : 'text-fail'}`}>
+                    {pass ? 'Pass' : 'Fail'}
                   </span>
+                  {limited && (
+                    <span className="text-xs font-medium text-warning">Limited</span>
+                  )}
                 </div>
               </div>
             ))}
