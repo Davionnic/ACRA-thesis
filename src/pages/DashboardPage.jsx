@@ -20,6 +20,7 @@ import { ShortcutsHelp, useShortcutsHelp } from '../components/ui/ShortcutsHelp'
 import { HowToLink } from '../components/ui/HowTo'
 import { getJobs, isApiConfigured } from '../lib/api'
 import { useAnalysis } from '../lib/AnalysisContext'
+import { usePrivateImage } from '../hooks/usePrivateImage'
 import { FeedbackNote } from '../components/results/FeedbackNote'
 import { effectiveSeverity } from '../lib/processDefaults'
 import { SectionHeading, StatsPanel, CVDBreakdown } from '../components/dashboard/Panels'
@@ -35,9 +36,12 @@ export default function DashboardPage() {
   const analysis = useAnalysis('dashboard')
   const {
     file, setFile, settings, setSettings,
-    processing, elapsed, error, setError, result, delta, upload, deviceProgress, cancel,
+    processing, elapsed, error, setError, result: storedResult, delta, upload, deviceProgress, cancel,
     createAnother, rerun, submit,
   } = analysis
+  const originalUrl = usePrivateImage(storedResult?.original_url)
+  const correctedUrl = usePrivateImage(storedResult?.corrected_url)
+  const result = storedResult && { ...storedResult, original_url: originalUrl, corrected_url: correctedUrl }
 
   // The analysis state outlives this page now, so entering the dashboard has
   // to clear it deliberately -- that is the "click Home and get a clean
