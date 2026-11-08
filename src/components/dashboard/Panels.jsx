@@ -52,7 +52,7 @@ export function FieldLabel({ step, title, hint, id }) {
   )
 }
 
-function StatItem({ label, value, sub, accentColor }) {
+function StatItem({ label, value, sub, accentColor, loading = false }) {
   return (
     <div
       className="flex flex-col p-3 rounded-lg"
@@ -62,15 +62,15 @@ function StatItem({ label, value, sub, accentColor }) {
       }}
     >
       <span className="text-xs font-medium text-text-secondary">{label}</span>
-      <span className="font-heading font-bold text-2xl text-text-primary leading-tight mt-1 tabular-nums">{value}</span>
+      <span aria-hidden={loading || undefined} className={`font-heading font-bold text-2xl text-text-primary leading-tight mt-1 tabular-nums ${loading ? 'shimmer rounded w-16 text-transparent select-none' : ''}`}>{loading ? '\u00a0' : value}</span>
       {sub && <span className="text-xs text-text-muted mt-0.5">{sub}</span>}
     </div>
   )
 }
 
-export function StatsPanel({ jobs, title = 'Overview', activeLabel = 'Active Jobs', activeSub = 'last 24 h' }) {
+export function StatsPanel({ jobs, title = 'Overview', activeLabel = 'Active Jobs', activeSub = 'last 24 h', loading = false }) {
   const { passRate, avgDe } = summarize(jobs)
-  if (jobs.length === 0) return null
+  if (!loading && jobs.length === 0) return null
   return (
     <Card className="p-4 flex flex-col gap-3">
       <h2 className="font-heading font-semibold text-sm text-text-secondary">{title}</h2>
@@ -78,20 +78,20 @@ export function StatsPanel({ jobs, title = 'Overview', activeLabel = 'Active Job
           sidebar these four tiles were taller than the upload card next to
           them, which is what was stretching it. */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <StatItem label="Total Analyses" value={jobs.length} accentColor="rgba(6,148,185,0.7)" />
-        <StatItem
+        <StatItem loading={loading} label="Total Analyses" value={jobs.length} accentColor="rgba(6,148,185,0.7)" />
+        <StatItem loading={loading}
           label="Pass Rate"
           value={passRate != null ? `${(passRate * 100).toFixed(0)}%` : '-'}
           sub="conflict resolution"
           accentColor="rgba(56,189,248,0.7)"
         />
-        <StatItem
+        <StatItem loading={loading}
           label="Avg ΔE Gain"
           value={avgDe != null ? avgDe.toFixed(1) : '-'}
           sub="higher is better"
           accentColor="rgba(52,211,153,0.7)"
         />
-        <StatItem
+        <StatItem loading={loading}
           label={activeLabel}
           value={jobs.filter((j) => new Date(j.expires_at) > new Date()).length}
           sub={activeSub}
