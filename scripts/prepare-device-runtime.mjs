@@ -39,8 +39,8 @@ for (const name of ['ort.wasm.min.mjs', 'ort.webgpu.min.mjs', 'ort-wasm-simd-thr
   await save(name, await readFile(new URL(`node_modules/onnxruntime-web/dist/${name}`, root)))
 }
 // Pull only the numerical processing modules from the recorded deployed build.
-const backendRevision = '8cbfe961f7b42266437005e4e7370a7e1a078ed9'
-await save('pipeline.json', await readFile(new URL('src/device/deployed-pipeline.json', root)), 'b44826ed8f4fb2f23110587779cfdc52e61d1db9b81949d5efd1199de9c126ab')
+const backendRevision = 'f6b7fb8d505da26040bc46a1506e2ddb0cd13a01'
+await save('pipeline.json', await readFile(new URL('src/device/deployed-pipeline.json', root)), 'dd88cc403eef8587a16d722575e24e32f582a8ee0beadd02d30b5bf75954f8ba')
 const bridge = await readFile(new URL('public/device/bridge.py', root))
 files.push({ path: '/device/bridge.py', bytes: bridge.length, sha256: digest(bridge) })
 const licenses = await readFile(new URL('public/device/licenses.txt', root))
