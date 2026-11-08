@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Layers, Clock, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import { useSeo } from '../../hooks/useSeo'
 import { useTheme } from '../../hooks/useTheme'
 import { SiteFooter } from './SiteFooter'
 import { UserMenu } from './UserMenu'
@@ -170,6 +171,7 @@ export function AppShell({ children, fullBleed = false }) {
   const { theme, toggle }   = useTheme()
   const mainRef             = useRef(null)
   const location            = useLocation()
+  useSeo({title: 'ACRA | Color Accessibility', path: location.pathname, noindex: true, bare: true})
 
   const userEmail   = session?.user?.email ?? ''
   const userInitial = userEmail[0]?.toUpperCase() ?? 'A'

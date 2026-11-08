@@ -1,3 +1,4 @@
+import { useSeo } from '../hooks/useSeo'
 import React, { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
@@ -15,6 +16,7 @@ import { supabase, SUPABASE_CONFIGURED } from '../lib/supabase'
 // updateUser({ password }). If the user opens this page directly there is no
 // such session, so the form is refused rather than failing confusingly on submit.
 export default function ResetPasswordPage() {
+  useSeo({title: 'Set a new password', path: '/reset-password', noindex: true, bare: false})
   const { updatePassword } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
