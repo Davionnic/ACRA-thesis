@@ -1,3 +1,4 @@
+import { useSeo } from '../hooks/useSeo'
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
@@ -10,6 +11,7 @@ import { describeAuthError } from '../lib/authErrors'
 // Step 1 of password recovery: ask Supabase to email a one-time link.
 // Step 2 lives in ResetPasswordPage, which the link opens.
 export default function ForgotPasswordPage() {
+  useSeo({title: 'Reset your password', path: '/forgot-password', noindex: true, bare: false})
   const { requestPasswordReset } = useAuth()
   const toast = useToast()
 

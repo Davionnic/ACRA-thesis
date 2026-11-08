@@ -1,3 +1,4 @@
+import { useSeo } from '../hooks/useSeo'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { AlertTriangle, Image as ImageIcon, KeyRound, Mail, Trash2 } from 'lucide-react'
@@ -42,6 +43,7 @@ function Section({ icon: Icon, title, sub, children, danger = false }) {
 }
 
 export default function AccountPage() {
+  useSeo({title: 'ACRA | Color Accessibility', path: '/account', noindex: true, bare: true})
   const mode = useProcessingMode()
   const { session, logout } = useAuth()
   const { theme, setTheme } = useTheme()
