@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { usePrivateImage } from '../hooks/usePrivateImage'
 import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from 'lucide-react'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
@@ -938,8 +939,8 @@ function RoiVisual() {
 
 // ── Stage visual switcher ──────────────────────────────────────────────────────
 function StageVisual({ stageId, result, cvdType }) {
-  const orig = result?.original_url
-  const corr = result?.corrected_url
+  const orig = usePrivateImage(result?.original_url)
+  const corr = usePrivateImage(result?.corrected_url)
   const boxes = result?.boxes ?? []
   const metrics = result?.metrics
 
