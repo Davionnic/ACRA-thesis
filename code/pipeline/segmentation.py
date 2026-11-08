@@ -40,7 +40,7 @@ _MODEL_CACHE: dict = {}
 # thread pool in parallel, and a crash there takes the whole server down.
 _INFER_LOCK = threading.Lock()
 _CODE_DIR = Path(__file__).resolve().parent.parent
-_MODEL_CANDIDATES = ("acra_v124_1280.onnx", "acra_medium_v7_best.onnx")
+_MODEL_CANDIDATES = ("acra-v124-best.onnx", "acra_v124_1280.onnx", "acra-v79-stage1-best.onnx", "acra_medium_v7_best.onnx")
 
 
 def resolve_seg_model(explicit: Optional[str] = None) -> Optional[str]:
