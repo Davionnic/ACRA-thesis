@@ -3,7 +3,7 @@ import { fetchImage, isPrivateImage } from '../lib/imageAccess'
 
 // Keep authenticated image bytes in memory for this mounted view only.
 export function usePrivateImage(url, fallbackUrl) {
-  const [loaded, setLoaded] = useState(null)
+  const [loaded, setLoaded] = useState(undefined)
   useEffect(() => {
     if (!isPrivateImage(url)) return undefined
     const controller = new AbortController()
@@ -26,8 +26,8 @@ export function usePrivateImage(url, fallbackUrl) {
         setLoaded({ source: url, url: objectUrl })
       } catch {
         if (!controller.signal.aborted) {
-          setLoaded({ source: url, url: null })
           if (failures++ < 3) timer = setTimeout(load, failures * 1000)
+          else setLoaded({ source: url, url: null })
         }
       } finally {
         pending = false
@@ -50,5 +50,5 @@ export function usePrivateImage(url, fallbackUrl) {
     }
   }, [url, fallbackUrl])
   if (!isPrivateImage(url)) return url
-  return loaded?.source === url ? loaded.url : null
+  return loaded?.source === url ? loaded.url : undefined
 }

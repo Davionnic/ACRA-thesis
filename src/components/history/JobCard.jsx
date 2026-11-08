@@ -7,6 +7,7 @@ import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdow
 import { ImageOff, Check, Download } from 'lucide-react'
 import { downloadFile } from '../../lib/downloadFile'
 import { usePrivateImage } from '../../hooks/usePrivateImage'
+import { Skeleton } from '../ui/Skeleton'
 import { FeedbackNote } from '../results/FeedbackNote'
 
 function timeAgo(iso) {
@@ -85,27 +86,13 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
 
       {/* Thumbnail */}
       <div className={`relative bg-bg-elevated ${compact ? 'h-28' : 'h-36'}`}>
-        {job.corrected_url && !expired ? (
-          <img
-            // The 480 px thumbnail is ~45 KB against ~400 KB for the full image
-            // this tile used to load. Jobs saved before thumbnails existed have
-            // no thumb.jpg, so if it fails, swap to the full image once --
-            // the dataset flag stops a broken full image from looping forever.
-            src={thumbnailUrl || undefined}
-            onError={(e) => {
-              if (e.currentTarget.dataset.fellBack) return
-              e.currentTarget.dataset.fellBack = '1'
-              e.currentTarget.src = job.corrected_url
-            }}
-            alt="Corrected image thumbnail"
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-cover"
-          />
+        {!expired && job.corrected_url && thumbnailUrl === undefined ? (
+          <div role="status" aria-label="Loading image" className="h-full w-full"><Skeleton className="h-full w-full" /></div>
+        ) : thumbnailUrl && !expired ? (
+          <img src={thumbnailUrl} alt="Corrected image thumbnail" loading="lazy" decoding="async"
+            className="w-full h-full object-cover" onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <ImageOff size={24} className="text-text-disabled" aria-hidden="true" />
-          </div>
+          <div className="w-full h-full flex items-center justify-center"><ImageOff size={24} className="text-text-disabled" aria-hidden="true" /></div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-bg-base/40 to-transparent pointer-events-none" aria-hidden="true" />
         {expired && (

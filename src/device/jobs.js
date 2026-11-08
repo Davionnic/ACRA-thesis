@@ -68,7 +68,7 @@ export async function processDeviceImage(args, { signal, onDeviceProgress } = {}
     if (!args.file || args.file.size > 10 * 1024 * 1024) throw deviceError('Choose an image under 10 MB.')
     if (args.cvd_type !== 'deutan') throw deviceError('On-device processing supports Deutan images.')
     const manifest = await getManifest()
-    if (!await engineReady(manifest)) throw deviceError('Open Account settings and prepare offline mode first.')
+    if (!await engineReady(manifest)) throw deviceError('Offline mode needs an update. Connect to the internet and prepare Offline mode in Account settings.')
     const image = await args.file.arrayBuffer()
     if (signal?.aborted) throw cancelled()
     if (worker && workerVersion !== manifest.version) { worker.terminate(); worker = undefined }

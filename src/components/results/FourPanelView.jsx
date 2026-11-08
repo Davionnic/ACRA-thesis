@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { Eye, EyeOff, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
@@ -53,6 +53,8 @@ function Panel({ label, src, boxes, showBoxes, simulated, cvdMatrix, filterId })
   const [hovered, setHovered] = useState(false)
   const [useCors, setUseCors] = useState(true)
   const imgRef = useRef(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setLoaded(false); setFailed(false); setUseCors(true); setColors([]) }, [src])
 
   function revealColors() {
     setHovered(true)
@@ -81,7 +83,7 @@ function Panel({ label, src, boxes, showBoxes, simulated, cvdMatrix, filterId })
       setLoaded(false)
       return
     }
-    setLoaded(true)
+    setFailed(true)
   }
 
   return (
@@ -112,9 +114,9 @@ function Panel({ label, src, boxes, showBoxes, simulated, cvdMatrix, filterId })
             }
           }}
         >
-          {!loaded && <Skeleton className="absolute inset-0 w-full h-full" />}
+          {!loaded && !failed && src !== null && <Skeleton className="absolute inset-0 w-full h-full" />}
 
-          {src && (
+          {src && !failed && (
             <img
               ref={bindImg}
               key={useCors ? 'cors' : 'plain'}
@@ -127,6 +129,8 @@ function Panel({ label, src, boxes, showBoxes, simulated, cvdMatrix, filterId })
               style={simulated && filterId ? { filter: `url(#${filterId})` } : undefined}
             />
           )}
+
+          {(src === null || failed) && <div className="absolute inset-0 flex items-center justify-center text-text-muted text-sm">Image unavailable</div>}
 
           {/* Bounding boxes - non-simulated panels only */}
           {!simulated && showBoxes && boxes?.length > 0 && loaded && (
