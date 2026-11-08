@@ -7,8 +7,10 @@
  * into a same-origin blob, which the browser will happily save under the name
  * we ask for.
  */
+import { fetchImage } from './imageAccess'
+
 export async function downloadFile(url, filename) {
-  const res = await fetch(url)
+  const res = await fetchImage(url)
   if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`)
   const blob = await res.blob()
   const objectUrl = URL.createObjectURL(blob)

@@ -6,7 +6,7 @@ import json
 import shutil
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -102,8 +102,10 @@ def save_image(static_dir: Path, storage_path: str, data: bytes) -> None:
 
 def delete_images(static_dir: Path, prefix: str) -> None:
     folder = static_dir / prefix
-    if folder.is_dir():
-        shutil.rmtree(folder, ignore_errors=True)
+    try:
+        shutil.rmtree(folder)
+    except FileNotFoundError:
+        pass  # A prior cleanup or concurrent explicit deletion already removed it.
 
 
 def _encode_job(row: dict) -> dict:
@@ -297,9 +299,17 @@ def purge_expired(db_path: Path, static_dir: Path) -> None:
     now = datetime.now(timezone.utc).isoformat()
     with _connect(db_path) as con:
         rows = con.execute(
-            "SELECT job_id FROM jobs WHERE expires_at < ?",
+            "SELECT job_id FROM jobs WHERE expires_at <= ?",
             (now,),
         ).fetchall()
         for r in rows:
             delete_images(static_dir, f"jobs/{r['job_id']}")
-        con.execute("DELETE FROM jobs WHERE expires_at < ?", (now,))
+        con.execute("DELETE FROM jobs WHERE expires_at <= ?", (now,))
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        runs = con.execute(
+            "SELECT run_id FROM test_runs WHERE created_at <= ? AND original_url != ''", (cutoff,),
+        ).fetchall()
+        for row in runs:
+            delete_images(static_dir, f"test-runs/{row['run_id']}")
+            con.execute("UPDATE test_runs SET original_url = '', corrected_url = '' WHERE run_id = ?",
+                        (row['run_id'],))

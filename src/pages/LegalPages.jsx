@@ -3,16 +3,8 @@ import { Shell, Section, P } from '../components/layout/PublicPage'
 import { CONTACT_EMAIL, OPERATOR } from '../lib/siteInfo'
 import { useSeo } from '../hooks/useSeo'
 
-// Everything below is written from what the code ACTUALLY does, checked in
-// code/main.py on 2026-09-08:
-//   - JOB_EXPIRY_HOURS defaults to 24 and PURGE_INTERVAL_SECONDS to 3600, and
-//     _purge_expired() deletes the stored FILES before the rows -- so "deleted
-//     within about 25 hours" is true, where "24 hours" alone would not be.
-//   - There are no cookies and no analytics scripts; the session token is kept
-//     in localStorage.
-// If any of that changes, this page changes with it. A policy that describes
-// behaviour the software does not have is worse than no policy.
-const LAST_UPDATED = '4 November 2026'
+// Keep expiry, background cleanup and diagnostic retention distinct.
+const LAST_UPDATED = '8 November 2026'
 
 function List({ items }) {
   return (
@@ -35,7 +27,7 @@ export function PrivacyPage() {
   useSeo({
     title: 'Privacy Policy',
     description:
-      'What ACRA collects, how long it keeps it, and how to delete it. Images and results are removed within about 25 hours. No cookies, no analytics.',
+      'What ACRA collects, its 24-hour image access limit, and how deletion works. No cookies, no analytics.',
     path: '/privacy',
   })
 
@@ -49,7 +41,8 @@ export function PrivacyPage() {
         <P>
           ACRA needs an email address so you can have an account, and it needs the
           pictures you upload so it can process them. That is all it asks for.
-          Cloud images are deleted automatically about a day after upload.
+          Cloud images and normal results expire 24 hours after processing.
+          Expired images cannot be opened through ACRA. Background cleanup removes their stored files.
           There are no cookies, no advertising, and no tracking scripts of any kind.
         </P>
       </Section>
@@ -81,7 +74,9 @@ export function PrivacyPage() {
 
       <Section heading="How long it is kept">
         <List items={[
-          'Uploaded and processed images expire 24 hours after upload. A cleanup job runs every hour and permanently deletes the expired files and their database records, so in the worst case an image exists for about 25 hours.',
+          'Cloud images and normal processing results expire 24 hours after processing. The server checks this deadline whenever an image or normal result is requested, even before cleanup runs.',
+          'While the server is running, cleanup checks at least once a minute and removes expired image files and normal job records. A server outage or storage error can delay physical deletion. Failed cleanup is retried.',
+          'Diagnostic test-run images also expire after 24 hours. Their numeric metrics, settings, filename and detection coordinates remain until you clear the diagnostic history or delete your account, so you can export your research records.',
           'Your account details stay until you ask for the account to be deleted.',
         ]} />
         <P>
