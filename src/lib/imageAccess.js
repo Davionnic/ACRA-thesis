@@ -1,16 +1,29 @@
-import { supabase, SUPABASE_CONFIGURED } from './supabase'
+import { supabase, SUPABASE_CONFIGURED, SUPABASE_URL } from './supabase'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 
-export function isPrivateImage(url) {
-  if (!url || !API_URL) return false
+function privateImageUrl(url) {
+  if (!url || !API_URL) return null
   const base = new URL(API_URL)
   const target = new URL(url, base)
-  return target.origin === base.origin && target.pathname.startsWith('/images/')
+  if (target.origin === base.origin && target.pathname.startsWith('/images/')) return target.href
+  if (target.origin === base.origin && target.pathname.startsWith('/static/')) {
+    return new URL(target.pathname.replace('/static/', '/images/'), base).href
+  }
+  if (SUPABASE_URL && target.origin === new URL(SUPABASE_URL).origin) {
+    const match = target.pathname.match(/^\/storage\/v1\/object\/public\/acra-images\/((?:jobs|test-runs)\/[^/]+\/(?:original|corrected|thumb)\.jpg)$/)
+    if (match) return new URL('/images/'+match[1], base).href
+  }
+  return null
+}
+
+export function isPrivateImage(url) {
+  return Boolean(privateImageUrl(url))
 }
 
 export async function fetchImage(url, options = {}) {
-  if (!isPrivateImage(url)) return fetch(url, options)
+  const target = privateImageUrl(url)
+  if (!target) return fetch(url, options)
   const headers = new Headers(options.headers)
   let token
   if (SUPABASE_CONFIGURED) {
@@ -21,7 +34,7 @@ export async function fetchImage(url, options = {}) {
   }
   if (!token) throw new Error('Sign in again to view this image.')
   headers.set('Authorization', `Bearer ${token}`)
-  return fetch(new URL(url, API_URL).href, {
+  return fetch(target, {
     ...options, headers, cache: 'no-store', credentials: 'omit', redirect: 'error',
   })
 }
