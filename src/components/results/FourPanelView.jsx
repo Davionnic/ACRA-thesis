@@ -1,14 +1,12 @@
 import React, { useState, useRef } from 'react'
-import { Eye, EyeOff, Tag, Percent } from 'lucide-react'
+import { Eye, EyeOff, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
 import { ImageViewer } from '../ui/ImageViewer'
-// Shared with the downloadable renders so screen and file always agree.
+import { CompareSlider } from './CompareSlider'
 import { getCvdMatrix, parseMatrix } from '../../lib/cvdSimulation'
 
-
-
-// ── Dominant color extraction from image via canvas ────────────────────────────
+// ── Dominant color extraction from image via canvas ──────────────────────────
 function extractColors(imgEl, n = 8, cvdMatrix = null) {
   try {
     const MAX = 80
@@ -48,14 +46,11 @@ function extractColors(imgEl, n = 8, cvdMatrix = null) {
   }
 }
 
-// ── Single image panel ─────────────────────────────────────────────────────────
-function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, cvdMatrix, filterId }) {
+// ── Single image panel ────────────────────────────────────────────────────────
+function Panel({ label, src, boxes, showBoxes, simulated, cvdMatrix, filterId }) {
   const [loaded,  setLoaded]  = useState(false)
   const [colors,  setColors]  = useState([])
   const [hovered, setHovered] = useState(false)
-  // crossOrigin is only needed so the hover swatches can read pixels. If the
-  // browser rejects that (localhost vs 127.0.0.1), the load fails and the
-  // panel stays at opacity-0 forever. Drop CORS and show the picture anyway.
   const [useCors, setUseCors] = useState(true)
   const imgRef = useRef(null)
 
@@ -70,8 +65,6 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
     setHovered(false)
   }
 
-  // Cached images can finish before React attaches onLoad. Without this
-  // check the panel stays invisible (opacity-0) even though the file loaded.
   function bindImg(node) {
     imgRef.current = node
     if (node?.complete && node.naturalWidth > 0) setLoaded(true)
@@ -93,15 +86,15 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-text-secondary truncate">{label}</span>
+      <span className="text-xs font-medium text-text-secondary truncate px-0.5">{label}</span>
 
       <ImageViewer
         src={src}
         alt={label}
         boxes={boxes}
         showBoxes={showBoxes}
-        showLabels={showLabels}
-        showConf={showConf}
+        showLabels={true}
+        showConf={false}
         simulated={simulated}
         filterId={filterId}
         cvdMatrix={cvdMatrix}
@@ -112,7 +105,6 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
           onMouseEnter={revealColors}
           onMouseLeave={hideColors}
           onClick={(e) => {
-            // Toggle cluster swatches on tap (mobile); don't fight ImageViewer expand
             if (window.matchMedia('(hover: none)').matches) {
               e.stopPropagation()
               if (hovered) hideColors()
@@ -138,20 +130,20 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
 
           {/* Bounding boxes - non-simulated panels only */}
           {!simulated && showBoxes && boxes?.length > 0 && loaded && (
-            <BoundingBoxCanvas boxes={boxes} imgRef={imgRef} showLabels={showLabels} showConf={showConf} />
+            <BoundingBoxCanvas boxes={boxes} imgRef={imgRef} showLabels={true} showConf={false} />
           )}
 
-          {/* CVD sim badge */}
+          {/* CVD sim corner badge */}
           {simulated && loaded && (
-            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white font-mono pointer-events-none">
+            <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white/90 font-mono pointer-events-none">
               CVD sim
             </div>
           )}
 
           {/* FCM color cluster overlay on hover */}
           {hovered && loaded && colors.length > 0 && (
-            <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 bg-black/75 flex items-center gap-1.5 flex-wrap pointer-events-none">
-              <span className="text-[9px] text-white font-mono shrink-0">clusters</span>
+            <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 bg-black/80 backdrop-blur-sm flex items-center gap-1.5 flex-wrap pointer-events-none">
+              <span className="text-[10px] text-text-muted font-mono shrink-0">clusters</span>
               {colors.map((c, i) => (
                 <div
                   key={i}
@@ -168,7 +160,7 @@ function Panel({ label, src, boxes, showBoxes, showLabels, showConf, simulated, 
   )
 }
 
-// ── Main component ─────────────────────────────────────────────────────────────
+// ── Main component ───────────────────────────────────────────────────────────
 export function FourPanelView({
   originalUrl,
   correctedUrl,
@@ -177,9 +169,8 @@ export function FourPanelView({
   severity,
   boxes = [],
 }) {
-  const [showBoxes,   setShowBoxes]   = useState(true)
-  const [showLabels,  setShowLabels]  = useState(true)
-  const [showConf,    setShowConf]    = useState(false)
+  const [viewMode,  setViewMode]  = useState('grid') // 'grid' | 'slider'
+  const [showBoxes, setShowBoxes] = useState(true)
   const hasBoxes = boxes.length > 0
 
   const filterId = 'acra-cvd-sim'
@@ -187,9 +178,9 @@ export function FourPanelView({
   const matrix = getCvdMatrix(effectiveSeverity, cvdType)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
 
-      {/* Shared CVD simulation filter - linearRGB applies matrix in linear light space */}
+      {/* Shared CVD simulation filter */}
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
           <filter id={filterId} colorInterpolationFilters="linearRGB">
@@ -198,110 +189,117 @@ export function FourPanelView({
         </defs>
       </svg>
 
-      {/* Detection controls - always visible */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          type="button"
-          onClick={() => hasBoxes && setShowBoxes((v) => !v)}
-          disabled={!hasBoxes}
-          className={[
-            'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
-            !hasBoxes
-              ? 'bg-bg-elevated border-border-default text-text-disabled opacity-50 cursor-not-allowed'
-              : showBoxes
-                ? 'bg-primary/10 border-primary/30 text-link'
-                : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
-          ].join(' ')}
-          aria-pressed={showBoxes}
-          title={!hasBoxes ? 'No CNN detections returned' : undefined}
-        >
-          {showBoxes ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
-          {!hasBoxes ? 'No detections' : showBoxes ? 'Hide detections' : 'Show detections'}
-        </button>
-
-        {hasBoxes && showBoxes && (
-          <>
+      {/* Clean, quiet toolbar */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          {hasBoxes && viewMode === 'grid' && (
             <button
               type="button"
-              onClick={() => setShowLabels((v) => !v)}
+              onClick={() => setShowBoxes((v) => !v)}
               className={[
-                'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
-                showLabels
-                  ? 'bg-sky-500/10 border-sky-500/30 text-pass'
-                  : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
+                'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors border',
+                showBoxes
+                  ? 'bg-primary/10 border-primary/30 text-link'
+                  : 'bg-bg-surface border-border-default text-text-muted hover:text-text-primary',
               ].join(' ')}
-              aria-pressed={showLabels}
+              aria-pressed={showBoxes}
             >
-              <Tag size={13} aria-hidden="true" />
-              {showLabels ? 'Names on' : 'Names off'}
+              {showBoxes ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+              <span>{showBoxes ? 'Hide regions' : 'Show regions'}</span>
             </button>
-            {showLabels && (
-              <button
-                type="button"
-                onClick={() => setShowConf((v) => !v)}
-                className={[
-                  'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
-                  showConf
-                    ? 'bg-violet-500/10 border-violet-500/30 text-deutan'
-                    : 'bg-bg-elevated border-border-default text-text-muted hover:text-text-primary',
-                ].join(' ')}
-                aria-pressed={showConf}
-              >
-                <Percent size={13} aria-hidden="true" />
-                {showConf ? 'Conf on' : 'Conf off'}
-              </button>
-            )}
-          </>
-        )}
+          )}
+        </div>
+
+        {/* View mode switcher */}
+        <div
+          role="tablist"
+          aria-label="View mode"
+          className="flex items-center rounded-lg border border-border-default bg-bg-surface p-0.5 text-xs ml-auto shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'grid'}
+            onClick={() => setViewMode('grid')}
+            className={[
+              'flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-all',
+              viewMode === 'grid'
+                ? 'bg-primary/20 text-link'
+                : 'text-text-muted hover:text-text-primary',
+            ].join(' ')}
+          >
+            <LayoutGrid size={13} aria-hidden="true" />
+            <span>4-Panel Grid</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'slider'}
+            onClick={() => setViewMode('slider')}
+            className={[
+              'flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-all',
+              viewMode === 'slider'
+                ? 'bg-primary/20 text-link'
+                : 'text-text-muted hover:text-text-primary',
+            ].join(' ')}
+          >
+            <SlidersHorizontal size={13} aria-hidden="true" />
+            <span>Split Slider</span>
+          </button>
+        </div>
       </div>
 
-      {/* Responsive 2×2 grid - stack on narrow phones */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Panel
-          label="Original"
-          src={originalUrl}
-          boxes={boxes}
-          showBoxes={showBoxes}
-          showLabels={showLabels}
-          showConf={showConf}
-          simulated={false}
-          cvdMatrix={null}
-          filterId={null}
-        />
-        <Panel
-          label={`Original - ${cvdLabel} view`}
-          src={originalUrl}
-          boxes={[]}
-          showBoxes={false}
-          showLabels={false}
-          showConf={false}
-          simulated={true}
-          cvdMatrix={matrix}
-          filterId={filterId}
-        />
-        <Panel
-          label="Re-encoded"
-          src={correctedUrl}
-          boxes={boxes}
-          showBoxes={showBoxes}
-          showLabels={showLabels}
-          showConf={showConf}
-          simulated={false}
-          cvdMatrix={null}
-          filterId={null}
-        />
-        <Panel
-          label={`Re-encoded - ${cvdLabel} view`}
-          src={correctedUrl}
-          boxes={[]}
-          showBoxes={false}
-          showLabels={false}
-          showConf={false}
-          simulated={true}
-          cvdMatrix={matrix}
-          filterId={filterId}
-        />
-      </div>
+      {/* Comparison display */}
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Panel
+            label="Original"
+            src={originalUrl}
+            boxes={boxes}
+            showBoxes={showBoxes}
+            simulated={false}
+            cvdMatrix={null}
+            filterId={null}
+          />
+          <Panel
+            label={`Original (${cvdLabel})`}
+            src={originalUrl}
+            boxes={[]}
+            showBoxes={false}
+            simulated={true}
+            cvdMatrix={matrix}
+            filterId={filterId}
+          />
+          <Panel
+            label="Corrected"
+            src={correctedUrl}
+            boxes={boxes}
+            showBoxes={showBoxes}
+            simulated={false}
+            cvdMatrix={null}
+            filterId={null}
+          />
+          <Panel
+            label={`Corrected (${cvdLabel})`}
+            src={correctedUrl}
+            boxes={[]}
+            showBoxes={false}
+            simulated={true}
+            cvdMatrix={matrix}
+            filterId={filterId}
+          />
+        </div>
+      ) : (
+        <div className="rounded-lg overflow-hidden border border-border-default bg-bg-surface p-3">
+          <CompareSlider
+            beforeSrc={originalUrl}
+            afterSrc={correctedUrl}
+            cvdLabel={cvdLabel}
+            cvdType={cvdType}
+            severity={severity}
+          />
+        </div>
+      )}
     </div>
   )
 }

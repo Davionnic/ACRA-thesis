@@ -1,7 +1,12 @@
 import React from 'react'
 import { Slider } from '../ui/Slider'
 
-export function CVDControls({ values, onChange, disabled = false }) {
+const OPTIONS = [
+  { id: 'deuteranomaly', label: 'Deuteranomaly', desc: 'Reduced green sensitivity. Severity is adjustable.' },
+  { id: 'deuteranopia',  label: 'Deuteranopia',  desc: 'No green sensitivity. Full severity.' },
+]
+
+export function CVDControls({ values, onChange, disabled = false, showLabel = true }) {
   const { cvd_subtype = 'deuteranomaly', severity } = values
   const isDeutanopia = cvd_subtype === 'deuteranopia'
 
@@ -14,30 +19,52 @@ export function CVDControls({ values, onChange, disabled = false }) {
   }
 
   return (
-    <div className={`flex flex-col gap-4 ${disabled ? 'pointer-events-none opacity-50' : ''}`}>
-      <div className="flex flex-col gap-1.5">
-        <p className="text-xs font-medium text-text-muted uppercase tracking-wide">CVD Type</p>
-        <div className="grid grid-cols-1 xs:grid-cols-2 gap-2">
-          {[
-            { id: 'deuteranomaly', label: 'Deuteranomaly', desc: 'Reduced green sensitivity' },
-            { id: 'deuteranopia',  label: 'Deuteranopia',  desc: 'No green sensitivity · max' },
-          ].map(({ id, label, desc }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => selectSubtype(id)}
-              className={[
-                'flex flex-col items-start p-3 min-h-[44px] rounded-lg border text-left transition-all',
-                cvd_subtype === id
-                  ? 'border-primary bg-primary/10 text-text-primary'
-                  : 'border-border-default bg-bg-surface text-text-secondary hover:border-border-strong',
-              ].join(' ')}
-              aria-pressed={cvd_subtype === id}
-            >
-              <span className="text-sm font-medium">{label}</span>
-              <span className="text-xs text-text-muted mt-0.5">{desc}</span>
-            </button>
-          ))}
+    <div className={`flex flex-col gap-5 ${disabled ? 'pointer-events-none opacity-50' : ''}`}>
+      <div className="flex flex-col gap-2">
+        {showLabel && (
+          <p id="cvd-type-label" className="font-heading text-sm font-semibold text-text-primary">CVD type</p>
+        )}
+        <div
+          role="radiogroup"
+          aria-labelledby={showLabel ? 'cvd-type-label' : undefined}
+          aria-label={showLabel ? undefined : 'CVD type'}
+          className="grid grid-cols-1 xs:grid-cols-2 gap-3"
+        >
+          {OPTIONS.map(({ id, label, desc }) => {
+            const selected = cvd_subtype === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => selectSubtype(id)}
+                className={[
+                  'group flex items-start gap-3 p-4 min-h-[44px] rounded-lg border text-left transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                  selected
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border-default bg-bg-surface hover:border-border-strong hover:bg-bg-elevated',
+                ].join(' ')}
+              >
+                <span
+                  className={[
+                    'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                    selected ? 'border-primary' : 'border-border-strong',
+                  ].join(' ')}
+                  aria-hidden="true"
+                >
+                  <span className={`h-2 w-2 rounded-full bg-primary transition-transform ${selected ? 'scale-100' : 'scale-0'}`} />
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span className={`text-sm font-semibold ${selected ? 'text-text-primary' : 'text-text-secondary group-hover:text-text-primary'}`}>
+                    {label}
+                  </span>
+                  <span className="text-xs text-text-muted mt-1 leading-snug">{desc}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -49,7 +76,7 @@ export function CVDControls({ values, onChange, disabled = false }) {
           step={0.01}
           value={severity}
           onChange={(v) => onChange({ ...values, severity: v })}
-          helper="0 = mild anomaly · 1 = complete deuteranopia"
+          helper="0 = mild anomaly, 1 = complete deuteranopia"
           formatValue={(v) => v.toFixed(2)}
         />
       )}

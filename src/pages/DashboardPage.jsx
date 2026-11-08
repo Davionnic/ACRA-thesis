@@ -23,9 +23,9 @@ import { useAnalysis } from '../lib/AnalysisContext'
 import { usePrivateImage } from '../hooks/usePrivateImage'
 import { FeedbackNote } from '../components/results/FeedbackNote'
 import { effectiveSeverity } from '../lib/processDefaults'
-import { SectionHeading, StatsPanel, CVDBreakdown } from '../components/dashboard/Panels'
+import { SectionHeading, FieldLabel, StatsPanel, CVDBreakdown } from '../components/dashboard/Panels'
 import {
-  AlertCircle, RefreshCw, Plus,
+  AlertCircle, RefreshCw, Plus, Clock,
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -37,7 +37,7 @@ export default function DashboardPage() {
   const {
     file, setFile, settings, setSettings,
     processing, elapsed, error, setError, result: storedResult, delta, upload, deviceProgress, cancel,
-    createAnother, rerun, submit,
+    createAnother, rerun, submit, stageLabel,
   } = analysis
   const originalUrl = usePrivateImage(storedResult?.original_url)
   const correctedUrl = usePrivateImage(storedResult?.corrected_url)
@@ -91,17 +91,20 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto flex flex-col gap-6">
+      <div className="max-w-5xl mx-auto flex flex-col gap-8">
 
-        <div className="animate-slide-up stagger-1">
-          <h1 className="font-heading font-bold text-2xl text-text-primary" tabIndex={-1}>
+        <header className="animate-slide-up stagger-1">
+          <h1 className="font-heading font-bold text-3xl tracking-tight text-text-primary" tabIndex={-1}>
             ACRA Lab
           </h1>
-          <div className="spectrum-line w-16 mt-1.5" aria-hidden="true" />
-          <p className="text-sm text-text-muted mt-1">
-            Hub for stats, recent work, and a quick single-image try. Press <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-border-default">?</kbd> for shortcuts.
+          <div className="spectrum-line w-16 mt-2" aria-hidden="true" />
+          <p className="text-[15px] leading-relaxed text-text-secondary mt-3 max-w-2xl">
+            Analyze an image for red-green conflicts, then review your recent results.
           </p>
-        </div>
+          <p className="text-xs text-text-muted mt-1.5">
+            Press <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-border-default bg-bg-elevated">?</kbd> for keyboard shortcuts.
+          </p>
+        </header>
 
         {jobsLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-busy="true" aria-label="Loading overview">
@@ -119,27 +122,39 @@ export default function DashboardPage() {
             once". The video is a text link in the heading row now. */}
         <div className="animate-slide-up stagger-3 flex flex-col">
             {!result ? (
-              <Card className="p-6 flex flex-col flex-1">
-                <div className="flex items-start justify-between gap-4 flex-wrap">
-                  <SectionHeading
-                    title="Single analyze"
-                    sub="Upload one image to find and fix red-green conflicts"
-                  />
-                  <HowToLink className="mt-1 shrink-0" />
-                </div>
+              <Card className="p-6 sm:p-7 flex flex-col flex-1">
+                <SectionHeading
+                  title="Single analyze"
+                  sub="Upload one image to find and fix red-green conflicts."
+                  action={<HowToLink />}
+                  className="mb-6"
+                />
 
-                <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-5" aria-busy={processing}>
-                  <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
-
-                  {!file && (
-                    <UploadTips />
-                  )}
+                <form onSubmit={handleSubmit} className="flex flex-col flex-1 gap-6" aria-busy={processing}>
+                  <section className="flex flex-col gap-3" aria-labelledby="step-image">
+                    <FieldLabel
+                      id="step-image"
+                      step={1}
+                      title="Image"
+                      hint={file ? null : 'A poster, sign, map or infographic works best.'}
+                    />
+                    <UploadZone file={file} onFile={setFile} disabled={processing || !isApiConfigured} grow />
+                    {!file && <UploadTips className="mt-1" />}
+                  </section>
 
                   {file && (
-                    <CVDControls values={settings} onChange={setSettings} disabled={processing || !isApiConfigured} />
+                    <section className="flex flex-col gap-3 pt-6 border-t border-border-subtle" aria-labelledby="step-vision">
+                      <FieldLabel
+                        id="step-vision"
+                        step={2}
+                        title="Vision type"
+                        hint="The color vision deficiency to simulate and correct for."
+                      />
+                      <CVDControls values={settings} onChange={setSettings} disabled={processing || !isApiConfigured} showLabel={false} />
+                    </section>
                   )}
 
-                  {processing && <ProcessingStatus elapsed={elapsed} upload={upload} deviceProgress={deviceProgress} onCancel={cancel} />}
+                  {processing && <ProcessingStatus elapsed={elapsed} upload={upload} deviceProgress={deviceProgress} label={stageLabel} onCancel={cancel} />}
 
                   {error && (
                     <div className="flex items-start gap-3 p-4 rounded-lg bg-orange-500/10 border border-orange-500/30 text-fail text-sm">
@@ -167,7 +182,7 @@ export default function DashboardPage() {
             ) : (
               <Card className="p-6 flex flex-col gap-5 flex-1 relative">
                 <div className="flex items-start justify-between flex-wrap gap-3">
-                  <SectionHeading title="Analysis Results" />
+                  <SectionHeading title="Analysis results" className="" />
                   <ResultMeta fileName={file?.name} settings={settings} jobId={result.job_id} />
                 </div>
 
@@ -197,14 +212,6 @@ export default function DashboardPage() {
                     severity={effectiveSeverity(settings)}
                   />
                 </div>
-
-                <CompareSlider
-                  beforeSrc={result.original_url}
-                  afterSrc={result.corrected_url}
-                  cvdType={result.cvd_type || settings.cvd_type || 'deutan'}
-                  cvdLabel={cvdLabel}
-                  severity={effectiveSeverity(settings)}
-                />
 
                 <CVDControls
                   values={settings}
@@ -243,7 +250,7 @@ export default function DashboardPage() {
                 </StickyResultActions>
 
                 <div className="mt-2 pt-6 border-t border-border-default">
-                  <SectionHeading title="Quality Metrics" />
+                  <SectionHeading title="Quality metrics" sub="How well the correction separates conflicting colors." />
                   <MetricsPanel metrics={result.metrics} exportJobId={result.job_id} />
                 </div>
               </Card>
@@ -257,20 +264,15 @@ export default function DashboardPage() {
         )}
 
         <div className="animate-slide-up stagger-4">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <div className="w-0.5 h-4 rounded-full bg-primary/60 shrink-0" aria-hidden="true" />
-                <h2 className="font-heading font-semibold text-base text-text-primary">Recent Analyses</h2>
-              </div>
-              <p className="text-xs text-text-muted mt-0.5 ml-3">Last 24 hours</p>
-            </div>
-            {jobs.length > 4 && (
-              <Link to="/history" className="text-sm text-link hover:text-link transition-colors">
+          <SectionHeading
+            title="Recent analyses"
+            sub="Results are kept for 24 hours."
+            action={jobs.length > 4 && (
+              <Link to="/history" className="text-sm font-medium text-link hover:underline underline-offset-4">
                 View all
               </Link>
             )}
-          </div>
+          />
 
           {jobsLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-busy="true" aria-label="Loading recent analyses">
@@ -279,10 +281,15 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : recentJobs.length === 0 ? (
-            <Card className="flex flex-col items-center gap-4 py-14 px-6 text-center">
-              <div>
-                <p className="font-heading font-semibold text-text-primary">No analyses yet</p>
-                <p className="text-sm text-text-muted mt-1">Upload an image above to get started</p>
+            <Card className="flex flex-col items-center justify-center gap-3.5 py-12 px-6 text-center border-dashed border-border-default/80 bg-bg-surface/50">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-link border border-primary/20 shadow-sm" aria-hidden="true">
+                <Clock size={22} strokeWidth={1.75} />
+              </div>
+              <div className="max-w-md">
+                <p className="font-heading font-semibold text-text-primary text-base">No recent analyses</p>
+                <p className="text-xs text-text-muted mt-1 leading-relaxed">
+                  Your corrected posters, charts, and infographics will appear here for 24 hours with downloadable results and CVD metrics.
+                </p>
               </div>
             </Card>
           ) : (
