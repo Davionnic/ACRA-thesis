@@ -165,7 +165,7 @@ function TabItem({ to, icon: Icon, short }) {
   )
 }
 
-export function AppShell({ children }) {
+export function AppShell({ children, fullBleed = false }) {
   const { session } = useAuth()   // sign-out moved into UserMenu
   const { theme, toggle }   = useTheme()
   const mainRef             = useRef(null)
@@ -308,15 +308,15 @@ export function AppShell({ children }) {
           <main
             id="main-content"
             ref={mainRef}
-            className="mobile-clear-tabbar flex-1 overflow-y-auto p-4 md:p-8 flex flex-col"
+            className={`mobile-clear-tabbar flex-1 min-h-0 overflow-y-auto flex flex-col ${fullBleed ? '' : 'p-4 md:p-8'}`}
             tabIndex={-1}
             style={{ outline: 'none' }}
           >
             {/* flex-1 on the content pushes the footer to the bottom when a page
                 is short. Without it the footer sits directly under the content
                 and floats in the middle of an empty screen. */}
-            <div className="flex-1">{children}</div>
-            <SiteFooter />
+            <div className={fullBleed ? 'flex-1 min-h-0 flex flex-col' : 'flex-1'}>{children}</div>
+            <SiteFooter className={fullBleed ? '!mt-0 p-5' : ''} />
           </main>
 
           {/* ── Mobile bottom tab bar ──────────────────────────────────────

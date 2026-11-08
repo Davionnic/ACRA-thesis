@@ -26,9 +26,13 @@ export function SkeletonText({ lines = 3, className = '' }) {
 
 export function SkeletonCard({ className = '', compact = false }) {
   return (
-    <div className={`bg-bg-surface border border-border-default rounded-lg p-4 ${className}`} aria-hidden="true">
-      <Skeleton className={`${compact ? 'h-28' : 'h-36'} w-full mb-4`} />
-      <SkeletonText lines={2} />
+    <div className={`bg-bg-surface border border-border-default rounded-lg overflow-hidden ${className}`} aria-hidden="true">
+      <Skeleton className={`${compact ? 'h-28' : 'h-36'} w-full rounded-none`} />
+      <div className="p-3 flex flex-col gap-2">
+        <div className="h-[22px] flex items-center justify-between"><Skeleton className="h-5 w-24" /><Skeleton className="h-3 w-10" /></div>
+        <Skeleton className="h-4 w-32" />
+        <div className="h-4 flex items-center justify-between"><Skeleton className="h-2 w-8" /><Skeleton className="h-3 w-24" /></div>
+      </div>
     </div>
   )
 }
