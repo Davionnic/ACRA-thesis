@@ -37,6 +37,19 @@ self.addEventListener('fetch', (event) => {
       finally { clearTimeout(timer) }
       return (await caches.open(CACHE)).match('/')
     })())
+  } else if (url.pathname === '/device/manifest.json') {
+    // Check the current engine online, but preserve the prepared manifest offline.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE)
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 5000)
+      try {
+        const response = await fetch(request, { cache: 'no-store', signal: controller.signal })
+        if (response.ok) { await cache.put(url.pathname, response.clone()); return response }
+      } catch { /* Keep the installed engine usable without a connection. */ }
+      finally { clearTimeout(timer) }
+      return (await cache.match(url.pathname)) || new Response('Offline manifest unavailable', { status: 503 })
+    })())
   } else if (engineFile) {
     event.respondWith((async () => {
       const path = engineFile[2] === 'bridge.py' ? '/device/bridge.py' : `/device-runtime/${engineFile[2]}`
