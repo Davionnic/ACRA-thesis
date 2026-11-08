@@ -14,13 +14,17 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
 import { deleteJob } from '../lib/api'
 import { useJob } from '../hooks/useJob'
+import { usePrivateImage } from '../hooks/usePrivateImage'
 import { Trash2, AlertTriangle } from 'lucide-react'
 
 export default function ResultsPage() {
   const { jobId } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
-  const { job, loading, notFound, error, expired } = useJob(jobId)
+  const { job: storedJob, loading, notFound, error, expired } = useJob(jobId)
+  const originalUrl = usePrivateImage(expired ? null : storedJob?.original_url)
+  const correctedUrl = usePrivateImage(expired ? null : storedJob?.corrected_url)
+  const job = storedJob && { ...storedJob, original_url: originalUrl, corrected_url: correctedUrl }
 
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleting, setDeleting] = useState(false)
