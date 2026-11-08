@@ -139,7 +139,7 @@ def detect_conflicts(
     threshold: float = 20.0,
     rg_separation_threshold: float = 35.0,
     rg_luminance_threshold: float = 22.0,
-    rg_original_luminance_threshold: float = 28.0,
+    rg_original_luminance_threshold: float = 15.0,
     use_fast: bool = False,
     max_clusters: int = None,
     cluster_weights: np.ndarray = None,

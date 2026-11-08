@@ -305,6 +305,7 @@ def compute_metrics(
         already_accessible
         or de_improvement > 15.0
         or (len(conflict_pairs) > 0 and de_after_mean >= 20.0 and de_improvement > 0.0)
+        or (len(conflict_pairs) > 0 and resolution_rate > 0.80 and de_improvement > 0.0)
     )
 
     return {
