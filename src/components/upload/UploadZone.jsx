@@ -71,9 +71,7 @@ export function UploadZone({ file, onFile, disabled = false, grow = false }) {
     setError(null)
     setBusy(true)
     try {
-      // Shrink first, then validate. A camera photo is routinely bigger than
-      // the 10MB limit; checking the raw file would reject a photo we can
-      // perfectly well handle.
+      // Preserve source bytes and apply the same size limit in every browser.
       const f = await prepareImage(raw)
       const err = validate(f)
       if (err) {
