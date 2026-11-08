@@ -1,6 +1,6 @@
 {
-  "version": "d4a07291a1d0c30f",
-  "backendRevision": "887d45960abf8488b8bd2ee1ca598b5b00dd8a48",
+  "version": "8254c6227f1717aa",
+  "backendRevision": "8cbfe961f7b42266437005e4e7370a7e1a078ed9",
   "packages": [
     "numpy",
     "scipy",
@@ -84,13 +84,13 @@
     },
     {
       "path": "/device-runtime/pipeline.json",
-      "bytes": 173539,
-      "sha256": "df074d026947fb91b2803ca5afa8c9a26512bfc82efc298bcc59ac64b990986e"
+      "bytes": 176439,
+      "sha256": "b44826ed8f4fb2f23110587779cfdc52e61d1db9b81949d5efd1199de9c126ab"
     },
     {
       "path": "/device/bridge.py",
-      "bytes": 4334,
-      "sha256": "e09ff32f4e9b174a5cdf8975a5cc33945c9981d21be601c53aae4b369bb6098b"
+      "bytes": 4445,
+      "sha256": "db5107fe89bf1cd790bf38af342194d9a7e5f51295b6292bf1204a0ef8fece91"
     },
     {
       "path": "/device/licenses.txt",
