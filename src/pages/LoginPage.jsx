@@ -15,7 +15,7 @@ export default function LoginPage() {
   // `bare` keeps the home title exactly as written. Everywhere else gets
   // " - ACRA" appended, but the home page already leads with the name.
   useSeo({
-    title: 'ACRA - Free Colour Correction for Red-Green Colour Blindness',
+    title: 'ACRA | Color Accessibility',
     description:
       'Colour blind friendly images, free. ACRA finds red-green clashes in posters, charts and signs, then shifts the colours apart for deuteranomaly and deuteranopia.',
     path: '/',

@@ -1,6 +1,7 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { usePrivateImage } from '../hooks/usePrivateImage'
 import { AppShell } from '../components/layout/AppShell'
+import { Skeleton } from '../components/ui/Skeleton'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { UploadTips } from '../components/upload/UploadTips'
@@ -125,13 +126,26 @@ function MultiDropZone({ onFiles, disabled }) {
         accept={ACCEPT_ATTR}
         multiple
         className="sr-only"
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => { handleFiles(e.target.files); e.target.value = '' }}
         disabled={disabled}
         aria-hidden="true"
         tabIndex={-1}
       />
     </div>
   )
+}
+
+function BatchPreview({ src, label }) {
+  const [state, setState] = useState({source: src, loaded: false, failed: false})
+  useEffect(() => setState({source: src, loaded: false, failed: false}), [src])
+  const loaded = state.source === src && state.loaded
+  const failed = state.source === src && state.failed
+  return <div className="relative h-32 rounded overflow-hidden bg-bg-base" aria-busy={!loaded && !failed && src !== null}>
+    {!loaded && !failed && src !== null && <Skeleton className="absolute inset-0 h-full w-full" />}
+    {src && !failed && <img key={src} src={src} alt={label} onLoad={() => setState({source:src,loaded:true,failed:false})}
+      onError={() => setState({source:src,loaded:false,failed:true})} className={`w-full h-full object-contain ${loaded ? 'opacity-100' : 'opacity-0'}`} />}
+    {(failed || src === null) && <span className="absolute inset-0 flex items-center justify-center text-text-muted text-xs">Image unavailable</span>}
+  </div>
 }
 
 // ── Single queue row ──────────────────────────────────────────────────────────
@@ -285,13 +299,13 @@ function QueueRow({ item, onRemove, isRunning }) {
             ))}
           </div>
           <div className="flex gap-3 px-4 pb-3 pt-1 bg-bg-elevated border-t border-border-subtle rounded-b-lg">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <p className="text-xs text-text-muted mb-1">Original</p>
-              <img src={originalUrl || undefined} alt="Original" className="w-full rounded object-contain max-h-32 bg-bg-base" />
+              <BatchPreview src={originalUrl === undefined ? undefined : originalUrl} label="Original" />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <p className="text-xs text-text-muted mb-1">Corrected</p>
-              <img src={correctedUrl || undefined} alt="Corrected" className="w-full rounded object-contain max-h-32 bg-bg-base" />
+              <BatchPreview src={correctedUrl} label="Corrected" />
             </div>
           </div>
         </>
