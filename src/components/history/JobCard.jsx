@@ -6,6 +6,7 @@ import { Badge } from '../ui/Badge'
 import { ExpiryCountdown, isExpired, isExpiringSoon } from '../ui/ExpiryCountdown'
 import { ImageOff, Check, Download } from 'lucide-react'
 import { downloadFile } from '../../lib/downloadFile'
+import { usePrivateImage } from '../../hooks/usePrivateImage'
 import { FeedbackNote } from '../results/FeedbackNote'
 
 function timeAgo(iso) {
@@ -43,6 +44,7 @@ function MetricDots({ metrics }) {
 export function JobCard({ job, compact = false, selectable = false, selected = false, onSelect }) {
   const navigate = useNavigate()
   const expired = isExpired(job.expires_at)
+  const thumbnailUrl = usePrivateImage(expired ? null : (job.thumb_url || job.corrected_url), job.corrected_url)
 
   function handleClick() {
     if (selectable) {
@@ -89,7 +91,7 @@ export function JobCard({ job, compact = false, selectable = false, selected = f
             // this tile used to load. Jobs saved before thumbnails existed have
             // no thumb.jpg, so if it fails, swap to the full image once --
             // the dataset flag stops a broken full image from looping forever.
-            src={job.thumb_url || job.corrected_url}
+            src={thumbnailUrl || undefined}
             onError={(e) => {
               if (e.currentTarget.dataset.fellBack) return
               e.currentTarget.dataset.fellBack = '1'
