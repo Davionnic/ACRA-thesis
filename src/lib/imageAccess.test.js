@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = vi.hoisted(() => vi.fn())
-vi.mock('./supabase', () => ({ SUPABASE_CONFIGURED: true, supabase: { auth: { getSession: session } } }))
+vi.mock('./supabase', () => ({ SUPABASE_CONFIGURED: true, SUPABASE_URL: 'https://storage.acra.test', supabase: { auth: { getSession: session } } }))
 
 describe('private result images', () => {
   beforeEach(() => {
@@ -42,5 +42,18 @@ describe('private result images', () => {
     await fetchImage('blob:https://acra.test/local-result')
     expect(session).not.toHaveBeenCalled()
     expect(fetch).toHaveBeenCalledWith('blob:https://acra.test/local-result', {})
+  })
+
+  it('routes an older public storage link through the ownership-checked endpoint', async () => {
+    const { fetchImage } = await import('./imageAccess')
+    await fetchImage('https://storage.acra.test/storage/v1/object/public/acra-images/jobs/old/corrected.jpg')
+    expect(fetch.mock.calls[0][0]).toBe('https://api.acra.test/images/jobs/old/corrected.jpg')
+    expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer owner-session')
+  })
+
+  it('routes old backend static URLs through ownership checks', async () => {
+    const { fetchImage } = await import('./imageAccess')
+    await fetchImage('https://api.acra.test/static/jobs/old/original.jpg')
+    expect(fetch.mock.calls[0][0]).toBe('https://api.acra.test/images/jobs/old/original.jpg')
   })
 })
