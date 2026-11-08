@@ -122,3 +122,11 @@ yolov8m.pt
 
 # Playwright MCP screenshot scratch
 .playwright-mcp/
+
+# Local SQLite databases and models
+*.db
+*.db-wal
+*.db-shm
+*.pt
+*.onnx
+*.pdf
