@@ -40,7 +40,8 @@ _MODEL_CACHE: dict = {}
 # thread pool in parallel, and a crash there takes the whole server down.
 _INFER_LOCK = threading.Lock()
 _CODE_DIR = Path(__file__).resolve().parent.parent
-_MODEL_CANDIDATES = ("acra_medium_v7_best.onnx",)
+_MODEL_CANDIDATES = ("acra-v124-best.onnx", "acra-v79-stage1-best.onnx", "acra_medium_v7_best.onnx")
+_ROI_DEDUP_IOU = 0.90
 
 
 def resolve_seg_model(explicit: Optional[str] = None) -> Optional[str]:
@@ -226,6 +227,24 @@ def _postprocess(raw_output: np.ndarray, conf_threshold: float, iou_threshold: f
 
     names = [id_to_name.get(int(cid), f"class_{cid}") for cid in class_ids]
     return boxes_xyxy.astype(int), confidences, names
+
+
+def _deduplicate_clipped_rois(boxes: np.ndarray, scores: np.ndarray,
+                              names: List[str]) -> List[int]:
+    """Keep the highest-confidence box among near-identical same-class ROIs."""
+    by_class: Dict[str, List[int]] = {}
+    keep = []
+    for index, name in enumerate(names):
+        # Preserve all person-protection coverage, including box edges.
+        if name in PROTECTED_CLASSES:
+            keep.append(index)
+        else:
+            by_class.setdefault(name, []).append(index)
+
+    for indices in by_class.values():
+        kept = _nms(boxes[indices], scores[indices], _ROI_DEDUP_IOU)
+        keep.extend(indices[index] for index in kept)
+    return sorted(keep)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -491,6 +510,10 @@ def _get_yolo_masks(
         class_names.append(name)
 
     if has_box:
+        roi_indices = range(len(det_boxes))
+        if os.getenv("ACRA_DEDUP_CLIPPED_ROIS", "1") == "1":
+            roi_indices = _deduplicate_clipped_rois(det_boxes, det_confs, det_names)
+            print(f"[ACRA] seg: clipped ROI dedup removed {len(det_boxes) - len(roi_indices)} boxes")
         # Reuse the single HSV pass for every box (was recomputed per box, then again for fallback)
         color_mask_all = np.clip(red_hsv + green_hsv, 0.0, 1.0)
         # Merge boxes of the same class into one mask. Detection-dense images
@@ -498,7 +521,8 @@ def _get_yolo_masks(
         # FCM run and weight column. Same-class regions share one FCM - the
         # dominant colors are the same and identical icons recolor uniformly.
         class_masks: Dict[str, np.ndarray] = {}
-        for box_xyxy, class_name in zip(det_boxes, det_names):
+        for index in roi_indices:
+            box_xyxy, class_name = det_boxes[index], det_names[index]
             mask_f = _bbox_to_color_mask(box_xyxy, img_uint8, color_mask_all)
             if mask_f.sum() <= 0:
                 continue

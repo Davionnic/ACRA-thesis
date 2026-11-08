@@ -31,6 +31,8 @@ from .reencoding import (
 )
 
 MILD_MAX_DELTA_L = 12.0
+MILD_GREEN_UP_CAP = 5.0
+MILD_RED_DOWN_CAP = 28.0
 MILD_GAP_CAP = 14.0
 MILD_POLARITY = 1.0
 MILD_CHROMA_RETAIN = 0.45
@@ -99,10 +101,15 @@ def reencode_mild(
     refinement_passes: int = 2,
     cluster_labels: Optional[List[str]] = None,
     pinned_indices: Optional[set] = None,
+    original_centers: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Same search as reencode, but polarity at 1 L* and a 12-point cap."""
-    original_centers = centers.copy().astype(np.float64)
-    modified_centers = original_centers.copy()
+    modified_centers = centers.copy().astype(np.float64)
+    original_centers = (
+        original_centers.copy().astype(np.float64)
+        if original_centers is not None
+        else modified_centers.copy()
+    )
     if not conflict_pairs:
         return modified_centers
 
@@ -130,10 +137,14 @@ def reencode_mild(
     # Lightness budget depends on the pair. The detector clears a red-green
     # pair on a simulated L* gap >= 22 (cheaper than the dE >= 35 exit), so rg
     # pairs get up to +/-11 each; other pairs stay on the soft 6-point nudge.
+    # Green upward moves are capped at MILD_GREEN_UP_CAP (+5 L*) so green is
+    # never washed out into pastel light-green, while red downward moves can
+    # absorb up to MILD_RED_DOWN_CAP (-18 L*).
     dark_steps = np.array([0.0, -2.0, -4.0, -6.0])
     light_steps = np.array([0.0, 2.0, 4.0, 6.0])
-    rg_dark_steps = np.array([0.0, -3.0, -6.0, -8.0, -10.0, -12.0])
+    rg_dark_steps = np.array([0.0, -3.0, -6.0, -8.0, -10.0, -12.0, -15.0, -18.0, -21.0, -24.0, -28.0])
     rg_light_steps = np.array([0.0, 3.0, 6.0, 8.0, 10.0, 12.0])
+    rg_green_light_steps = np.array([0.0, 2.0, 3.0, 4.0, 5.0])
     single_rg_steps_dark = np.array([0.0, -4.0, -8.0, -12.0, -16.0, -20.0, -22.0])
     single_rg_steps_light = np.array([0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 22.0])
     RG_L_GAP_EXIT = 22.0
@@ -160,7 +171,7 @@ def reencode_mild(
         # Match the conflict detector's own thresholds so a pair the mixer calls
         # done is a pair the metric also calls resolved.
         pair_thresh = 35.0 if is_rg else 20.0
-        l_thresh = 22.0 if is_rg else 20.0
+        l_thresh = RG_L_GAP_EXIT if is_rg else 20.0
         if de_sim >= pair_thresh or abs(float(sim_i[0]) - float(sim_j[0])) >= l_thresh:
             return False
         return True
@@ -187,18 +198,27 @@ def reencode_mild(
                 # gentler than the documented target and reachable with chroma.
                 rg_gap_target = RG_L_GAP_EXIT
                 pair_dark_steps = rg_dark_steps
-                pair_light_steps = rg_light_steps
+                pair_light_steps = rg_green_light_steps if light_is_green else rg_light_steps
                 dark_chroma_options = red_chroma if dark_is_red else green_chroma
                 light_chroma_options = green_chroma if light_is_green else red_chroma
             else:
                 rg_gap_target = min(effective_base_gap, MILD_GAP_CAP)
                 pair_dark_steps = dark_steps
-                pair_light_steps = light_steps
+                pair_light_steps = rg_green_light_steps if light_is_green else light_steps
                 dark_chroma_options = other_chroma
                 light_chroma_options = other_chroma
 
             pair_l_cap = min(l_cap, 12.0) if is_rg_pair else MILD_SOFT_L_BUDGET
-            dark_l_budget = light_l_budget = min(l_cap, pair_l_cap)
+            dark_l_budget = (
+                min(float(max_delta_l), MILD_RED_DOWN_CAP)
+                if (is_rg_pair and dark_is_red)
+                else min(l_cap, pair_l_cap)
+            )
+            light_l_budget = (
+                min(l_cap, MILD_GREEN_UP_CAP)
+                if (light_is_green or _is_any_green(original_centers[light_idx]))
+                else min(l_cap, pair_l_cap)
+            )
             dark_base = modified_centers[dark_idx]
             light_base = modified_centers[light_idx]
             if protected[dark_idx]:
@@ -429,14 +449,27 @@ def enforce_rg_separation_mild(
     red_l = float(np.median(out[red_idx, 0]))
     green_l = float(np.median(out[green_idx, 0]))
     gap = green_l - red_l
+    # Preserve current polarity (green above red by convention when tied).
+    red_down = gap >= 0.0
     shortfall = target_gap - abs(gap)
+
+    if red_down and original_centers is not None:
+        # Target a simulated L* gap >= 22.0 across all red-green conflict pairs.
+        sim_matrix = get_simulation_matrix(severity, cvd_type)
+        deliv = _delivered(out, orig)
+        sim_deliv = _simulate_lab_center(deliv, sim_matrix)
+        max_sim_shortfall = 0.0
+        for ci, cj in conflict_pairs:
+            if (_is_red(orig[ci]) and _is_green(orig[cj])) or (_is_green(orig[ci]) and _is_red(orig[cj])):
+                sim_gap = abs(float(sim_deliv[ci, 0]) - float(sim_deliv[cj, 0]))
+                max_sim_shortfall = max(max_sim_shortfall, 22.5 - sim_gap)
+        # Approximately 1.35 original L* units per 1.0 simulated L* unit on dark red
+        shortfall = max(shortfall, max_sim_shortfall * 1.35)
+
     if shortfall <= 0.0:
         if _fix_enabled("fix1"):
             return _per_pair_rg_enforce(out, orig, conflict_pairs, _is_pinned, severity, cvd_type, cap=cap)
         return out
-
-    # Preserve current polarity (green above red by convention when tied).
-    red_down = gap >= 0.0
 
     def _shift_group(indices: List[int], amount: float, down: bool, current_cap: float = cap) -> float:
         spent = 0.0
@@ -450,15 +483,31 @@ def enforce_rg_separation_mild(
         return spent
 
     # Split the shortfall across whichever sides are free to move.
+    # When red goes down and green goes up, cap green upward movement at
+    # MILD_GREEN_UP_CAP (+5 L*) so green stays natural, and let red absorb the
+    # remaining downward shortfall up to MILD_RED_DOWN_CAP (-18 L*).
     if red_free and green_free:
-        half = shortfall / 2.0
-        _shift_group(red_free, half, down=red_down, current_cap=cap)
-        _shift_group(green_free, half, down=not red_down, current_cap=cap)
+        if red_down:
+            green_cap = min(cap, MILD_GREEN_UP_CAP)
+            red_cap = MILD_RED_DOWN_CAP if max_delta_l is None else min(float(max_delta_l), MILD_RED_DOWN_CAP)
+            g_headroom = max(0.0, float(np.median([orig[i, 0] + green_cap - out[i, 0] for i in green_free])))
+            g_move = min(shortfall / 2.0, g_headroom)
+            r_move = shortfall - g_move
+            _shift_group(green_free, g_move, down=False, current_cap=green_cap)
+            _shift_group(red_free, r_move, down=True, current_cap=red_cap)
+        else:
+            half = shortfall / 2.0
+            _shift_group(red_free, half, down=False, current_cap=cap)
+            _shift_group(green_free, half, down=True, current_cap=cap)
     elif red_free:
         single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
         _shift_group(red_free, shortfall, down=red_down, current_cap=single_cap)
     else:
-        single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
+        single_cap = (
+            min(float(max_delta_l) if max_delta_l is not None else MILD_GREEN_UP_CAP, MILD_GREEN_UP_CAP)
+            if red_down
+            else (22.0 if max_delta_l is None else min(float(max_delta_l), 22.0))
+        )
         _shift_group(green_free, shortfall, down=not red_down, current_cap=single_cap)
     if _fix_enabled("fix1"):
         return _per_pair_rg_enforce(out, orig, conflict_pairs, _is_pinned, severity, cvd_type, cap=cap)
@@ -605,6 +654,7 @@ def rescan_and_reencode_mild(
             use_fast=use_fast,
             cluster_labels=cluster_labels,
             pinned_indices=pinned_indices,
+            original_centers=original_centers,
             **reencode_kwargs,
         )
         modified_centers = enforce_rg_separation_mild(

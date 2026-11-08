@@ -7,6 +7,7 @@ import numpy as np
 from pipeline.conflict import detect_conflicts
 from pipeline.reencoding import enforce_rg_separation, reencode
 from pipeline.reencoding_mild import (
+    MILD_GREEN_UP_CAP,
     MILD_MAX_DELTA_L,
     enforce_rg_separation_mild,
     reencode_legacy,
@@ -172,4 +173,50 @@ def test_green_naturalness_not_shifted_to_blue():
     assert mod_b >= orig_b - 1e-5, f"Green b* must not drop below original {orig_b}, got {mod_b}"
     # Its a* should also remain negative (green)
     assert mod[1, 1] < -2.0, f"Green a* must remain green, got {mod[1, 1]}"
+
+
+def test_green_not_washed_out_and_already_separated_rg_skipped():
+    """Green with >= 15 L* separation from red is not flagged, and conflicting green is capped at MILD_GREEN_UP_CAP."""
+    from pipeline.cvd_simulation import get_simulation_matrix
+    from pipeline.reencoding import _simulate_lab_center
+
+    # Ring-chart palette: light green (L=60.1), dark green (L=45.8), red (L=44.4)
+    centers = np.array([
+        [79.5,   6.0,   9.3],  # 0: background
+        [60.1, -45.4,  48.0],  # 1: light green (already +15.7 L* above red)
+        [45.8, -41.6,  27.8],  # 2: dark green (only +1.4 L* above red -> conflicts)
+        [44.4,  69.0,  45.1],  # 3: red
+    ], dtype=np.float64)
+    labels = ["background", "roi-color #1", "roi-object #1", "roi-object #2"]
+    weights = np.array([0.85, 0.06, 0.04, 0.05], dtype=np.float64)
+    pinned = {0}
+
+    sim_mat = get_simulation_matrix(1.0, "deutan")
+    sim_centers = _simulate_lab_center(centers, sim_mat)
+    conflicts = detect_conflicts(
+        centers, sim_centers, "deutan",
+        cluster_weights=weights, cluster_labels=labels, pinned_indices=pinned,
+    )
+
+    # Light green (1) has |60.1 - 44.4| = 15.7 >= 15.0, so it must NOT be flagged!
+    assert (1, 3) not in conflicts and (3, 1) not in conflicts, f"Light green should not conflict: {conflicts}"
+    assert (2, 3) in conflicts or (3, 2) in conflicts, f"Dark green vs red must conflict: {conflicts}"
+
+    mod = reencode_mild(centers, conflicts, 1.0, "deutan", cluster_labels=labels, pinned_indices=pinned)
+    mod = enforce_rg_separation_mild(
+        mod, conflict_pairs=conflicts, cluster_labels=labels,
+        pinned_indices=pinned, original_centers=centers, severity=1.0, cvd_type="deutan",
+    )
+    mod, _ = rescan_and_reencode_mild(
+        centers, mod, 1.0, "deutan",
+        cluster_labels=labels, pinned_indices=pinned, cluster_weights=weights, already_seen=conflicts,
+    )
+
+    # Light green (1) must stay completely untouched
+    assert np.isclose(mod[1, 0], centers[1, 0]), f"Unconflicted light green moved: {centers[1, 0]} -> {mod[1, 0]}"
+    # Dark green (2) upward shift must be capped at MILD_GREEN_UP_CAP (+5.0) even after rescan
+    assert (mod[2, 0] - centers[2, 0]) <= MILD_GREEN_UP_CAP + 1e-6, (
+        f"Dark green pushed too light: {centers[2, 0]} -> {mod[2, 0]}"
+    )
+
 
