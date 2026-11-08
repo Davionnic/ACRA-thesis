@@ -107,9 +107,7 @@ export default function DashboardPage() {
         </header>
 
         {jobsLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-busy="true" aria-label="Loading overview">
-            {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24" />)}
-          </div>
+          <div aria-busy="true" aria-label="Loading overview"><StatsPanel jobs={[]} loading /></div>
         ) : (
           <div className="animate-slide-up stagger-2">
             <StatsPanel jobs={jobs} />

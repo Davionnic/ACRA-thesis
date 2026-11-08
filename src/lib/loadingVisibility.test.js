@@ -3,10 +3,18 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ProcessingStatus } from '../components/upload/ProcessingStatus'
 import { SkeletonCard } from '../components/ui/Skeleton'
+import { StatsPanel } from '../components/dashboard/Panels'
 import { Button } from '../components/ui/Button'
 import { annotationTextColor, CLASS_COLORS } from './annotationColors'
 
 describe('processing and loading visibility', () => {
+  it('preserves the overview structure before its jobs arrive', () => {
+    const html = renderToStaticMarkup(React.createElement(StatsPanel, {jobs: [], loading: true}))
+    expect(html).toContain('Overview')
+    expect(html).toContain('Total Analyses')
+    expect(html).toContain('shimmer')
+    expect(renderToStaticMarkup(React.createElement(StatsPanel, {jobs: []}))).toBe('')
+  })
   it.each([0, 42, 99])('shows measured offline preparation progress at %s percent', progress => {
     const html = renderToStaticMarkup(React.createElement(ProcessingStatus, {
       preparationProgress: progress, onCancel: () => {},
