@@ -1100,8 +1100,8 @@ export default function DemoPage() {
 
   // ── Stage walkthrough ────────────────────────────────────────────────────────
   return (
-    <AppShell>
-      <div className="flex flex-col md:h-full gap-0 -m-4 md:-m-8">
+    <AppShell fullBleed>
+      <div className="flex flex-1 flex-col min-h-[640px] md:min-h-[600px] gap-0">
 
         {/* Top bar */}
         <div className="shrink-0 flex items-center justify-between px-4 md:px-6 py-3 border-b border-border-default bg-bg-surface gap-3">
