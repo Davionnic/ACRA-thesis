@@ -1101,7 +1101,7 @@ export default function DemoPage() {
   // ── Stage walkthrough ────────────────────────────────────────────────────────
   return (
     <AppShell fullBleed>
-      <div className="flex flex-1 flex-col min-h-[640px] md:min-h-[600px] gap-0">
+      <div className="flex flex-col md:flex-1 md:min-h-[600px] gap-0">
 
         {/* Top bar */}
         <div className="shrink-0 flex items-center justify-between px-4 md:px-6 py-3 border-b border-border-default bg-bg-surface gap-3">
@@ -1137,7 +1137,7 @@ export default function DemoPage() {
         </div>
 
         {/* Main area - single column scroll on mobile; nested panes from md */}
-        <div className="flex flex-1 min-h-0 md:overflow-hidden">
+        <div className="flex md:flex-1 md:min-h-0 md:overflow-hidden">
 
           {/* Stage list sidebar */}
           <nav className="hidden lg:flex flex-col w-52 shrink-0 border-r border-border-default bg-bg-surface overflow-y-auto py-3 px-2 gap-0.5">
@@ -1161,7 +1161,7 @@ export default function DemoPage() {
           </nav>
 
           {/* Stage content */}
-          <div className="flex-1 flex flex-col min-h-0 md:overflow-hidden p-4 md:p-6 gap-4">
+          <div className="flex-1 flex flex-col md:min-h-0 md:overflow-hidden p-4 md:p-6 gap-4">
 
             {/* Stage header */}
             <div className="shrink-0">
@@ -1177,10 +1177,10 @@ export default function DemoPage() {
               <p className="text-xs text-text-muted mt-0.5">Author: {stage.author}</p>
             </div>
 
-            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-4 md:overflow-hidden">
+            <div className="flex flex-col md:flex-1 md:min-h-0 md:flex-row gap-4 md:overflow-hidden">
 
               {/* Visual area */}
-              <div className="flex-1 flex flex-col min-h-[220px] md:min-h-0">
+              <div className="flex flex-col min-h-[220px] md:flex-1 md:min-h-0">
                 <StageVisual stageId={stage.id} result={activeResult} cvdType={activeDemo} />
               </div>
 
@@ -1211,24 +1211,11 @@ export default function DemoPage() {
                 Previous
               </Button>
 
-              {/* Mobile stage dots - enlarged hit targets */}
-              <div className="flex gap-0.5 flex-wrap justify-center lg:hidden">
-                {STAGES.map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-label={`Go to stage ${i + 1}`}
-                    aria-current={i === stageIdx ? 'step' : undefined}
-                    onClick={() => { setStageIdx(i); setAutoPlay(false) }}
-                    className="flex items-center justify-center w-11 h-11 -my-2"
-                  >
-                    <span
-                      className={`block w-2 h-2 rounded-full transition-colors ${i === stageIdx ? 'bg-primary' : 'bg-border-strong'}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ))}
-              </div>
+              <select aria-label="Choose stage" value={stageIdx}
+                onChange={(event) => { setStageIdx(Number(event.target.value)); setAutoPlay(false) }}
+                className="lg:hidden min-w-0 max-w-28 flex-1 h-11 rounded-lg border border-border-default bg-bg-surface text-text-primary text-xs px-2">
+                {STAGES.map((stage, i) => <option key={stage.id} value={i}>Stage {i + 1}</option>)}
+              </select>
 
               <Button
                 variant={stageIdx === STAGES.length - 1 ? 'secondary' : 'primary'}

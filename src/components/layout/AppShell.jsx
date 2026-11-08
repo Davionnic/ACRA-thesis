@@ -15,7 +15,7 @@ export function AmbientBackground() {
   useEffect(() => {
     const el = cursorRef.current
     if (!el) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce), (hover: none), (pointer: coarse)').matches) return
 
     let tx = window.innerWidth  / 2
     let ty = window.innerHeight / 2
@@ -175,6 +175,7 @@ export function AppShell({ children, fullBleed = false }) {
   const userInitial = userEmail[0]?.toUpperCase() ?? 'A'
 
   useEffect(() => {
+    document.title = 'ACRA | Color Accessibility'
     mainRef.current?.querySelector('h1')?.focus()
   }, [location.pathname])
 
@@ -187,7 +188,7 @@ export function AppShell({ children, fullBleed = false }) {
       <AmbientBackground />
 
       {/* ── UI content layer (above background) ────────────────────────── */}
-      <div className="relative flex flex-col flex-1 overflow-hidden" style={{ zIndex: 1 }}>
+      <div className="relative flex flex-col flex-1 min-h-0 overflow-hidden" style={{ zIndex: 1 }}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-primary focus:text-white focus:px-4 focus:py-2 focus:rounded-lg"
@@ -245,7 +246,7 @@ export function AppShell({ children, fullBleed = false }) {
       </header>
 
       {/* ── Row: icon rail + content ────────────────────────────────────── */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
 
         {/* Icon rail (md+). Structural region, so it gets a HEAVIER material
             than the interactive chrome -- material weight encodes hierarchy. */}
@@ -273,7 +274,7 @@ export function AppShell({ children, fullBleed = false }) {
         </nav>
 
         {/* Content column. `relative` anchors the floating mobile tab bar. */}
-        <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
 
           {/* Mobile top bar */}
           <header
@@ -315,7 +316,7 @@ export function AppShell({ children, fullBleed = false }) {
             {/* flex-1 on the content pushes the footer to the bottom when a page
                 is short. Without it the footer sits directly under the content
                 and floats in the middle of an empty screen. */}
-            <div className={fullBleed ? 'flex-1 min-h-0 flex flex-col' : 'flex-1'}>{children}</div>
+            <div className={fullBleed ? 'shrink-0 md:shrink md:flex-1 md:min-h-0 md:flex md:flex-col' : 'flex-1'}>{children}</div>
             <SiteFooter className={fullBleed ? '!mt-0 p-5' : ''} />
           </main>
 
