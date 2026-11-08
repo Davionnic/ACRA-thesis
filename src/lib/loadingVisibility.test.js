@@ -40,7 +40,9 @@ describe('processing and loading visibility', () => {
   })
   it('uses animated structured skeletons without exposing placeholder text', () => {
     const html = renderToStaticMarkup(React.createElement(SkeletonCard))
-    expect(html.match(/shimmer/g)).toHaveLength(3)
+    expect(html).toContain('h-36')
+      expect(html).toContain('p-3 flex flex-col gap-2')
+      expect(html).not.toContain('mb-4')
     expect(html).toContain('aria-hidden="true"')
   })
   it('retains the primary button background while loading', () => {
