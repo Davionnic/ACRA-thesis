@@ -14,11 +14,11 @@ function metricDelta(prev, next) {
 /** Stage label driven by elapsed time so long runs feel less stalled. */
 export function stageLabelForElapsed(ms) {
   if (ms < 1500) return 'Uploading image…'
-  if (ms < 5000) return 'Normalizing & CVD simulation…'
-  if (ms < 12000) return 'CNN region detection…'
-  if (ms < 22000) return 'Clustering & conflict detection…'
-  if (ms < 35000) return 'Re-encoding colors…'
-  return 'Finishing reconstruction…'
+  if (ms < 5000) return 'Simulating color vision…'
+  if (ms < 12000) return 'Scanning image regions…'
+  if (ms < 22000) return 'Checking color contrast…'
+  if (ms < 35000) return 'Optimizing conflicting colors…'
+  return 'Finalizing image…'
 }
 
 export function useImageAnalysis({ onSuccess } = {}) {

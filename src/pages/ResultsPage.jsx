@@ -149,18 +149,6 @@ export default function ResultsPage() {
           />
         </Card>
 
-        {!expired && job?.original_url && job?.corrected_url && (
-          <Card className="p-5">
-            <CompareSlider
-              beforeSrc={job.original_url}
-              afterSrc={job.corrected_url}
-              cvdLabel={cvdLabel}
-              cvdType={cvdType}
-              severity={severity}
-            />
-          </Card>
-        )}
-
         <section aria-labelledby="metrics-heading">
           <h2 id="metrics-heading" className="font-heading font-semibold text-lg text-text-primary mb-4">
             Quality Metrics

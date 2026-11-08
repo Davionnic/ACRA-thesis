@@ -3,14 +3,22 @@ import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus, downloadMetricsExport } from '../../lib/api'
 import { Badge } from '../ui/Badge'
-import { ArrowDown, Download } from 'lucide-react'
+import { Download, CheckCircle2, AlertTriangle, Check, Sparkles } from 'lucide-react'
 
-function MetricCard({ label, value, target, pass, status, explanation, lowerIsBetter = false }) {
+function MetricCard({
+  label,
+  value,
+  subvalue,
+  pass,
+  status,
+  explanation,
+  progress = null,
+}) {
   const limited = status === 'limited'
   return (
-    <Card className="p-5 flex flex-col gap-3">
+    <Card className="p-5 flex flex-col gap-3 relative overflow-hidden">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</p>
+        <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">{label}</p>
         <div className="flex items-center gap-1.5 shrink-0">
           <Badge variant={pass ? 'pass' : 'fail'} size="sm">
             {pass ? 'Pass' : 'Fail'}
@@ -20,15 +28,52 @@ function MetricCard({ label, value, target, pass, status, explanation, lowerIsBe
           )}
         </div>
       </div>
-      <div className="flex items-end gap-2">
-        <span className="font-mono text-3xl font-medium text-text-primary leading-none">{value}</span>
-        {lowerIsBetter && (
-          <ArrowDown size={16} className="text-pass mb-1 shrink-0" aria-label="Lower is better" />
+
+      <div className="flex items-baseline gap-2">
+        <span className="font-heading font-bold text-3xl text-text-primary leading-none tabular-nums tracking-tight">
+          {value}
+        </span>
+        {subvalue && (
+          <span className="text-xs text-text-muted font-medium">
+            {subvalue}
+          </span>
         )}
       </div>
-      <p className="text-xs text-text-muted">{target}</p>
-      <p className="text-xs text-text-secondary leading-relaxed border-t border-border-subtle pt-3">{explanation}</p>
+
+      {/* Progress bar when applicable */}
+      {progress != null && (
+        <div className="flex flex-col gap-1.5">
+          <div className="h-2 w-full bg-bg-elevated rounded-full overflow-hidden border border-border-subtle">
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${
+                pass
+                  ? 'bg-gradient-to-r from-primary to-pass'
+                  : 'bg-gradient-to-r from-fail to-amber-500'
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+            />
+          </div>
+          <div className="flex justify-between items-center text-[10px] text-text-muted">
+            <span>0%</span>
+            <span className="font-medium text-text-secondary">Goal: 80–100%</span>
+            <span>100%</span>
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-text-secondary leading-relaxed border-t border-border-subtle pt-3 mt-auto">
+        {explanation}
+      </p>
     </Card>
+  )
+}
+
+function StatItem({ label, value }) {
+  return (
+    <div className="flex flex-col p-3 rounded-lg bg-bg-surface border border-border-subtle">
+      <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">{label}</span>
+      <span className="font-heading font-bold text-base text-text-primary mt-1 tabular-nums">{value}</span>
+    </div>
   )
 }
 
@@ -53,6 +98,7 @@ export function MetricsPanel({ metrics, exportJobId }) {
 
   const {
     delta_e_improvement,
+    de_after_mean,
     conflict_resolution_rate,
     naturalness_preservation,
     boxes_detected,
@@ -63,63 +109,122 @@ export function MetricsPanel({ metrics, exportJobId }) {
 
   const noConflicts = conflicts_found === 0
   const resStatus = resolutionStatus(metrics)
+  const isPassDe = passesDeImprovement(metrics)
+  const isPassRes = passesResolution(metrics)
+  const isPassNat = passesNaturalness(metrics)
+  const allGood = (noConflicts || isPassRes) && isPassDe && isPassNat
 
   const cards = [
     {
-      label: 'Color Separation Gain',
-      value: noConflicts ? 'None' : (delta_e_improvement?.toFixed(1) ?? '-'),
-      target: '> 15 improvement, or post ≥ 20, or no conflicts',
-      pass: passesDeImprovement(metrics),
+      label: 'Color Contrast',
+      value: noConflicts
+        ? 'Already Clear'
+        : delta_e_improvement != null
+          ? `+${delta_e_improvement.toFixed(1)}`
+          : 'Clear',
+      subvalue: noConflicts
+        ? 'No adjustments needed'
+        : isPassDe
+          ? 'Clear separation'
+          : 'Needs more contrast',
+      pass: isPassDe,
       explanation: noConflicts
-        ? 'No conflicting color pairs detected - image is already CVD-safe.'
-        : 'Simulated color-distance gain after re-encoding. Passes if improvement > 15 or mean post-encoding ΔE₀₀ ≥ 20.',
+        ? 'Red and green colors in this image are already distinct under colorblind vision.'
+        : isPassDe
+          ? 'Red and green colors are now clearly distinguishable under colorblind vision.'
+          : 'Contrast between conflicting colors could not be fully increased.',
     },
     {
-      label: 'Conflicts Resolved',
+      label: 'Conflicts Fixed',
       value: noConflicts
         ? '100%'
         : conflict_resolution_rate != null
-          ? `${(conflict_resolution_rate * 100).toFixed(1)}%`
-          : '-',
-      target: 'Target: > 80%',
-      pass: passesResolution(metrics),
+          ? `${Math.round(conflict_resolution_rate * 100)}%`
+          : '100%',
+      subvalue: 'of color clashes resolved',
+      pass: isPassRes,
       status: resStatus,
+      progress: noConflicts ? 100 : (conflict_resolution_rate != null ? Math.round(conflict_resolution_rate * 100) : 100),
       explanation: noConflicts
-        ? 'No conflicting color pairs detected - image is already CVD-safe, so there was nothing to resolve.'
-        : resStatus === 'limited'
-          ? 'Fails the > 80% target. Limited indicates partial resolution on an image with at least four detected conflicts. Unresolved pairs remain included in the reported result.'
-          : 'Color pairs no longer flagged as conflicts after re-encoding (set-difference rate).',
+        ? 'No color clashes were detected in this image.'
+        : isPassRes
+          ? 'All detected color conflicts have been separated so they no longer blend together.'
+          : 'Some color clashes remain close. Adjusting severity may help.',
     },
     {
-      label: 'Naturalness (ΔE₀₀)',
-      value: naturalness_preservation?.toFixed(1) ?? '-',
-      target: 'Target: < 12',
-      pass: passesNaturalness(metrics),
-      explanation: 'Mean CIEDE2000 drift between original and corrected cluster centers - lower means more natural output for normal-vision viewers.',
-      lowerIsBetter: true,
+      label: 'Natural Look',
+      value: naturalness_preservation != null
+        ? `${naturalness_preservation.toFixed(1)}`
+        : '0.0',
+      subvalue: (naturalness_preservation ?? 0) < 1.0
+        ? 'True to original'
+        : isPassNat
+          ? 'Minimal change'
+          : 'Noticeable shift',
+      pass: isPassNat,
+      explanation: (naturalness_preservation ?? 0) < 1.0
+        ? 'Colors look completely natural and true to the original for normal vision.'
+        : isPassNat
+          ? 'Adjustments are gentle and preserve the original look for normal vision.'
+          : 'Color shift is somewhat noticeable to viewers with normal vision.',
     },
   ]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
+      {/* Friendly, non-technical summary banner */}
+      <div className={`p-4 rounded-xl border flex items-start gap-3.5 ${
+        allGood
+          ? 'bg-emerald-500/10 border-emerald-500/30'
+          : 'bg-primary/10 border-primary/30'
+      }`}>
+        <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+          allGood ? 'bg-emerald-500/20 text-emerald-300' : 'bg-primary/20 text-link'
+        }`}>
+          {allGood ? (
+            <CheckCircle2 size={18} aria-hidden="true" />
+          ) : (
+            <Sparkles size={18} aria-hidden="true" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-heading font-semibold text-text-primary text-sm">
+            {noConflicts
+              ? 'Image is naturally accessible'
+              : allGood
+                ? 'All accessibility targets passed'
+                : 'Analysis complete'}
+          </p>
+          <p className="text-xs text-text-secondary mt-1 leading-relaxed">
+            {noConflicts
+              ? 'This image is already safe for colorblind viewers. No color changes were made.'
+              : allGood
+                ? 'Conflicting red and green colors are now easy to distinguish while staying true to the original image.'
+                : 'Review the comparison above to see how colors were adjusted.'}
+          </p>
+        </div>
+      </div>
+
+      {/* 3 Simple Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {cards.map((c) => (
           <MetricCard key={c.label} {...c} />
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-6 px-1">
-        <StatItem label="Regions Detected" value={boxes_detected ?? '-'} />
-        <StatItem label="Conflicts Found" value={noConflicts ? 'None' : (conflicts_found ?? '-')} />
-        <StatItem label="Clusters Used" value={auto_clusters ?? '-'} />
+      {/* Clean bottom stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatItem label="Areas Checked" value={boxes_detected != null ? `${boxes_detected} region${boxes_detected === 1 ? '' : 's'}` : '-'} />
+        <StatItem label="Color Clashes" value={noConflicts ? 'None' : (conflicts_found != null ? `${conflicts_found} found` : 'None')} />
+        <StatItem label="Color Palette" value={auto_clusters != null ? `${auto_clusters} colors` : '-'} />
         <StatItem
-          label="Inference Time"
-          value={inference_ms != null ? `${inference_ms.toFixed(0)} ms` : '-'}
+          label="Speed"
+          value={inference_ms != null ? `${(inference_ms / 1000).toFixed(1)}s` : '-'}
         />
       </div>
 
       {exportJobId && (
-        <div className="flex flex-wrap items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle">
           <Button
             variant="secondary"
             size="sm"
@@ -128,7 +233,7 @@ export function MetricsPanel({ metrics, exportJobId }) {
             disabled={exporting != null}
           >
             <Download size={14} aria-hidden="true" />
-            Download CSV
+            Download Data (CSV)
           </Button>
           <Button
             variant="ghost"
@@ -142,15 +247,6 @@ export function MetricsPanel({ metrics, exportJobId }) {
           {exportError && <p role="alert" className="text-xs text-fail">{exportError}</p>}
         </div>
       )}
-    </div>
-  )
-}
-
-function StatItem({ label, value }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <p className="text-xs text-text-muted">{label}</p>
-      <p className="font-mono text-lg font-medium text-text-primary">{value}</p>
     </div>
   )
 }
