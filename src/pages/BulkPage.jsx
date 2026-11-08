@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react'
+import { usePrivateImage } from '../hooks/usePrivateImage'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -136,6 +137,8 @@ function MultiDropZone({ onFiles, disabled }) {
 // ── Single queue row ──────────────────────────────────────────────────────────
 function QueueRow({ item, onRemove, isRunning }) {
   const [expanded, setExpanded] = useState(false)
+  const originalUrl = usePrivateImage(expanded ? item.result?.original_url : null)
+  const correctedUrl = usePrivateImage(expanded ? item.result?.corrected_url : null)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
 
@@ -284,11 +287,11 @@ function QueueRow({ item, onRemove, isRunning }) {
           <div className="flex gap-3 px-4 pb-3 pt-1 bg-bg-elevated border-t border-border-subtle rounded-b-lg">
             <div className="flex-1">
               <p className="text-xs text-text-muted mb-1">Original</p>
-              <img src={item.result.original_url} alt="Original" className="w-full rounded object-contain max-h-32 bg-bg-base" />
+              <img src={originalUrl || undefined} alt="Original" className="w-full rounded object-contain max-h-32 bg-bg-base" />
             </div>
             <div className="flex-1">
               <p className="text-xs text-text-muted mb-1">Corrected</p>
-              <img src={item.result.corrected_url} alt="Corrected" className="w-full rounded object-contain max-h-32 bg-bg-base" />
+              <img src={correctedUrl || undefined} alt="Corrected" className="w-full rounded object-contain max-h-32 bg-bg-base" />
             </div>
           </div>
         </>

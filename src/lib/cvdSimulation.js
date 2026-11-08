@@ -198,7 +198,8 @@ export function applyBrettelToImageData(data, severity = 1.0, cvdType = 'deutan'
  * Accepts either a raw matrixString or an options object { severity, cvdType, matrixString, useBrettel }.
  */
 export async function renderSimulatedBlob(url, matrixOrOptions) {
-  const res = await fetch(url)
+  const { fetchImage } = await import('./imageAccess')
+  const res = await fetchImage(url)
   if (!res.ok) throw new Error(`Could not load image (HTTP ${res.status})`)
   const srcBlob = await res.blob()
 

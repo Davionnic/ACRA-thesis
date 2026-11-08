@@ -105,8 +105,8 @@ const STAGES = [
     bullets: [
       'PIL GaussianBlur(radius=r) applied to each binary mask before weighting',
       'Radius 0 → hard edge (visible seam at object boundary)',
-      'Radius 3 → moderate blend zone ~6–8px (default, best general purpose)',
-      'Radius 4–8 → for natural images, photography, and high-res scans',
+      'Radius 3 creates a moderate transition around the mask boundary',
+      'The processing interface starts at radius 8; lower values make edges firmer',
     ],
   },
   {
@@ -121,20 +121,20 @@ const STAGES = [
     ],
   },
   {
-    id: 'reencode', num: '6', title: 'LCH Re-Encoding', subtitle: 'Guarded Lightness Push',
+    id: 'reencode', num: '6', title: 'Color Re-Encoding', subtitle: 'Bounded Color Adjustment',
     author: 'Martinez, John Andrei M.',
-    desc: 'Resolves conflicts by adjusting L* (lightness) only - hue and chroma are untouched. Red-ish clusters go darker; green-ish clusters go lighter.',
+    desc: 'Searches for bounded changes in lightness and chroma that improve separation under CVD simulation. Candidate changes are checked against naturalness and color-clipping limits.',
     bullets: [
-      'Red (a*>10, chroma>15) → darker;  Green (a*<−10) → lighter',
-      'Floor: neutral max(L_orig−15, 15);  chromatic max(L_orig−25, 5)',
-      'Ceiling: min(85, L_orig+25);  naturalness budget: ±25 L* total per center',
-      'Stops when CIEDE2000 ΔE_sim ≥ 20.5 (per pair, up to 30 iterations)',
+      'Conflicting cluster centers provide the colors to adjust',
+      'The mild path searches chroma changes as well as lightness changes',
+      'Delivered chroma shifts are attenuated during reconstruction',
+      'Remaining conflicts are checked again; some pairs may remain unresolved',
     ],
   },
   {
     id: 'recon', num: '7', title: 'Reconstruction', subtitle: 'Fuzzy Membership Blend',
     author: 'Martinez, John Andrei M.',
-    desc: 'Applies cluster-center lightness shifts to every pixel using the fuzzy membership weights. Edge pixels blend smoothly between adjacent corrected colors.',
+    desc: 'Blends the cluster-center color shifts using fuzzy membership weights. Protected regions retain their original pixels, and softened masks control transitions around eligible regions.',
     bullets: [
       "pixel'_lab = pixel_lab + Σ_j  w_ij × (c'_j − c_j)",
       'Equivalent matrix form: corrected = data + W @ shifts',
@@ -787,8 +787,8 @@ function SoftVisual({ originalSrc }) {
     <div className="flex flex-col gap-3">
       {[
         { label: 'radius = 0  (hard mask)', steps: [1,1,1,1,0,0,0,0] },
-        { label: 'radius = 3  (default)',   steps: [1,0.9,0.7,0.4,0.2,0.05,0,0] },
-        { label: 'radius = 8  (heavy)',     steps: [1,0.85,0.65,0.45,0.3,0.15,0.05,0] },
+        { label: 'radius = 3  (moderate)',  steps: [1,0.9,0.7,0.4,0.2,0.05,0,0] },
+        { label: 'radius = 8  (interface default)', steps: [1,0.85,0.65,0.45,0.3,0.15,0.05,0] },
       ].map(({ label, steps }) => (
         <div key={label} className="flex flex-col gap-1">
           <span className="text-xs font-mono text-text-muted">{label}</span>
@@ -963,7 +963,7 @@ function StageVisual({ stageId, result, cvdType }) {
     case 'conflict':
       return <ConflictVisual metrics={metrics} />
     case 'reencode':
-      return <ImagePair leftSrc={orig} rightSrc={corr} leftLabel="Before re-encoding" rightLabel="After LCH lightness push" cvdType={cvdType} rightFiltered={false} />
+      return <ImagePair leftSrc={orig} rightSrc={corr} leftLabel="Before re-encoding" rightLabel="After bounded color adjustment" cvdType={cvdType} rightFiltered={false} />
     case 'recon':
       return <ImagePair leftSrc={corr} rightSrc={corr} leftLabel="Corrected image" rightLabel="CVD view of corrected" cvdType={cvdType} rightFiltered />
     case 'srgb':

@@ -149,7 +149,7 @@ ACRA/
 | `GET` | `/jobs` | List your processed jobs |
 | `GET` | `/jobs/{id}` | Get one job with metrics |
 | `DELETE` | `/jobs/{id}` | Delete a job |
-| `POST` | `/test-runs` | Run pipeline and store permanently |
+| `POST` | `/test-runs` | Retain diagnostic metrics; image access expires after 24 hours |
 | `GET` | `/test-runs` | List all test runs |
 | `GET` | `/test-runs/analytics` | Aggregate metrics across all runs |
 | `DELETE` | `/test-runs/{id}` | Delete one test run |

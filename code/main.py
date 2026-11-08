@@ -12,7 +12,7 @@ GET    /metrics/export        Every job and test run, including fails and no-con
 DELETE /jobs/{job_id}         Delete job and its images
 GET    /health                Server / model health check
 
-POST   /test-runs             Run pipeline, store result permanently (no expiry)
+POST   /test-runs             Store diagnostic metrics; images expire after 24h
 GET    /test-runs             List all test runs for user
 GET    /test-runs/analytics   Aggregate stats + per-metric distributions
 DELETE /test-runs/{run_id}    Delete one test run
@@ -72,7 +72,6 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).parent
 sys.path.insert(0, str(BASE_DIR))
@@ -94,8 +93,8 @@ SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 STORAGE_BUCKET       = os.getenv("STORAGE_BUCKET", "acra-images")
 BASE_URL             = os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
 DATA_DIR             = Path(os.getenv("DATA_DIR") or BASE_DIR)
-JOB_EXPIRY_HOURS     = int(os.getenv("JOB_EXPIRY_HOURS", "24"))
-PURGE_INTERVAL_S     = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
+JOB_EXPIRY_HOURS     = 24
+PURGE_INTERVAL_S     = min(60, max(1, int(os.getenv("PURGE_INTERVAL_SECONDS", "60"))))
 CORS_ORIGINS         = [
     o.strip()
     for o in os.getenv(
@@ -206,6 +205,17 @@ def _get_sb():
     return _sb_client
 
 
+def _ensure_private_storage() -> None:
+    if USE_LOCAL:
+        return
+    storage = _get_sb().storage
+    bucket = storage.get_bucket(STORAGE_BUCKET)
+    if bucket.public:
+        storage.update_bucket(STORAGE_BUCKET, {"public": False})
+    if storage.get_bucket(STORAGE_BUCKET).public:
+        raise RuntimeError("The image storage bucket must be private.")
+
+
 # ── Image helpers ──────────────────────────────────────────────────────────────
 def _img_to_jpeg_bytes(img_np: np.ndarray, quality: int = 92) -> bytes:
     buf = io.BytesIO()
@@ -262,7 +272,7 @@ def _upload_image(img_np: np.ndarray, storage_path: str, quality: int = 92) -> s
     data = _img_to_jpeg_bytes(img_np, quality)
     if USE_LOCAL:
         local_store.save_image(STATIC_DIR, storage_path, data)
-        return local_store.public_url(BASE_URL, storage_path)
+        return f"/images/{storage_path}"
     sb = _get_sb()
     _sb_retry(
         sb.storage.from_(STORAGE_BUCKET).upload,
@@ -270,19 +280,16 @@ def _upload_image(img_np: np.ndarray, storage_path: str, quality: int = 92) -> s
         file=data,
         file_options={"content-type": "image/jpeg", "upsert": "true"},
     )
-    return sb.storage.from_(STORAGE_BUCKET).get_public_url(storage_path)
+    return f"/images/{storage_path}"
 
 
 def _delete_images(prefix: str) -> None:
-    try:
-        if USE_LOCAL:
-            local_store.delete_images(STATIC_DIR, prefix)
-            return
-        _get_sb().storage.from_(STORAGE_BUCKET).remove(
-            [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg", f"{prefix}/thumb.jpg"]
-        )
-    except Exception as exc:
-        print(f"[ACRA] Storage delete failed for {prefix}: {exc}")
+    if USE_LOCAL:
+        local_store.delete_images(STATIC_DIR, prefix)
+        return
+    _get_sb().storage.from_(STORAGE_BUCKET).remove(
+        [f"{prefix}/original.jpg", f"{prefix}/corrected.jpg", f"{prefix}/thumb.jpg"]
+    )
 
 
 def _insert_row(table: str, row: dict) -> None:
@@ -354,6 +361,7 @@ async def _purge_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     loop = asyncio.get_running_loop()
+    await loop.run_in_executor(_executor, _ensure_private_storage)
     await loop.run_in_executor(_executor, _load_yolo)
     purge_task = asyncio.create_task(_purge_loop())
     try:
@@ -449,10 +457,6 @@ async def _rate_limit(request: Request, call_next):
         )
     dq.append(now)
     return await call_next(request)
-
-if USE_LOCAL:
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
 def _extract_user_id(request: Request) -> str:
@@ -656,6 +660,20 @@ async def _validate_upload(
 
 
 # ── Response serializers ───────────────────────────────────────────────────────
+def _image_deadline(row: dict) -> datetime:
+    deadline = datetime.fromisoformat(row["created_at"]) + timedelta(hours=24)
+    if row.get("expires_at"):
+        deadline = min(deadline, datetime.fromisoformat(row["expires_at"]))
+    return deadline
+
+
+def _image_url(row: dict, collection: str, filename: str) -> Optional[str]:
+    if _image_deadline(row) <= datetime.now(timezone.utc):
+        return None
+    identifier = row["job_id"] if collection == "jobs" else row["run_id"]
+    return f"/images/{collection}/{identifier}/{filename}"
+
+
 def _job_to_response(row: dict) -> Dict[str, Any]:
     return {
         "job_id":               row["job_id"],
@@ -668,9 +686,9 @@ def _job_to_response(row: dict) -> Dict[str, Any]:
         "seg_clusters_per_roi": row.get("seg_clusters_per_roi", 3),
         "created_at":           row["created_at"],
         "expires_at":           row["expires_at"],
-        "original_url":         row["original_url"],
-        "corrected_url":        row["corrected_url"],
-        "thumb_url":            _thumb_url(row["corrected_url"]),
+        "original_url":         _image_url(row, "jobs", "original.jpg"),
+        "corrected_url":        _image_url(row, "jobs", "corrected.jpg"),
+        "thumb_url":            _image_url(row, "jobs", "thumb.jpg"),
         "metrics":              row["metrics"],
         "boxes":                row["boxes"],
     }
@@ -688,8 +706,8 @@ def _run_to_response(row: dict) -> Dict[str, Any]:
         "n_clusters":           row.get("n_clusters"),
         "seg_clusters_per_roi": row.get("seg_clusters_per_roi", 3),
         "created_at":           row["created_at"],
-        "original_url":         row["original_url"],
-        "corrected_url":        row["corrected_url"],
+        "original_url":         _image_url(row, "test-runs", "original.jpg"),
+        "corrected_url":        _image_url(row, "test-runs", "corrected.jpg"),
         "metrics":              row["metrics"],
         "boxes":                row["boxes"],
     }
@@ -924,7 +942,7 @@ async def get_job(job_id: str, request: Request):
 
     if USE_LOCAL:
         row = await _to_thread(local_store.get_job, DB_PATH, job_id, user_id)
-        if not row:
+        if not row or _image_deadline(row) <= datetime.now(timezone.utc):
             raise HTTPException(404, detail="Job not found or has expired.")
         return _job_to_response(row)
 
@@ -938,9 +956,43 @@ async def get_job(job_id: str, request: Request):
         )
 
     result = await _to_thread(_query)
-    if not result.data:
+    if not result.data or _image_deadline(result.data[0]) <= datetime.now(timezone.utc):
         raise HTTPException(404, detail="Job not found or has expired.")
     return _job_to_response(result.data[0])
+
+
+@app.get("/images/{collection}/{record_id}/{filename}")
+async def get_private_image(collection: str, record_id: str, filename: str, request: Request):
+    user_id = _extract_user_id(request)
+    if collection not in {"jobs", "test-runs"} or filename not in {"original.jpg", "corrected.jpg", "thumb.jpg"}:
+        raise HTTPException(404, detail="Image not found or has expired.")
+    table = "jobs" if collection == "jobs" else "test_runs"
+    key = "job_id" if collection == "jobs" else "run_id"
+    if USE_LOCAL:
+        lookup = local_store.get_job if table == "jobs" else local_store.get_test_run
+        row = await _to_thread(lookup, DB_PATH, record_id, user_id)
+    else:
+        def lookup():
+            result = (_get_sb().table(table).select("*").eq(key, record_id)
+                      .eq("user_id", user_id).execute())
+            return result.data[0] if result.data else None
+        row = await _to_thread(lookup)
+    if not row or _image_deadline(row) <= datetime.now(timezone.utc):
+        raise HTTPException(404, detail="Image not found or has expired.")
+    # Derive the path from the owned record, never from a stored external URL.
+    path = f"{collection}/{row[key]}/{filename}"
+    try:
+        if USE_LOCAL:
+            data = await _to_thread((STATIC_DIR / path).read_bytes)
+        else:
+            data = await _to_thread(_get_sb().storage.from_(STORAGE_BUCKET).download, path)
+    except FileNotFoundError:
+        raise HTTPException(404, detail="Image not found or has expired.")
+    except Exception:
+        raise HTTPException(503, detail="Image storage is temporarily unavailable.")
+    return Response(data, media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store", "Vary": "Authorization",
+    })
 
 
 @app.delete("/jobs/{job_id}")
@@ -951,8 +1003,8 @@ async def delete_job(job_id: str, request: Request):
         row = await _to_thread(local_store.get_job, DB_PATH, job_id, user_id)
         if not row:
             raise HTTPException(404, detail="Job not found.")
-        await _to_thread(local_store.delete_job, DB_PATH, job_id)
         await _to_thread(_delete_images, f"jobs/{job_id}")
+        await _to_thread(local_store.delete_job, DB_PATH, job_id)
         return {"deleted": job_id}
 
     def _lookup(jid=job_id, uid=user_id):
@@ -978,8 +1030,8 @@ async def delete_job(job_id: str, request: Request):
         # it was handed. Scope the statement itself, not just the path to it.
         _get_sb().table("jobs").delete().eq("job_id", jid).eq("user_id", uid).execute()
 
-    await _to_thread(_delete)
     await _to_thread(_delete_images, f"jobs/{job_id}")
+    await _to_thread(_delete)
     return {"deleted": job_id}
 
 
@@ -1003,6 +1055,8 @@ async def delete_account(request: Request):
         for row in await _to_thread(local_store.list_jobs, DB_PATH, user_id):
             await _to_thread(_delete_images, f"jobs/{row['job_id']}")
             await _to_thread(local_store.delete_job, DB_PATH, row["job_id"])
+        for row in await _to_thread(local_store.list_all_test_runs, DB_PATH, user_id):
+            await _to_thread(_delete_images, f"test-runs/{row['run_id']}")
         await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
         return {"deleted": True, "jobs": "all", "note": "local mode: no auth user to remove"}
 
@@ -1014,14 +1068,13 @@ async def delete_account(request: Request):
     jobs = (await _to_thread(_list_jobs)).data or []
     for row in jobs:
         await _to_thread(_delete_images, f"jobs/{row['job_id']}")
+    runs = await _to_thread(_remote_user_rows, "test_runs", user_id)
+    for row in runs:
+        await _to_thread(_delete_images, f"test-runs/{row['run_id']}")
 
     def _wipe_rows(uid=user_id):
         sb.table("jobs").delete().eq("user_id", uid).execute()
-        # test_runs holds per-run metrics keyed by the same user.
-        try:
-            sb.table("test_runs").delete().eq("user_id", uid).execute()
-        except Exception as exc:                 # table may not exist in every env
-            print(f"[ACRA] test_runs wipe skipped: {exc}")
+        sb.table("test_runs").delete().eq("user_id", uid).execute()
 
     await _to_thread(_wipe_rows)
 
@@ -1252,8 +1305,8 @@ async def delete_test_run(run_id: str, request: Request):
         row = await _to_thread(local_store.get_test_run, DB_PATH, run_id, user_id)
         if not row:
             raise HTTPException(404, detail="Test run not found.")
-        await _to_thread(local_store.delete_test_run, DB_PATH, run_id)
         await _to_thread(_delete_images, f"test-runs/{run_id}")
+        await _to_thread(local_store.delete_test_run, DB_PATH, run_id)
         return {"deleted": run_id}
 
     def _lookup(rid=run_id, uid=user_id):
@@ -1274,8 +1327,8 @@ async def delete_test_run(run_id: str, request: Request):
         # security, so this filter is the only thing scoping the statement.
         _get_sb().table("test_runs").delete().eq("run_id", rid).eq("user_id", uid).execute()
 
-    await _to_thread(_delete)
     await _to_thread(_delete_images, f"test-runs/{run_id}")
+    await _to_thread(_delete)
     return {"deleted": run_id}
 
 
@@ -1284,9 +1337,11 @@ async def clear_test_runs(request: Request):
     user_id = _extract_user_id(request)
 
     if USE_LOCAL:
-        ids = await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
+        rows = await _to_thread(local_store.list_all_test_runs, DB_PATH, user_id)
+        ids = [row["run_id"] for row in rows]
         for rid in ids:
             await _to_thread(_delete_images, f"test-runs/{rid}")
+        await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
         return {"cleared": len(ids)}
 
     def _lookup(uid=user_id):
@@ -1320,9 +1375,15 @@ def _purge_expired() -> None:
     now = datetime.now(timezone.utc).isoformat()
     try:
         sb      = _get_sb()
-        expired = sb.table("jobs").select("job_id").lt("expires_at", now).execute()
+        expired = sb.table("jobs").select("job_id").lte("expires_at", now).execute()
         for r in expired.data:
             _delete_images(f"jobs/{r['job_id']}")
-        sb.table("jobs").delete().lt("expires_at", now).execute()
+            sb.table("jobs").delete().eq("job_id", r["job_id"]).execute()
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        expired_runs = (sb.table("test_runs").select("run_id").lte("created_at", cutoff)
+                        .neq("original_url", "").execute())
+        for r in expired_runs.data:
+            _delete_images(f"test-runs/{r['run_id']}")
+            sb.table("test_runs").update({"original_url": "", "corrected_url": ""}).eq("run_id", r["run_id"]).execute()
     except Exception as exc:
         print(f"[ACRA] Purge error: {exc}")
