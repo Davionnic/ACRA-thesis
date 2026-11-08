@@ -86,7 +86,7 @@ describe('device jobs through the shared interface', () => {
   it('reports missing preparation without starting a worker', async () => {
     const jobs = await import('./jobs')
     engine.engineReady.mockResolvedValue(false)
-    await expect(jobs.processDeviceImage(args())).rejects.toThrow('prepare offline mode')
+    await expect(jobs.processDeviceImage(args())).rejects.toThrow('prepare Offline mode')
     expect(workers).toHaveLength(0)
   })
 

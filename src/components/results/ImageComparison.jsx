@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { Eye, EyeOff, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { Skeleton } from '../ui/Skeleton'
 import { BoundingBoxCanvas } from './BoundingBoxCanvas'
@@ -10,6 +10,8 @@ function ImagePanel({ label, src, boxes, showBoxes, expired, simulated, filterId
   const [loaded, setLoaded] = useState(false)
   const [useCors, setUseCors] = useState(true)
   const imgRef = useRef(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setLoaded(false); setFailed(false); setUseCors(true) }, [src])
 
   function bindImg(node) {
     imgRef.current = node
@@ -37,9 +39,9 @@ function ImagePanel({ label, src, boxes, showBoxes, expired, simulated, filterId
           ].join(' ')}
           style={{ aspectRatio: '4/3' }}
         >
-          {!loaded && <Skeleton className="absolute inset-0 w-full h-full" />}
+          {!loaded && !failed && !expired && <Skeleton className="absolute inset-0 w-full h-full" />}
 
-          {src && !expired ? (
+          {src && !expired && !failed ? (
             <img
               ref={bindImg}
               key={useCors ? 'cors' : 'plain'}
@@ -53,16 +55,16 @@ function ImagePanel({ label, src, boxes, showBoxes, expired, simulated, filterId
                   setLoaded(false)
                   return
                 }
-                setLoaded(true)
+                setFailed(true)
               }}
               className={`w-full h-full object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
               style={simulated ? { filter: `url(#${filterId})` } : undefined}
             />
-          ) : (
+          ) : (expired || src === null || failed) ? (
             <div className="absolute inset-0 flex items-center justify-center text-text-muted text-sm">
-              Image unavailable
+              {expired ? 'Image expired' : 'Image unavailable'}
             </div>
-          )}
+          ) : null}
 
           {!simulated && showBoxes && boxes?.length > 0 && loaded && (
             <BoundingBoxCanvas boxes={boxes} imgRef={imgRef} showLabels={true} showConf={false} />

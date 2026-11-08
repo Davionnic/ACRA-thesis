@@ -179,7 +179,7 @@ export function MetricsPanel({ metrics, exportJobId }) {
           : 'bg-primary/10 border-primary/30'
       }`}>
         <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-          allGood ? 'bg-emerald-500/20 text-emerald-300' : 'bg-primary/20 text-link'
+          allGood ? 'bg-emerald-500/20 text-success-icon' : 'bg-primary/20 text-link'
         }`}>
           {allGood ? (
             <CheckCircle2 size={18} aria-hidden="true" />
