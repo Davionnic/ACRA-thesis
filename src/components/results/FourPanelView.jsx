@@ -194,14 +194,14 @@ export function FourPanelView({
       </svg>
 
       {/* Clean, quiet toolbar */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {hasBoxes && viewMode === 'grid' && (
             <button
               type="button"
               onClick={() => setShowBoxes((v) => !v)}
               className={[
-                'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors border',
+                'flex w-fit items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors border',
                 showBoxes
                   ? 'bg-primary/10 border-primary/30 text-link'
                   : 'bg-bg-surface border-border-default text-text-muted hover:text-text-primary',
@@ -218,7 +218,7 @@ export function FourPanelView({
         <div
           role="tablist"
           aria-label="View mode"
-          className="flex items-center rounded-lg border border-border-default bg-bg-surface p-0.5 text-xs ml-auto shrink-0"
+          className="grid w-full min-w-0 grid-cols-2 items-center rounded-lg border border-border-default bg-bg-surface p-0.5 text-xs sm:ml-auto sm:w-auto"
         >
           <button
             type="button"
@@ -226,7 +226,7 @@ export function FourPanelView({
             aria-selected={viewMode === 'grid'}
             onClick={() => setViewMode('grid')}
             className={[
-              'flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-all',
+              'flex min-w-0 items-center justify-center gap-1.5 px-2 py-1.5 rounded-md font-medium transition-all sm:px-3',
               viewMode === 'grid'
                 ? 'bg-primary/20 text-link'
                 : 'text-text-muted hover:text-text-primary',
@@ -241,7 +241,7 @@ export function FourPanelView({
             aria-selected={viewMode === 'slider'}
             onClick={() => setViewMode('slider')}
             className={[
-              'flex items-center gap-1.5 px-3 py-1 rounded-md font-medium transition-all',
+              'flex min-w-0 items-center justify-center gap-1.5 px-2 py-1.5 rounded-md font-medium transition-all sm:px-3',
               viewMode === 'slider'
                 ? 'bg-primary/20 text-link'
                 : 'text-text-muted hover:text-text-primary',
