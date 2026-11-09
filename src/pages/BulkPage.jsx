@@ -193,7 +193,7 @@ function QueueRow({ item, onRemove, isRunning }) {
        out of the row -- including the download menu, which would open and be
        invisible. The children round their own corners instead. */
     <div className="border border-border-default rounded-lg">
-      <div className={`flex items-center gap-3 px-4 py-3 bg-bg-surface
+      <div className={`grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 bg-bg-surface sm:flex
                        ${hasPanelBelow ? 'rounded-t-lg' : 'rounded-lg'}`}>
         {/* Thumbnail */}
         <div className="w-10 h-10 rounded bg-bg-elevated shrink-0 overflow-hidden">
@@ -204,69 +204,71 @@ function QueueRow({ item, onRemove, isRunning }) {
 
         {/* Name + status */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary truncate">{item.file.name}</p>
-          <p className="text-xs text-text-muted">
+          <p className="text-sm font-medium text-text-primary truncate" title={item.file.name}>{item.file.name}</p>
+          <p className="text-xs text-text-muted whitespace-nowrap">
             {(item.file.size / 1024 / 1024).toFixed(1)} MB
           </p>
           {item.status === 'done' && <FeedbackNote result={item.result} compact />}
         </div>
 
-        {/* Status indicator */}
-        <div className="flex items-center gap-2 shrink-0">
-          {item.status === 'processing' && (
-            <Loader2 size={14} className="animate-spin text-info" aria-hidden="true" />
-          )}
-          {item.status === 'done' && (
-            <CheckCircle size={14} className="text-pass" aria-hidden="true" />
-          )}
-          {item.status === 'error' && (
-            <AlertCircle size={14} className="text-fail" aria-hidden="true" />
-          )}
-          <StatusBadge status={item.status} />
-        </div>
+        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-3 sm:contents">
+          {/* Status indicator */}
+          <div className="flex items-center gap-2 shrink-0">
+            {item.status === 'processing' && (
+              <Loader2 size={14} className="animate-spin text-info" aria-hidden="true" />
+            )}
+            {item.status === 'done' && (
+              <CheckCircle size={14} className="text-pass" aria-hidden="true" />
+            )}
+            {item.status === 'error' && (
+              <AlertCircle size={14} className="text-fail" aria-hidden="true" />
+            )}
+            <StatusBadge status={item.status} />
+          </div>
 
-        {/* Metrics dots (done only) */}
-        {item.status === 'done' && item.result?.metrics && (
-          <MetricDots metrics={item.result.metrics} />
-        )}
+          {/* Metrics dots (done only) */}
+          {item.status === 'done' && item.result?.metrics && (
+            <MetricDots metrics={item.result.metrics} />
+          )}
 
-        {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          {item.status === 'done' && item.result?.corrected_url && (
-            /* A menu, not a link: `download` on an <a> is ignored for a file on
-               another origin, so a link just opened the Supabase URL in a tab.
-               Picking a view here fetches the bytes and saves them properly.
-               align="right" because this sits at the right edge of the row. */
-            <ViewPicker
-              options={VIEWS}
-              onChange={handleSave}
-              disabled={saving}
-              align="right"
-              label={`Download ${item.file.name}`}
-              trigger={saving
-                ? <Loader2 size={15} className="animate-spin" />
-                : <Download size={15} />}
-            />
-          )}
-          {item.status === 'done' && (
-            <button
-              onClick={() => setExpanded((v) => !v)}
-              className="p-1.5 rounded text-text-muted hover:text-text-primary transition-colors"
-              aria-label={expanded ? 'Collapse details' : 'Expand details'}
-              aria-expanded={expanded}
-            >
-              {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </button>
-          )}
-          {item.status === 'pending' && !isRunning && (
-            <button
-              onClick={() => onRemove(item.id)}
-              className="p-1.5 rounded text-text-muted hover:text-fail transition-colors"
-              aria-label={`Remove ${item.file.name}`}
-            >
-              <X size={15} />
-            </button>
-          )}
+          {/* Actions */}
+          <div className="ml-auto flex items-center gap-1 shrink-0 sm:ml-0">
+            {item.status === 'done' && item.result?.corrected_url && (
+              /* A menu, not a link: `download` on an <a> is ignored for a file on
+                 another origin, so a link just opened the Supabase URL in a tab.
+                 Picking a view here fetches the bytes and saves them properly.
+                 align="right" because this sits at the right edge of the row. */
+              <ViewPicker
+                options={VIEWS}
+                onChange={handleSave}
+                disabled={saving}
+                align="right"
+                label={`Download ${item.file.name}`}
+                trigger={saving
+                  ? <Loader2 size={15} className="animate-spin" />
+                  : <Download size={15} />}
+              />
+            )}
+            {item.status === 'done' && (
+              <button
+                onClick={() => setExpanded((v) => !v)}
+                className="p-1.5 rounded text-text-muted hover:text-text-primary transition-colors"
+                aria-label={expanded ? 'Collapse details' : 'Expand details'}
+                aria-expanded={expanded}
+              >
+                {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+            )}
+            {item.status === 'pending' && !isRunning && (
+              <button
+                onClick={() => onRemove(item.id)}
+                className="p-1.5 rounded text-text-muted hover:text-fail transition-colors"
+                aria-label={`Remove ${item.file.name}`}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
