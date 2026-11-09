@@ -51,6 +51,12 @@ function StatusBadge({ status }) {
 // ── Mini metrics summary (3 coloured dots) ────────────────────────────────────
 function MetricDots({ metrics }) {
   if (!metrics) return null
+  if (metrics.boxes_detected === 0 && metrics.conflicts_found === 0) {
+    return <span className="text-xs text-text-muted">Not assessed</span>
+  }
+  if (metrics.conflict_diagnostics?.new_pairs?.length > 0) {
+    return <span className="text-xs text-warning" title="New color clashes were detected after correction">Review</span>
+  }
   const checks = [
     passesDeImprovement(metrics),
     passesResolution(metrics),
@@ -155,6 +161,7 @@ function QueueRow({ item, onRemove, isRunning }) {
   const correctedUrl = usePrivateImage(expanded ? item.result?.corrected_url : null)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
+  const unassessed = item.result?.metrics?.boxes_detected === 0 && item.result?.metrics?.conflicts_found === 0
 
   // Each row picks its own view. The toolbar's choice drives "Download all"
   // only -- one image is usually wanted in one particular form, and having to
@@ -287,9 +294,9 @@ function QueueRow({ item, onRemove, isRunning }) {
               <div key={label} className="flex flex-col gap-0.5">
                 <span className="text-xs text-text-muted">{label}</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-sm font-medium text-text-primary">{value ?? '-'}</span>
-                  <span className={`text-xs font-medium ${pass ? 'text-pass' : 'text-fail'}`}>
-                    {pass ? 'Pass' : 'Fail'}
+                  <span className="font-mono text-sm font-medium text-text-primary">{unassessed ? '-' : value ?? '-'}</span>
+                  <span className={`text-xs font-medium ${unassessed ? 'text-text-muted' : pass ? 'text-pass' : 'text-fail'}`}>
+                    {unassessed ? 'Not assessed' : pass ? 'Pass' : 'Fail'}
                   </span>
                   {limited && (
                     <span className="text-xs font-medium text-warning">Limited</span>
