@@ -20,8 +20,8 @@ function MetricCard({
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">{label}</p>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Badge variant={pass ? 'pass' : 'fail'} size="sm">
-            {pass ? 'Pass' : 'Fail'}
+          <Badge variant={pass === null ? 'neutral' : pass ? 'pass' : 'fail'} size="sm">
+            {pass === null ? 'Not assessed' : pass ? 'Pass' : 'Fail'}
           </Badge>
           {limited && (
             <Badge variant="warning" size="sm">Limited</Badge>
@@ -112,7 +112,9 @@ export function MetricsPanel({ metrics, exportJobId }) {
   const isPassDe = passesDeImprovement(metrics)
   const isPassRes = passesResolution(metrics)
   const isPassNat = passesNaturalness(metrics)
-  const allGood = (noConflicts || isPassRes) && isPassDe && isPassNat
+  const noRegions = boxes_detected === 0 && noConflicts
+  const newConflicts = metrics.conflict_diagnostics?.new_pairs?.length ?? 0
+  const allGood = !noRegions && newConflicts === 0 && (noConflicts || isPassRes) && isPassDe && isPassNat
 
   const cards = [
     {
@@ -170,6 +172,32 @@ export function MetricsPanel({ metrics, exportJobId }) {
     },
   ]
 
+  const displayCards = noRegions ? cards.map(card => ({
+    ...card,
+    value: '-',
+    subvalue: 'No regions detected',
+    pass: null,
+    status: undefined,
+    progress: null,
+    explanation: 'Try a clearer image with readable signs, charts, text or colored regions.',
+  })) : cards
+
+  let summaryTitle = 'Analysis complete'
+  let summaryText = 'Review the comparison above to see how colors were adjusted.'
+  if (noRegions) {
+    summaryTitle = 'No regions detected'
+    summaryText = 'Try a clearer image with readable signs, charts, text or colored regions.'
+  } else if (newConflicts > 0) {
+    summaryTitle = `${newConflicts} new color conflict${newConflicts === 1 ? '' : 's'} detected`
+    summaryText = 'New color clashes appeared after correction. Review the result before using this image.'
+  } else if (noConflicts) {
+    summaryTitle = 'No detected color conflicts'
+    summaryText = 'No red-green conflicts were detected in the identified regions at these settings.'
+  } else if (allGood) {
+    summaryTitle = 'All accessibility targets passed'
+    summaryText = 'The measured color separation, conflict resolution and naturalness targets were met.'
+  }
+
   return (
     <div className="flex flex-col gap-5">
       {/* Friendly, non-technical summary banner */}
@@ -189,25 +217,17 @@ export function MetricsPanel({ metrics, exportJobId }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-heading font-semibold text-text-primary text-sm">
-            {noConflicts
-              ? 'Image is naturally accessible'
-              : allGood
-                ? 'All accessibility targets passed'
-                : 'Analysis complete'}
+            {summaryTitle}
           </p>
           <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-            {noConflicts
-              ? 'This image is already safe for colorblind viewers. No color changes were made.'
-              : allGood
-                ? 'Conflicting red and green colors are now easy to distinguish while staying true to the original image.'
-                : 'Review the comparison above to see how colors were adjusted.'}
+            {summaryText}
           </p>
         </div>
       </div>
 
       {/* 3 Simple Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {cards.map((c) => (
+        {displayCards.map((c) => (
           <MetricCard key={c.label} {...c} />
         ))}
       </div>

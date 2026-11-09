@@ -22,6 +22,12 @@ function timeAgo(iso) {
 
 function MetricDots({ metrics }) {
   if (!metrics) return null
+  if (metrics.boxes_detected === 0 && metrics.conflicts_found === 0) {
+    return <span className="text-xs text-text-muted">Not assessed</span>
+  }
+  if (metrics.conflict_diagnostics?.new_pairs?.length > 0) {
+    return <span className="text-xs text-warning" title="New color clashes were detected after correction">Review</span>
+  }
   // The middle dot stays a pass/fail mark. Limited is extra wording, not a third verdict.
   const checks = [
     { pass: passesDeImprovement(metrics), limited: false },
