@@ -130,3 +130,6 @@ yolov8m.pt
 *.pt
 *.onnx
 *.pdf
+
+# Supabase CLI local cache
+supabase/.temp/
