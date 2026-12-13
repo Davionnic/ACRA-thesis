@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
-import { Skeleton, SkeletonCard } from '../components/ui/Skeleton'
+import { SkeletonCard } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { UploadZone } from '../components/upload/UploadZone'
 import { CVDControls } from '../components/upload/CVDControls'
 import { UploadTips } from '../components/upload/UploadTips'
 import { ProcessingStatus } from '../components/upload/ProcessingStatus'
 import { FourPanelView } from '../components/results/FourPanelView'
-import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { DownloadButton } from '../components/results/DownloadButton'
 import { ResultMeta, MetricDeltaBanner } from '../components/results/ResultMeta'
@@ -41,7 +40,12 @@ export default function DashboardPage() {
   } = analysis
   const originalUrl = usePrivateImage(storedResult?.original_url)
   const correctedUrl = usePrivateImage(storedResult?.corrected_url)
-  const result = storedResult && { ...storedResult, original_url: originalUrl, corrected_url: correctedUrl }
+  // Memoized so the object keeps its identity between renders; otherwise the
+  // keyboard-shortcut effect below would re-subscribe on every render.
+  const result = useMemo(
+    () => storedResult && { ...storedResult, original_url: originalUrl, corrected_url: correctedUrl },
+    [storedResult, originalUrl, correctedUrl],
+  )
 
   // The analysis state outlives this page now, so entering the dashboard has
   // to clear it deliberately -- that is the "click Home and get a clean

@@ -3,7 +3,7 @@ import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { passesDeImprovement, passesResolution, passesNaturalness, resolutionStatus, downloadMetricsExport } from '../../lib/api'
 import { Badge } from '../ui/Badge'
-import { Download, CheckCircle2, AlertTriangle, Check, Sparkles } from 'lucide-react'
+import { Download, CheckCircle2, Sparkles } from 'lucide-react'
 
 function MetricCard({
   label,
@@ -98,7 +98,6 @@ export function MetricsPanel({ metrics, exportJobId }) {
 
   const {
     delta_e_improvement,
-    de_after_mean,
     conflict_resolution_rate,
     naturalness_preservation,
     boxes_detected,

@@ -6,7 +6,6 @@ import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { ExpiryCountdown, ExpiryWarningBanner } from '../components/ui/ExpiryCountdown'
 import { ImageComparison } from '../components/results/ImageComparison'
-import { CompareSlider } from '../components/results/CompareSlider'
 import { MetricsPanel } from '../components/results/MetricsPanel'
 import { FeedbackNote } from '../components/results/FeedbackNote'
 import { DownloadButton } from '../components/results/DownloadButton'
@@ -80,11 +79,6 @@ export default function ResultsPage() {
 
   const cvdType = job?.cvd_type ?? 'deutan'
   const severity = job?.severity !== undefined ? Number(job.severity) : 1.0
-  const isDeutan = cvdType === 'deutan'
-  const isDichromat = severity >= 1.0
-  const cvdLabel = isDeutan
-    ? (isDichromat ? 'Deuteranopia' : `Deuteranomaly (${Math.round(severity * 100)}%)`)
-    : (isDichromat ? 'Protanopia' : `Protanomaly (${Math.round(severity * 100)}%)`)
 
   return (
     <AppShell>
