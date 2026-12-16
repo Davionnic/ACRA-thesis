@@ -53,6 +53,8 @@ VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<your-anon-key>
 ```
 
+> The template for this file is the root `.env.example` (`cp .env.example .env.local`).
+
 > **No Supabase?** Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` out entirely. The app runs in **mock mode** - auth and job history are stored in your browser with no backend required for auth.
 
 ### 3. Set up the Python backend
@@ -66,23 +68,33 @@ py -3.12 -m venv .venv
 Copy `code\.env.example` to `code\.env` and adjust if needed:
 
 ```env
-SKIP_AUTH=true
-BASE_URL=http://localhost:8000
-JOB_EXPIRY_HOURS=24
-PURGE_INTERVAL_SECONDS=3600
-CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+SKIP_AUTH=false
 SUPABASE_JWT_SECRET=
+BASE_URL=http://localhost:8000
+DATA_DIR=
+PURGE_INTERVAL_SECONDS=60
+CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+ACRA_LEGACY_REENCODING=false
 ```
 
-> Set `SKIP_AUTH=false` and fill in `SUPABASE_JWT_SECRET` when deploying to production. Add your deployed frontend URL to `CORS_ORIGINS`.
+> For local development without Supabase, set `SKIP_AUTH=true` in `code\.env`. Authentication is off only when this is set explicitly; a missing value keeps it on.
+>
+> `SKIP_AUTH=false` is the production setting and needs `SUPABASE_JWT_SECRET`. Add your deployed frontend URL to `CORS_ORIGINS`.
+>
+> Job image access is fixed at 24 hours (`JOB_EXPIRY_HOURS` in `main.py`, not an env var). `PURGE_INTERVAL_SECONDS` is capped at 60 while the server is running.
 
 ### 4. Place the ONNX model
 
-Put the trained model file at:
+Put a trained YOLO model in `code/`. Unless `SEG_MODEL_PATH` is set, the backend uses the first of these files that exists:
 
 ```
+code/acra-v124-best.onnx
+code/acra_v124_1280.onnx
+code/acra-v79-stage1-best.onnx
 code/acra_medium_v7_best.onnx
 ```
+
+The Docker image downloads `acra_v124_1280.onnx` (see `Dockerfile`). Model files are not committed to the repo.
 
 > Without the model the backend still starts, but YOLO segmentation is disabled and the pipeline falls back to FCM-only mode.
 
@@ -115,26 +127,35 @@ cd code
 ```
 ACRA/
 ├── src/                        # React frontend (Vite + Tailwind)
-│   ├── pages/                  # Route pages (Login, Dashboard, Single, Bulk, History, TestLab)
-│   ├── components/             # Shared UI components
-│   ├── hooks/                  # useAuth, useTheme
-│   └── lib/                    # supabase.js, api.js (Axios client)
+│   ├── pages/                  # Route pages (Login, Register, Dashboard, Bulk, Results,
+│   │                           #   History, Demo/Test Lab, Account, About, Legal)
+│   ├── components/             # Shared UI (layout, upload, results, dashboard, account, ui)
+│   ├── device/                 # In-browser (offline) processing engine
+│   ├── hooks/                  # useAuth, useTheme, useJob, useImageAnalysis, ...
+│   └── lib/                    # supabase.js, api.js (Axios client), metricsExport.js, ...
 ├── code/                       # Python backend (FastAPI)
 │   ├── main.py                 # FastAPI app - all endpoints
 │   ├── pipeline/               # CVD re-encoding pipeline
-│   │   ├── cvd_simulation.py   # Viénot 1999 CVD simulation, severity-blended
+│   │   ├── cvd_simulation.py   # CVD simulation (Machado 2009 by default; Brettel 1997, Viénot 1999)
+│   │   ├── clahe.py            # CLAHE contrast preprocessing
 │   │   ├── auto_clusters.py    # Auto cluster-count estimation
 │   │   ├── fcm.py              # Fuzzy C-Means clustering (CIELAB)
 │   │   ├── segmentation.py     # YOLO ROI detection + per-ROI FCM
 │   │   ├── conflict.py         # CIEDE2000 conflict detection
 │   │   ├── reencoding.py       # Guarded LCH re-encoding
+│   │   ├── reencoding_mild.py  # Milder re-encoder (default; ACRA_LEGACY_REENCODING=true uses the old one)
 │   │   └── metrics.py          # Validation metrics
 │   ├── requirements.txt
+│   ├── requirements-dev.txt    # Extra packages for the backend tests
+│   ├── tests/                  # Backend pytest suite
 │   ├── .env.example            # Backend env template
 │   ├── acra_medium_v7_best.onnx  # YOLO model (not in repo)
 │   ├── jobs.db                 # SQLite (auto-created, not committed)
 │   └── static/                 # Job + test-run images (auto-created, not committed)
+├── docs/                       # Thesis notes, reviews, deployment and manual docs
+├── Dockerfile                  # Backend image (downloads the pinned ONNX model)
 ├── start-dev.ps1               # One-command local startup (Windows)
+├── .env.example                # Frontend env template
 └── .env.local                  # Frontend env vars (not committed)
 ```
 
@@ -144,11 +165,17 @@ ACRA/
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/` | Service info (links to `/health`) |
 | `GET` | `/health` | Server + model status |
+| `GET` | `/device-engine` | Offline engine package for in-browser processing |
 | `POST` | `/process` | Run CVD pipeline on an image |
+| `GET` | `/metrics/export` | Export metrics for all your stored images (`?format=csv` or `json`) |
 | `GET` | `/jobs` | List your processed jobs |
 | `GET` | `/jobs/{id}` | Get one job with metrics |
+| `GET` | `/jobs/{id}/metrics` | Export one job's metrics (`?format=csv` or `json`) |
+| `GET` | `/images/{collection}/{record_id}/{filename}` | Fetch a stored image you own (`original.jpg`, `corrected.jpg`, `thumb.jpg`) |
 | `DELETE` | `/jobs/{id}` | Delete a job |
+| `DELETE` | `/account` | Delete your account, stored images and rows |
 | `POST` | `/test-runs` | Retain diagnostic metrics; image access expires after 24 hours |
 | `GET` | `/test-runs` | List all test runs |
 | `GET` | `/test-runs/analytics` | Aggregate metrics across all runs |
@@ -159,12 +186,12 @@ ACRA/
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `image` | file | required | JPEG or PNG, max 10 MB |
+| `image` | file | required | JPEG, PNG, WebP, GIF, BMP, TIFF, AVIF or HEIC/HEIF, max 10 MB |
 | `cvd_type` | string | required | `deutan` or `protan` |
 | `severity` | float | required | 0.0–1.0 |
-| `conf_threshold` | float | `0.25` | YOLO detection confidence |
+| `conf_threshold` | float | required | YOLO detection confidence, clamped to 0.1–0.9 (the web app sends `0.45`) |
 | `use_segmentation` | int | `1` | `1` = YOLO+FCM, `0` = FCM only |
-| `seg_soft` | float | `3.0` | Mask edge softness (0–8) |
+| `seg_soft` | float | `3.5` | Mask edge softness (0–8; the web app sends `8.0`) |
 | `n_clusters` | int | auto | Manual FCM cluster count (2–100) |
 | `seg_clusters_per_roi` | int | `3` | FCM sub-clusters per YOLO region (2–8) |
 
@@ -173,11 +200,30 @@ ACRA/
 ## Pipeline overview
 
 ```
-Upload → Normalize (sRGB→linear) → CVD Simulate (DaltonLens Brettel 1997)
-       → CIELAB convert → Cluster (FCM or YOLO+FCM)
+Upload → Normalize (sRGB→linear) → CVD Simulate (DaltonLens Machado 2009)
+       → CIELAB convert → CLAHE contrast → Cluster (FCM or YOLO+FCM)
        → Conflict detect (CIEDE2000) → LCH re-encode (lightness push)
        → Reconstruct (fuzzy membership blend) → sRGB output
        → Validate (ΔE, conflict resolution rate, naturalness, WCAG)
 ```
 
 Authors: Martinez, John Andrei M. · Gallo, Dave Andre A. · Balcarse · Torres
+
+---
+
+## Tests and checks
+
+Backend (from `code/`):
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest
+```
+
+Frontend (from the project root):
+
+```bash
+npm test          # vitest
+npm run lint      # eslint, fails on warnings
+npm run build     # production build into dist/
+```
