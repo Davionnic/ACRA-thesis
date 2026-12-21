@@ -98,6 +98,27 @@ def test_json_keeps_numbers_and_flags():
     assert payload[0]["pass_naturalness"] is True
 
 
+def test_non_finite_and_bool_metrics_become_none():
+    row = metric_row(
+        "job",
+        {
+            **_failed(),
+            "severity": float("nan"),
+            "metrics": {
+                **_failed()["metrics"],
+                "de_before_mean": float("inf"),
+                "de_after_mean": float("-inf"),
+                "naturalness_preservation": True,
+            },
+        },
+    )
+    assert row["severity"] is None
+    assert row["de_before"] is None
+    assert row["de_after"] is None
+    assert row["naturalness"] is None
+    assert json.loads(to_json([row]))[0]["severity"] is None
+
+
 def test_csv_filename_is_text_not_a_formula():
     row = metric_row("job", {**_failed(), "filename": '=HYPERLINK("example")'})
     parsed = list(csv.DictReader(io.StringIO(to_csv([row]))))

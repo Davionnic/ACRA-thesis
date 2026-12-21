@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 from typing import Any, Dict, Iterable, List, Optional
 
 
@@ -48,12 +49,13 @@ def _metrics(value: Any) -> dict:
 
 
 def _num(value: Any, digits: int = 6) -> Optional[float]:
-    if value is None or value == "":
+    if value is None or value == "" or isinstance(value, bool):
         return None
     try:
-        return round(float(value), digits)
+        parsed = float(value)
     except (TypeError, ValueError):
         return None
+    return round(parsed, digits) if math.isfinite(parsed) else None
 
 
 def _int(value: Any, default: int = 0) -> int:
