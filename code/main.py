@@ -407,7 +407,7 @@ async def _security_headers(request: Request, call_next):
     # it forbids the browser cache, so every view re-downloads the file and
     # re-spends rate-limit budget. Job images are already unguessable URLs, so
     # let the BROWSER keep them ("private") while shared proxies still may not.
-    if request.url.path.startswith("/static/"):
+    if request.url.path.startswith("/images/"):
         resp.headers["Cache-Control"] = "private, max-age=300"
     else:
         resp.headers["Cache-Control"] = "no-store"
@@ -428,14 +428,14 @@ from collections import defaultdict, deque
 # several panels per job, so a 60 budget locked out ordinary use. The point of
 # the limit is to stop someone queueing hundreds of INFERENCE jobs a minute,
 # which is the expensive path -- not to ration normal page loads.
-RATE_MAX      = int(os.getenv("RATE_LIMIT_PER_MIN", "240"))   # requests
+RATE_MAX      = max(1, int(os.getenv("RATE_LIMIT_PER_MIN", "240")))   # requests
 RATE_WINDOW_S = 60
 _hits: dict[str, deque] = defaultdict(deque)
 _RATE_EXEMPT = {"/", "/health"}
 # Serving an already-generated image is a cheap disk read, not model compute.
 # Counting them was what broke image viewing: one results page can pull dozens
 # of files and trip the limiter before the user has done anything unusual.
-_RATE_EXEMPT_PREFIXES = ("/static/",)
+_RATE_EXEMPT_PREFIXES = ("/images/",)
 
 @app.middleware("http")
 async def _rate_limit(request: Request, call_next):
@@ -446,8 +446,9 @@ async def _rate_limit(request: Request, call_next):
     ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
           or (request.client.host if request.client else "unknown"))
     now = _time.monotonic()
+    cutoff = now - RATE_WINDOW_S
     dq = _hits[ip]
-    while dq and dq[0] < now - RATE_WINDOW_S:
+    while dq and dq[0] < cutoff:
         dq.popleft()
     if len(dq) >= RATE_MAX:
         from fastapi.responses import JSONResponse
@@ -456,12 +457,41 @@ async def _rate_limit(request: Request, call_next):
             status_code=429, headers={"Retry-After": str(RATE_WINDOW_S)},
         )
     dq.append(now)
+    if len(_hits) > 1024:
+        stale = [k for k, v in _hits.items() if not v or v[-1] < cutoff]
+        for k in stale:
+            _hits.pop(k, None)
     return await call_next(request)
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
+_jwks_clients: dict[str, object] = {}
+
+
+def _get_jwks_client(jwks_url: str, client_cls):
+    client = _jwks_clients.get(jwks_url)
+    if client is None:
+        client = client_cls(jwks_url)
+        _jwks_clients[jwks_url] = client
+    return client
+
+
+def _bearer_token(auth_header: str) -> str:
+    parts = auth_header.strip().split(None, 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        return parts[1].strip()
+    return ""
+
+
+def _require_sub(payload: dict) -> str:
+    sub = payload.get("sub")
+    if not isinstance(sub, str) or not sub.strip():
+        raise HTTPException(status_code=401, detail="Token missing subject claim")
+    return sub.strip()
+
+
 def _extract_user_id(request: Request) -> str:
     auth  = request.headers.get("Authorization", "")
-    token = auth.removeprefix("Bearer ").strip()
+    token = _bearer_token(auth)
 
     if SKIP_AUTH:
         if token.startswith("mock-token-"):
@@ -488,7 +518,8 @@ def _extract_user_id(request: Request) -> str:
 
         if SUPABASE_URL:
             try:
-                jwks_client = PyJWKClient(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
+                jwks_url = f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json"
+                jwks_client = _get_jwks_client(jwks_url, PyJWKClient)
                 signing_key = jwks_client.get_signing_key_from_jwt(token)
                 # Only the asymmetric algorithms here. Accepting HS256 alongside
                 # a key fetched from JWKS invites algorithm confusion: an
@@ -500,7 +531,9 @@ def _extract_user_id(request: Request) -> str:
                     algorithms=["ES256", "RS256"],
                     options={"verify_aud": False},
                 )
-                return payload.get("sub", "unknown")
+                return _require_sub(payload)
+            except HTTPException:
+                raise
             except Exception:
                 pass
 
@@ -510,7 +543,7 @@ def _extract_user_id(request: Request) -> str:
                 algorithms=["HS256"],
                 options={"verify_aud": False},
             )
-            return payload.get("sub", "unknown")
+            return _require_sub(payload)
 
         raise HTTPException(status_code=401, detail="No JWT verification method configured")
     except HTTPException:
@@ -632,6 +665,10 @@ async def _validate_upload(
 
     if cvd_type not in ("protan", "deutan"):
         raise HTTPException(400, detail="cvd_type must be 'protan' or 'deutan'.")
+
+    import math as _math
+    if not all(_math.isfinite(float(v)) for v in (severity, conf_threshold, seg_soft)):
+        raise HTTPException(400, detail="Numeric parameters must be finite numbers.")
 
     params = {
         "severity":              max(0.0, min(1.0, float(severity))),
@@ -786,7 +823,7 @@ def root():
         "status": "ok",
         "service": "ACRA Backend",
         "health": "/health",
-        "docs": "/docs",
+        "docs": "/docs" if EXPOSE_DOCS else None,
     }
 
 
