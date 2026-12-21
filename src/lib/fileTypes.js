@@ -39,8 +39,10 @@ export function extensionOf(name = '') {
 /** True when the file looks like an image format the pipeline can decode. */
 export function isAllowedImage(file) {
   if (!file) return false
-  const type = (file.type || '').toLowerCase()
-  if (type) return ALLOWED_MIME.includes(type)
-  // No MIME from the browser - decide on the extension instead.
+  const type = (file.type || '').split(';')[0].trim().toLowerCase()
+  if (type && type !== 'application/octet-stream' && type !== 'binary/octet-stream') {
+    return ALLOWED_MIME.includes(type)
+  }
+  // No usable MIME from the browser - decide on the extension instead.
   return ALLOWED_EXT.includes(extensionOf(file.name))
 }

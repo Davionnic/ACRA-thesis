@@ -11,7 +11,11 @@ export function deviceMetricRow(job) {
   const m = job.metrics || {}
   const d = m.conflict_diagnostics || {}
   const found = m.conflicts_found ?? m.n_conflicts_total ?? 0
-  const number = value => value == null || value === '' ? null : Math.round(Number(value) * 1e6) / 1e6
+  const number = value => {
+    if (value == null || value === '' || typeof value === 'boolean') return null
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? Math.round(parsed * 1e6) / 1e6 : null
+  }
   const pairs = list => (list || []).map(pair => pair.join('-')).join(';')
   return {
     source: 'job', id: job.job_id, filename: job.filename || '', created_at: job.created_at,
