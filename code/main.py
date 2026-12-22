@@ -798,7 +798,7 @@ async def _metrics_export_rows(request: Request) -> List[dict]:
     import metrics_export
 
     user_id = _extract_user_id(request)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
     if USE_LOCAL:
         jobs = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
         runs = await _to_thread(local_store.list_all_test_runs, DB_PATH, user_id)
@@ -809,7 +809,7 @@ async def _metrics_export_rows(request: Request) -> List[dict]:
     rows = [
         metrics_export.metric_row("job", job)
         for job in jobs
-        if (job.get("expires_at") or "") > now
+        if _image_deadline(job) > now
     ]
     rows.extend(metrics_export.metric_row("test_run", run) for run in runs)
     rows.sort(key=lambda row: row.get("created_at") or "", reverse=True)
@@ -931,24 +931,24 @@ async def list_jobs(request: Request):
     # single card could render. _purge_loop already runs the same cleanup in
     # the background every PURGE_INTERVAL_S. Expired jobs are simply filtered
     # out of the query below, so the user still never sees one.
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
 
     if USE_LOCAL:
         rows = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
-        return [_job_to_response(r) for r in rows if r["expires_at"] > now]
+        return [_job_to_response(r) for r in rows if _image_deadline(r) > now]
 
     def _query(uid=user_id):
         return (
             _get_sb().table("jobs")
             .select("*")
             .eq("user_id", uid)
-            .gt("expires_at", now)
+            .gt("expires_at", now.isoformat())
             .order("created_at", desc=True)
             .execute()
         )
 
     result = await _to_thread(_query)
-    return [_job_to_response(r) for r in result.data]
+    return [_job_to_response(r) for r in result.data if _image_deadline(r) > now]
 
 
 @app.get("/jobs/{job_id}/metrics")
@@ -968,7 +968,7 @@ async def export_job_metrics(job_id: str, request: Request, format: str = Query(
 
         result = await _to_thread(_query)
         row = result.data[0] if result.data else None
-    if not row or (row.get("expires_at") or "") <= datetime.now(timezone.utc).isoformat():
+    if not row or _image_deadline(row) <= datetime.now(timezone.utc):
         raise HTTPException(404, detail="Job not found or has expired.")
     import metrics_export
     return _export_body([metrics_export.metric_row("job", row)], format)

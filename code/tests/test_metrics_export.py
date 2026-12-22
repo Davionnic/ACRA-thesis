@@ -203,6 +203,59 @@ def test_export_routes_auth_ownership_expiry_and_all_verdicts(monkeypatch, tmp_p
     assert client.get("/metrics/export?format=xml", headers=headers("alice")).status_code == 400
 
 
+def test_export_and_list_enforce_image_deadline_with_timezone_offsets_and_cap(
+    monkeypatch, tmp_path, request
+):
+    import main
+    import local_store
+    import jwt
+    from datetime import datetime, timedelta, timezone
+    from fastapi.testclient import TestClient
+    from concurrent.futures import ThreadPoolExecutor
+
+    pool = ThreadPoolExecutor(max_workers=2)
+    monkeypatch.setattr(main, "_executor", pool)
+    request.addfinalizer(pool.shutdown)
+
+    _, db = local_store.init_paths(tmp_path)
+    monkeypatch.setattr(main, "DB_PATH", db)
+    monkeypatch.setattr(main, "USE_LOCAL", True)
+    monkeypatch.setattr(main, "SKIP_AUTH", False)
+    monkeypatch.setattr(main, "SUPABASE_URL", "")
+    monkeypatch.setattr(main, "SUPABASE_JWT_SECRET", "test-only-export-signing-key-with-32-characters")
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {"sub": "alice", "exp": now + timedelta(minutes=5)},
+        main.SUPABASE_JWT_SECRET,
+        algorithm="HS256",
+    )
+    hdr = {"Authorization": "Bearer " + token}
+
+    def insert(job_id, created_at, expires_at):
+        local_store.insert_job(db, {
+            "job_id": job_id, "user_id": "alice", "cvd_type": "deutan", "severity": 0.8,
+            "conf_threshold": 0.45, "use_segmentation": 1, "seg_soft": 8,
+            "n_clusters": None, "seg_clusters_per_roi": None,
+            "created_at": created_at, "expires_at": expires_at,
+            "original_url": "", "corrected_url": "", "metrics": _failed()["metrics"], "boxes": [],
+        })
+
+    # Expired 1 minute ago formatted with trailing Z (lexicographically > "+00:00" if compared raw)
+    insert("expired-z", (now - timedelta(hours=1)).isoformat(), (now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    # Created >24h ago even though expires_at is still in the future
+    insert("past-cap", (now - timedelta(hours=25)).isoformat(), (now + timedelta(hours=5)).isoformat())
+    # Still valid
+    insert("active", now.isoformat(), (now + timedelta(hours=1)).isoformat())
+
+    client = TestClient(main.app)
+    listed = {r["job_id"] for r in client.get("/jobs", headers=hdr).json()}
+    exported = {r["id"] for r in client.get("/metrics/export?format=json", headers=hdr).json()}
+    assert listed == {"active"}
+    assert exported == {"active"}
+    assert client.get("/jobs/expired-z/metrics", headers=hdr).status_code == 404
+    assert client.get("/jobs/past-cap/metrics", headers=hdr).status_code == 404
+
+
 def test_remote_export_does_not_silently_stop_at_5000_rows(monkeypatch):
     import main
     class Query:
