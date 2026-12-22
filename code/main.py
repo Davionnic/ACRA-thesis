@@ -407,10 +407,11 @@ async def _security_headers(request: Request, call_next):
     # it forbids the browser cache, so every view re-downloads the file and
     # re-spends rate-limit budget. Job images are already unguessable URLs, so
     # let the BROWSER keep them ("private") while shared proxies still may not.
-    if request.url.path.startswith("/images/"):
-        resp.headers["Cache-Control"] = "private, max-age=300"
-    else:
-        resp.headers["Cache-Control"] = "no-store"
+    if "Cache-Control" not in resp.headers:
+        if request.url.path.startswith("/images/"):
+            resp.headers["Cache-Control"] = "private, max-age=300"
+        else:
+            resp.headers["Cache-Control"] = "no-store"
     return resp
 
 

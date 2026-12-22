@@ -69,6 +69,7 @@ def test_images_require_owner(images, test_run, filename):
     assert response.status_code == 200
     assert response.content == b'image-bytes'
     assert 'no-store' in response.headers['cache-control']
+    assert 'private' in response.headers['cache-control']
     assert images.client.get(f'/static/{collection}/owned/{filename}').status_code == 404
 
 
