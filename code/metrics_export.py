@@ -59,11 +59,13 @@ def _num(value: Any, digits: int = 6) -> Optional[float]:
 
 
 def _int(value: Any, default: int = 0) -> int:
-    if value is None or value == "":
+    if value is None or value == "" or isinstance(value, bool):
         return default
+    if isinstance(value, float):
+        return int(value) if math.isfinite(value) else default
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 

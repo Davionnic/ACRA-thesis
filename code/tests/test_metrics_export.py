@@ -119,6 +119,35 @@ def test_non_finite_and_bool_metrics_become_none():
     assert json.loads(to_json([row]))[0]["severity"] is None
 
 
+def test_non_finite_and_bool_integer_metrics_fall_back_to_default():
+    row = metric_row(
+        "job",
+        {
+            **_failed(),
+            "metrics": {
+                **_failed()["metrics"],
+                "conflicts_found": float("inf"),
+                "n_conflicts_resolved": float("nan"),
+                "conflict_diagnostics": {
+                    "resolved_pairs": [[True, 2]],
+                    "unresolved_pairs": [[float("-inf"), 4]],
+                    "new_pairs": [[float("inf"), True]],
+                },
+            },
+        },
+    )
+    assert row["conflicts_found"] == 0
+    assert row["conflicts_resolved"] == 0
+    assert row["unresolved_pairs"] == "0-4"
+    assert row["new_conflict_pairs"] == "0-0"
+
+    bool_row = metric_row(
+        "job",
+        {**_failed(), "metrics": {**_failed()["metrics"], "conflicts_found": True}},
+    )
+    assert bool_row["conflicts_found"] == 0
+
+
 def test_csv_filename_is_text_not_a_formula():
     row = metric_row("job", {**_failed(), "filename": '=HYPERLINK("example")'})
     parsed = list(csv.DictReader(io.StringIO(to_csv([row]))))
