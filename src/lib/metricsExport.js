@@ -10,7 +10,13 @@ export const METRIC_COLUMNS = [
 export function deviceMetricRow(job) {
   const m = job.metrics || {}
   const d = m.conflict_diagnostics || {}
-  const found = m.conflicts_found ?? m.n_conflicts_total ?? 0
+  const intOrZero = value => {
+    if (value == null || value === '' || typeof value === 'boolean') return 0
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : 0
+  }
+  const found = intOrZero(m.conflicts_found ?? m.n_conflicts_total ?? 0)
+  const resolved = intOrZero(m.n_conflicts_resolved ?? d.resolved_pairs?.length ?? 0)
   const number = value => {
     if (value == null || value === '' || typeof value === 'boolean') return null
     const parsed = Number(value)
@@ -22,14 +28,14 @@ export function deviceMetricRow(job) {
     cvd_type: job.cvd_type, severity: number(job.severity),
     de_before: number(m.de_before_mean), de_after: number(m.de_after_mean),
     de_improvement: number(m.delta_e_improvement ?? m.de_improvement),
-    conflicts_found: found, conflicts_resolved: m.n_conflicts_resolved ?? d.resolved_pairs?.length ?? 0,
+    conflicts_found: found, conflicts_resolved: resolved,
     conflict_resolution_rate: number(m.conflict_resolution_rate),
     new_conflicts: d.new_pairs?.length || 0, unresolved_conflicts: d.unresolved_pairs?.length || 0,
     new_conflict_pairs: pairs(d.new_pairs), unresolved_pairs: pairs(d.unresolved_pairs),
     naturalness: number(m.naturalness_preservation), no_conflict: Boolean(m.already_accessible) || found === 0,
-    pass_de: Boolean(m.pass_de_improvement ?? job.pass_de ?? false),
-    pass_resolution: Boolean(m.pass_resolution_rate ?? job.pass_resolution ?? false),
-    pass_naturalness: Boolean(m.pass_naturalness ?? job.pass_naturalness ?? false),
+    pass_de: (m.pass_de_improvement ?? job.pass_de) === true,
+    pass_resolution: (m.pass_resolution_rate ?? job.pass_resolution) === true,
+    pass_naturalness: (m.pass_naturalness ?? job.pass_naturalness) === true,
   }
 }
 

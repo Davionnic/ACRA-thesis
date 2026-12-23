@@ -17,4 +17,29 @@ describe('device metrics export', () => {
     expect(row.filename).toBe('=HYPERLINK("example")')
     expect(metricsCsv([{ filename: 'line\nbreak,photo.png' }])).toContain('"line\nbreak,photo.png"')
   })
+  it('checks pass flags strictly and sanitizes boolean or non-finite conflict counts', () => {
+    const row = deviceMetricRow({
+      job_id: 'device-odd',
+      metrics: {
+        conflicts_found: Number.NaN,
+        n_conflicts_resolved: true,
+        pass_resolution_rate: 0.5,
+        pass_de_improvement: 1,
+        pass_naturalness: true,
+      },
+    })
+    expect(row).toMatchObject({
+      conflicts_found: 0,
+      conflicts_resolved: 0,
+      no_conflict: true,
+      pass_resolution: false,
+      pass_de: false,
+      pass_naturalness: true,
+    })
+    const infRow = deviceMetricRow({
+      job_id: 'device-inf',
+      metrics: { conflicts_found: Number.POSITIVE_INFINITY, n_conflicts_resolved: Number.NEGATIVE_INFINITY },
+    })
+    expect(infRow).toMatchObject({ conflicts_found: 0, conflicts_resolved: 0, no_conflict: true })
+  })
 })
