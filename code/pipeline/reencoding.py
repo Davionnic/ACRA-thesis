@@ -517,9 +517,23 @@ def enforce_rg_separation(
             if cluster_labels is not None:
                 nl_dark = cluster_labels[dark_i].lower() if dark_i < len(cluster_labels) else ""
                 nl_light = cluster_labels[light_i].lower() if light_i < len(cluster_labels) else ""
-                if "background" in nl_dark or "paper" in nl_dark or ("text" in nl_dark and _is_neutral(orig[dark_i])):
+                if (
+                    dark_i == 0
+                    or "background" in nl_dark
+                    or "paper" in nl_dark
+                    or "person" in nl_dark
+                    or "exclude" in nl_dark
+                    or ("text" in nl_dark and _is_neutral(orig[dark_i]))
+                ):
                     is_pinned_dark = True
-                if "background" in nl_light or "paper" in nl_light or ("text" in nl_light and _is_neutral(orig[light_i])):
+                if (
+                    light_i == 0
+                    or "background" in nl_light
+                    or "paper" in nl_light
+                    or "person" in nl_light
+                    or "exclude" in nl_light
+                    or ("text" in nl_light and _is_neutral(orig[light_i]))
+                ):
                     is_pinned_light = True
 
             if is_pinned_dark and is_pinned_light:

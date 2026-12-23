@@ -245,3 +245,38 @@ def test_chapter_3_parameter_alignment():
     assert "chroma_retain = _CHROMA_SHIFT_RETAIN" in content, (
         "the legacy path no longer reads _CHROMA_SHIFT_RETAIN"
     )
+
+
+def test_enforce_rg_separation_pins_person_exclude_and_cluster_zero():
+    """Clusters labeled person/exclude or index 0 stay pinned when cluster_labels are provided."""
+    orig = np.array([
+        [40.0, 30.0, 15.0],
+        [42.0, -30.0, 15.0],
+    ])
+    out = enforce_rg_separation(
+        orig.copy(),
+        target_gap=20.0,
+        conflict_pairs=[(0, 1)],
+        original_centers=orig,
+        cluster_labels=["exclude-person", "roi-green #1"],
+    )
+    assert np.allclose(out[0], orig[0])
+    assert out[1, 0] > orig[1, 0]
+
+    out_non_zero = enforce_rg_separation(
+        np.array([
+            [50.0, 0.0, 0.0],
+            [40.0, 30.0, 15.0],
+            [42.0, -30.0, 15.0],
+        ]),
+        target_gap=20.0,
+        conflict_pairs=[(1, 2)],
+        original_centers=np.array([
+            [50.0, 0.0, 0.0],
+            [40.0, 30.0, 15.0],
+            [42.0, -30.0, 15.0],
+        ]),
+        cluster_labels=["bg", "person-sleeve", "roi-green #1"],
+    )
+    assert np.allclose(out_non_zero[1], [40.0, 30.0, 15.0])
+    assert out_non_zero[2, 0] > 42.0
