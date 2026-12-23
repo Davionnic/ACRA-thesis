@@ -773,13 +773,15 @@ def _export_body(rows: List[dict], fmt: str) -> Response:
     )
 
 
-def _remote_user_rows(table: str, user_id: str, page_size: int = 200) -> List[dict]:
+def _remote_user_rows(
+    table: str, user_id: str, page_size: int = 200, columns: str = "*"
+) -> List[dict]:
     rows: List[dict] = []
     offset = 0
     while True:
         result = (
             _get_sb().table(table)
-            .select("*")
+            .select(columns)
             .eq("user_id", user_id)
             .order("created_at", desc=True)
             .order("job_id" if table == "jobs" else "run_id")
@@ -1100,13 +1102,10 @@ async def delete_account(request: Request):
 
     sb = _get_sb()
 
-    def _list_jobs(uid=user_id):
-        return sb.table("jobs").select("job_id").eq("user_id", uid).execute()
-
-    jobs = (await _to_thread(_list_jobs)).data or []
+    jobs = await _to_thread(_remote_user_rows, "jobs", user_id, 200, "job_id")
     for row in jobs:
         await _to_thread(_delete_images, f"jobs/{row['job_id']}")
-    runs = await _to_thread(_remote_user_rows, "test_runs", user_id)
+    runs = await _to_thread(_remote_user_rows, "test_runs", user_id, 200, "run_id")
     for row in runs:
         await _to_thread(_delete_images, f"test-runs/{row['run_id']}")
 
@@ -1242,11 +1241,10 @@ async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
         page_rows = await _to_thread(local_store.analytics_page, DB_PATH, user_id, limit, offset)
     else:
         def _agg(uid=user_id):
-            return (
-                _get_sb().table("test_runs")
-                .select("de_improvement,conflict_resolution,naturalness,pass_de,pass_resolution,pass_naturalness")
-                .eq("user_id", uid)
-                .execute()
+            return _remote_user_rows(
+                "test_runs",
+                uid,
+                columns="de_improvement,conflict_resolution,naturalness,pass_de,pass_resolution,pass_naturalness",
             )
 
         def _page(uid=user_id, lim=limit, off=offset):
@@ -1260,7 +1258,7 @@ async def test_analytics(request: Request, limit: int = 100, offset: int = 0):
             )
 
         agg_result, page_result = await asyncio.gather(_to_thread(_agg), _to_thread(_page))
-        rows = agg_result.data
+        rows = agg_result
         page_rows = page_result.data
 
     if not rows:
@@ -1382,23 +1380,15 @@ async def clear_test_runs(request: Request):
         await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
         return {"cleared": len(ids)}
 
-    def _lookup(uid=user_id):
-        return (
-            _get_sb().table("test_runs")
-            .select("run_id")
-            .eq("user_id", uid)
-            .execute()
-        )
-
-    result = await _to_thread(_lookup)
+    rows = await _to_thread(_remote_user_rows, "test_runs", user_id, 200, "run_id")
 
     def _clear(uid=user_id):
         _get_sb().table("test_runs").delete().eq("user_id", uid).execute()
 
-    for r in result.data:
+    for r in rows:
         await _to_thread(_delete_images, f"test-runs/{r['run_id']}")
     await _to_thread(_clear)
-    return {"cleared": len(result.data)}
+    return {"cleared": len(rows)}
 
 
 # ── Expiry cleanup ─────────────────────────────────────────────────────────────

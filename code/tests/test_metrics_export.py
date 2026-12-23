@@ -273,3 +273,63 @@ def test_remote_export_does_not_silently_stop_at_5000_rows(monkeypatch):
             return SimpleNamespace(data=[{"job_id": i} for i in range(self.start, min(self.end + 1, 5001))])
     monkeypatch.setattr(main, "_get_sb", lambda: Query())
     assert len(main._remote_user_rows("jobs", "alice")) == 5001
+
+
+def test_remote_clear_and_analytics_paginate_past_1000_rows(monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+    from types import SimpleNamespace
+
+    runs = [
+        {
+            "run_id": f"r{i}",
+            "cvd_type": "deutan",
+            "severity": 1.0,
+            "conf_threshold": 0.5,
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "de_improvement": 10.0,
+            "conflict_resolution": 1.0,
+            "naturalness": 0.9,
+            "pass_de": True,
+            "pass_resolution": True,
+            "pass_naturalness": True,
+        }
+        for i in range(1250)
+    ]
+    deleted_prefixes = []
+
+    class FakeQuery:
+        def __init__(self, table):
+            self.table = table
+            self.start = 0
+            self.end = None
+            self.is_delete = False
+        def select(self, cols): return self
+        def eq(self, _, __): return self
+        def order(self, *args, **kwargs): return self
+        def range(self, start, end):
+            self.start, self.end = start, end
+            return self
+        def delete(self):
+            self.is_delete = True
+            return self
+        def execute(self):
+            if self.is_delete:
+                return SimpleNamespace(data=[])
+            cap = 1000 if self.end is None else self.end + 1
+            return SimpleNamespace(data=runs[self.start:cap])
+
+    class FakeSb:
+        def table(self, name): return FakeQuery(name)
+
+    monkeypatch.setattr(main, "USE_LOCAL", False)
+    monkeypatch.setattr(main, "_get_sb", lambda: FakeSb())
+    monkeypatch.setattr(main, "_extract_user_id", lambda _req: "alice")
+    monkeypatch.setattr(main, "_delete_images", lambda prefix: deleted_prefixes.append(prefix))
+
+    client = TestClient(main.app)
+    stats = client.get("/test-runs/analytics").json()
+    assert stats["total"] == 1250
+    cleared = client.delete("/test-runs").json()
+    assert cleared["cleared"] == 1250
+    assert len(deleted_prefixes) == 1250
