@@ -9,8 +9,16 @@ from PIL import Image
 @pytest.fixture(scope="module")
 def client():
     from main import app
+    import main
+    from concurrent.futures import ThreadPoolExecutor
+
     with TestClient(app) as test_client:
         yield test_client
+    # Leaving the context runs the app lifespan, which shuts down main._executor.
+    # Later test modules share this process, so give them a live pool again
+    # instead of one that rejects new work ("cannot schedule new futures after
+    # shutdown").
+    main._executor = ThreadPoolExecutor(max_workers=2)
 
 
 def _png_bytes(size=(16, 16), color=(255, 0, 0)):

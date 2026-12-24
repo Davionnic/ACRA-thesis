@@ -21,7 +21,12 @@ _txt = SRC.read_text(encoding="utf-8")
 _m = re.search(r"^STAGE2_COST = .*?^    return n, e1, e2, hours\(e1, e2\)$",
                _txt, re.M | re.S)
 assert _m, "fit_schedule not found in kaggle_train.py -- did it get renamed?"
+# v81 added RUN_STAGE2, which STAGE1_SHARE reads at definition time. Load the
+# trainer's own value so the extracted function sees the same switch.
+_flag = re.search(r"^RUN_STAGE2 = .*$", _txt, re.M)
+assert _flag, "RUN_STAGE2 not found in kaggle_train.py -- did it get renamed?"
 _ns = {}
+exec(_flag.group(0), _ns)
 exec(_m.group(0), _ns)
 fit_schedule = _ns["fit_schedule"]
 STAGE2_COST = _ns["STAGE2_COST"]
