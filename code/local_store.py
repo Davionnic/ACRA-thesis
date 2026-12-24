@@ -94,14 +94,22 @@ def public_url(base_url: str, storage_path: str) -> str:
     return f"{base_url.rstrip('/')}/static/{storage_path.lstrip('/')}"
 
 
+def _resolve_under(static_dir: Path, rel_path: str) -> Path:
+    root = static_dir.resolve()
+    target = (root / rel_path).resolve()
+    if target == root or not target.is_relative_to(root):
+        raise ValueError(f"Storage path escapes static directory: {rel_path!r}")
+    return target
+
+
 def save_image(static_dir: Path, storage_path: str, data: bytes) -> None:
-    dest = static_dir / storage_path
+    dest = _resolve_under(static_dir, storage_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
 
 
 def delete_images(static_dir: Path, prefix: str) -> None:
-    folder = static_dir / prefix
+    folder = _resolve_under(static_dir, prefix)
     try:
         shutil.rmtree(folder)
     except FileNotFoundError:
