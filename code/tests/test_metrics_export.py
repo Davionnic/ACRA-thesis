@@ -154,6 +154,28 @@ def test_csv_filename_is_text_not_a_formula():
     assert parsed[0]["filename"] == '\'=HYPERLINK("example")'
     assert json.loads(to_json([row]))[0]["filename"] == '=HYPERLINK("example")'
 
+    tab_row = metric_row("job", {**_failed(), "filename": "\tnotes.png"})
+    tab_parsed = list(csv.DictReader(io.StringIO(to_csv([tab_row]))))
+    assert tab_parsed[0]["filename"] == "'\tnotes.png"
+
+
+def test_pass_flags_require_strict_boolean_true():
+    row = metric_row(
+        "job",
+        {
+            **_failed(),
+            "metrics": {
+                **_failed()["metrics"],
+                "pass_de_improvement": "false",
+                "pass_resolution_rate": 0.5,
+                "pass_naturalness": True,
+            },
+        },
+    )
+    assert row["pass_de"] is False
+    assert row["pass_resolution"] is False
+    assert row["pass_naturalness"] is True
+
 
 def test_export_routes_auth_ownership_expiry_and_all_verdicts(monkeypatch, tmp_path, request):
     import main

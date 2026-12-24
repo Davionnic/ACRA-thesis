@@ -83,9 +83,9 @@ def _pair_text(pairs: List[List[int]]) -> str:
 
 def _flag(metrics: dict, metrics_key: str, row: dict, row_key: str) -> bool:
     if metrics_key in metrics:
-        return bool(metrics.get(metrics_key))
+        return metrics.get(metrics_key) is True
     if row_key in row and row.get(row_key) is not None:
-        return bool(row.get(row_key))
+        return row.get(row_key) is True
     return False
 
 
@@ -152,7 +152,10 @@ def to_csv(rows: Iterable[dict]) -> str:
                 flat[key] = "true" if value else "false"
             elif value is None:
                 flat[key] = ""
-            elif isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            elif isinstance(value, str) and (
+                value.startswith(("\t", "\r", "\n", "\x0b", "\x0c"))
+                or value.lstrip().startswith(("=", "+", "-", "@"))
+            ):
                 # Uploaded filenames must remain text when opened in a spreadsheet.
                 flat[key] = "'" + value
             else:
