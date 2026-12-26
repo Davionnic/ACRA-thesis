@@ -45,7 +45,9 @@ export function deviceMetricRow(job) {
 export function metricsCsv(rows) {
   const cell = value => {
     let text = value == null ? '' : String(value)
-    if (typeof value === 'string' && /^(?:[\t\r\n\x0b\x0c]|\s*[=+@-])/.test(value)) text = "'" + text
+    const startsWithControlPrefix = typeof value === 'string' && value.length > 0
+      && '\t\r\n\v\f'.includes(value[0])
+    if (typeof value === 'string' && (startsWithControlPrefix || /^\s*[=+@-]/.test(value))) text = "'" + text
     return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text
   }
   return [METRIC_COLUMNS.join(','), ...rows.map(row => METRIC_COLUMNS.map(key => cell(row[key])).join(','))].join('\n') + '\n'
