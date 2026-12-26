@@ -42,4 +42,18 @@ describe('device metrics export', () => {
     })
     expect(infRow).toMatchObject({ conflicts_found: 0, conflicts_resolved: 0, no_conflict: true })
   })
+  it('prefixes standalone control-prefix filenames and honors explicit null pass flags', () => {
+    const nullOverride = deviceMetricRow({
+      job_id: 'device-null',
+      pass_de: true,
+      pass_resolution: true,
+      pass_naturalness: true,
+      metrics: { pass_de_improvement: null, pass_resolution_rate: null, pass_naturalness: null },
+    })
+    expect(nullOverride).toMatchObject({ pass_de: false, pass_resolution: false, pass_naturalness: false })
+    for (const prefix of ['\t', '\r', '\n', '\x0b', '\x0c']) {
+      const csv = metricsCsv([{ filename: `${prefix}photo.png` }])
+      expect(csv).toContain(`'${prefix}photo.png`)
+    }
+  })
 })

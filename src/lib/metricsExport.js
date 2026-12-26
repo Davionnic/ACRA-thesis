@@ -23,6 +23,9 @@ export function deviceMetricRow(job) {
     return Number.isFinite(parsed) ? Math.round(parsed * 1e6) / 1e6 : null
   }
   const pairs = list => (list || []).map(pair => pair.join('-')).join(';')
+  const passFlag = (metricsKey, rowKey) => (
+    Object.hasOwn(m, metricsKey) ? m[metricsKey] === true : job[rowKey] === true
+  )
   return {
     source: 'job', id: job.job_id, filename: job.filename || '', created_at: job.created_at,
     cvd_type: job.cvd_type, severity: number(job.severity),
@@ -33,16 +36,16 @@ export function deviceMetricRow(job) {
     new_conflicts: d.new_pairs?.length || 0, unresolved_conflicts: d.unresolved_pairs?.length || 0,
     new_conflict_pairs: pairs(d.new_pairs), unresolved_pairs: pairs(d.unresolved_pairs),
     naturalness: number(m.naturalness_preservation), no_conflict: Boolean(m.already_accessible) || found === 0,
-    pass_de: (m.pass_de_improvement ?? job.pass_de) === true,
-    pass_resolution: (m.pass_resolution_rate ?? job.pass_resolution) === true,
-    pass_naturalness: (m.pass_naturalness ?? job.pass_naturalness) === true,
+    pass_de: passFlag('pass_de_improvement', 'pass_de'),
+    pass_resolution: passFlag('pass_resolution_rate', 'pass_resolution'),
+    pass_naturalness: passFlag('pass_naturalness', 'pass_naturalness'),
   }
 }
 
 export function metricsCsv(rows) {
   const cell = value => {
     let text = value == null ? '' : String(value)
-    if (typeof value === 'string' && /^[\s]*[=+@-]/.test(value)) text = "'" + text
+    if (typeof value === 'string' && /^(?:[\t\r\n\x0b\x0c]|\s*[=+@-])/.test(value)) text = "'" + text
     return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text
   }
   return [METRIC_COLUMNS.join(','), ...rows.map(row => METRIC_COLUMNS.map(key => cell(row[key])).join(','))].join('\n') + '\n'
