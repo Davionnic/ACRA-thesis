@@ -60,7 +60,10 @@ export async function prepareEngine(manifest, signal, onProgress) {
     await download(file.path, file, cache, file.path, signal, update)
   }
   if (await cache.match('/__device_model__')) update(manifest.model.bytes)
-  else await download(`${import.meta.env.VITE_API_URL}/device-engine`, manifest.model, cache, '/__device_model__', signal, update, { Authorization: `Bearer ${token}` })
+  else {
+    const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+    await download(`${apiBase}/device-engine`, manifest.model, cache, '/__device_model__', signal, update, { Authorization: `Bearer ${token}` })
+  }
   if (signal.aborted) throw new DOMException('Download cancelled', 'AbortError')
   await cache.put('/__device_ready__', new Response(manifest.version))
   await navigator.storage?.persist?.()

@@ -4,7 +4,13 @@ const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 function privateImageUrl(url) {
   if (!url || !API_URL) return null
-  const base = new URL(API_URL)
+  let base
+  try {
+    const pageBase = typeof window !== 'undefined' ? window.location.href : undefined
+    base = pageBase ? new URL(API_URL, pageBase) : new URL(API_URL)
+  } catch {
+    return null
+  }
   const target = new URL(url, base)
   if (target.origin === base.origin && target.pathname.startsWith('/images/')) return target.href
   if (target.origin === base.origin && target.pathname.startsWith('/static/')) {

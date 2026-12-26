@@ -56,4 +56,14 @@ describe('private result images', () => {
     await fetchImage('https://api.acra.test/static/jobs/old/original.jpg')
     expect(fetch.mock.calls[0][0]).toBe('https://api.acra.test/images/jobs/old/original.jpg')
   })
+
+  it('resolves relative VITE_API_URL against the page origin without throwing', async () => {
+    vi.stubEnv('VITE_API_URL', '/')
+    vi.stubGlobal('window', { location: { href: 'https://app.acra.test/dashboard' } })
+    const { fetchImage } = await import('./imageAccess')
+    await fetchImage('/images/jobs/rel/original.jpg')
+    expect(fetch.mock.calls[0][0]).toBe('https://app.acra.test/images/jobs/rel/original.jpg')
+    expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer owner-session')
+    vi.unstubAllGlobals()
+  })
 })
