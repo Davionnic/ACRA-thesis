@@ -54,8 +54,13 @@ export const MACHADO_MATRICES = {
  *
  * White point [1, 1, 1] is strictly preserved under all severities.
  */
+function normalizeSeverity(severity) {
+  const parsed = severity == null ? 1.0 : Number(severity)
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0
+}
+
 export function getCvdMatrix(severity = 1.0, cvdType = 'deutan') {
-  const s = Math.max(0, Math.min(1, Number(severity) ?? 1.0))
+  const s = normalizeSeverity(severity)
   const key = cvdType === 'protan' ? 'protan' : 'deutan'
   const mats = MACHADO_MATRICES[key]
 
@@ -153,7 +158,7 @@ export function applyMachadoToImageData(data, severity = 1.0, cvdType = 'deutan'
  * Gold standard model from DaltonLens.
  */
 export function applyBrettelToImageData(data, severity = 1.0, cvdType = 'deutan') {
-  const s = Math.max(0, Math.min(1, Number(severity) ?? 1.0))
+  const s = normalizeSeverity(severity)
   if (s <= 0) return data
 
   const isProtan = cvdType === 'protan'

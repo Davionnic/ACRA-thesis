@@ -159,4 +159,16 @@ describe('cvdSimulation', () => {
       expect(px[i]).toBeLessThanOrEqual(255)
     }
   })
+
+  it('defaults NaN, non-numeric, and null severity to full 1.0 simulation', () => {
+    const full = getCvdMatrix(1.0, 'deutan')
+    for (const bad of [Number.NaN, 'invalid', null, undefined]) {
+      expect(getCvdMatrix(bad, 'deutan')).toBe(full)
+      const px = new Uint8ClampedArray([255, 0, 0, 255])
+      const expected = new Uint8ClampedArray([255, 0, 0, 255])
+      applyBrettelToImageData(px, bad, 'deutan')
+      applyBrettelToImageData(expected, 1.0, 'deutan')
+      expect(Array.from(px)).toEqual(Array.from(expected))
+    }
+  })
 })
