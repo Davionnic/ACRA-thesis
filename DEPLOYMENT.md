@@ -107,8 +107,7 @@ When prompted for credentials:
 - **Password**: your HF **Access Token** (not your account password)
   - Get one at: huggingface.co → Settings → Access Tokens → New token → Write access
 
-> The Dockerfile in the repo instructs HF to download the ONNX model from GitHub during
-> the build, so you do not need git-lfs. The push will be fast (text files only).
+> The Dockerfile in the repo instructs HF to download the pinned ONNX model (`acra_v124_1280.onnx`) from Hugging Face Hub (`Zeref8425/acra-models`) with SHA-256 verification during the build, so you do not need git-lfs. The push will be fast (text files only).
 
 ### Step 4 - Watch the build
 
@@ -130,8 +129,8 @@ When prompted for credentials:
 | `SUPABASE_JWT_SECRET` | the JWT Secret you copied from Supabase |
 | `BASE_URL` | `https://YOUR-HF-USERNAME-acra-backend.hf.space` |
 | `CORS_ORIGINS` | leave blank for now - fill in after Vercel is deployed |
-| `JOB_EXPIRY_HOURS` | `24` |
-| `PURGE_INTERVAL_SECONDS` | `3600` |
+| `JOB_EXPIRY_HOURS` | `24` (hardcoded default; not currently read from env) |
+| `PURGE_INTERVAL_SECONDS` | `60` (clamped to `1`–`60` seconds) |
 
 > Secrets are injected as environment variables at runtime. The Space restarts
 > automatically each time you save a new secret.
@@ -160,6 +159,8 @@ You should see:
 {
   "status": "ok",
   "model_loaded": true,
+  "model_path": "/app/code/acra_v124_1280.onnx",
+  "segmentation_ready": true,
   "uptime_seconds": 42.3
 }
 ```
@@ -263,8 +264,8 @@ Search: **"Deploy Vite React app to Vercel 2024"** - covers the Import → Confi
 | `SUPABASE_JWT_SECRET` | Supabase → Project Settings → API → JWT Secret |
 | `BASE_URL` | Your HF Space URL |
 | `CORS_ORIGINS` | Your Vercel URL |
-| `JOB_EXPIRY_HOURS` | `24` |
-| `PURGE_INTERVAL_SECONDS` | `3600` |
+| `JOB_EXPIRY_HOURS` | `24` (hardcoded default; not currently read from env) |
+| `PURGE_INTERVAL_SECONDS` | `60` (clamped to `1`–`60` seconds) |
 
 ---
 
@@ -287,7 +288,7 @@ Search: **"Deploy Vite React app to Vercel 2024"** - covers the Import → Confi
 
 **`model_loaded: false` on `/health`**
 → The ONNX model failed to download during the Docker build.
-→ Check the Space's Logs tab for a `wget` error on the GitHub raw URL.
+→ Check the Space's Logs tab for a `wget` or `sha256sum` error when downloading the ONNX model from Hugging Face Hub (`Zeref8425/acra-models`).
 → The app still works in FCM-only mode (less spatially precise but functional).
 
 **HF Space URL returns 503 or times out**
