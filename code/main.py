@@ -1092,13 +1092,19 @@ async def delete_account(request: Request):
     user_id = _extract_user_id(request)
 
     if USE_LOCAL:
-        for row in await _to_thread(local_store.list_jobs, DB_PATH, user_id):
+        jobs = await _to_thread(local_store.list_jobs, DB_PATH, user_id)
+        for row in jobs:
             await _to_thread(_delete_images, f"jobs/{row['job_id']}")
             await _to_thread(local_store.delete_job, DB_PATH, row["job_id"])
         for row in await _to_thread(local_store.list_all_test_runs, DB_PATH, user_id):
             await _to_thread(_delete_images, f"test-runs/{row['run_id']}")
         await _to_thread(local_store.clear_test_runs, DB_PATH, user_id)
-        return {"deleted": True, "jobs": "all", "note": "local mode: no auth user to remove"}
+        return {
+            "deleted": True,
+            "jobs": "all",
+            "jobs_removed": len(jobs),
+            "note": "local mode: no auth user to remove",
+        }
 
     sb = _get_sb()
 
