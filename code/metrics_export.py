@@ -70,8 +70,10 @@ def _int(value: Any, default: int = 0) -> int:
 
 
 def _pairs(raw: Any) -> List[List[int]]:
+    if not isinstance(raw, (list, tuple)):
+        return []
     out = []
-    for pair in raw or []:
+    for pair in raw:
         if isinstance(pair, (list, tuple)) and len(pair) == 2:
             out.append([_int(pair[0]), _int(pair[1])])
     return out
@@ -140,6 +142,24 @@ def metric_row(source: str, row: dict) -> dict:
     }
 
 
+def _strip_leading_invisible(value: str) -> str:
+    import unicodedata
+
+    idx = 0
+    while idx < len(value):
+        ch = value[idx]
+        if (
+            ch.isspace()
+            or ord(ch) < 0x20
+            or ord(ch) == 0x7F
+            or unicodedata.category(ch) in {"Cc", "Cf"}
+        ):
+            idx += 1
+        else:
+            break
+    return value[idx:]
+
+
 def to_csv(rows: Iterable[dict]) -> str:
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n", extrasaction="ignore")
@@ -154,7 +174,7 @@ def to_csv(rows: Iterable[dict]) -> str:
                 flat[key] = ""
             elif isinstance(value, str) and (
                 value.startswith(("\t", "\r", "\n", "\x0b", "\x0c"))
-                or value.lstrip().startswith(("=", "+", "-", "@"))
+                or _strip_leading_invisible(value).startswith(("=", "+", "-", "@"))
             ):
                 # Uploaded filenames must remain text when opened in a spreadsheet.
                 flat[key] = "'" + value

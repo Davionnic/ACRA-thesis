@@ -158,6 +158,17 @@ def test_csv_filename_is_text_not_a_formula():
     tab_parsed = list(csv.DictReader(io.StringIO(to_csv([tab_row]))))
     assert tab_parsed[0]["filename"] == "'\tnotes.png"
 
+    for tricky in ("\x01=1+1", "\ufeff=CMD()", "\u200b+SUM(A1:A2)"):
+        tricky_row = metric_row("job", {**_failed(), "filename": tricky})
+        tricky_parsed = list(csv.DictReader(io.StringIO(to_csv([tricky_row]))))
+        assert tricky_parsed[0]["filename"] == "'" + tricky
+
+    bad_pairs = metric_row(
+        "job",
+        {**_failed(), "metrics": {"conflict_diagnostics": {"resolved_pairs": 123}}},
+    )
+    assert bad_pairs["conflicts_resolved"] == 0
+
 
 def test_pass_flags_require_strict_boolean_true():
     row = metric_row(
