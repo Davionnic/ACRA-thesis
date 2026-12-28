@@ -135,7 +135,7 @@ def _decode_job(row: sqlite3.Row) -> dict:
 def _encode_run(row: dict) -> dict:
     out = _encode_job(row)
     for key in ("pass_de", "pass_resolution", "pass_naturalness"):
-        if key in out:
+        if key in out and out[key] is not None:
             out[key] = 1 if out[key] else 0
     return out
 
@@ -143,7 +143,7 @@ def _encode_run(row: dict) -> dict:
 def _decode_run(row: sqlite3.Row) -> dict:
     d = _decode_job(row)
     for key in ("pass_de", "pass_resolution", "pass_naturalness"):
-        if key in d:
+        if key in d and d[key] is not None:
             d[key] = bool(d[key])
     return d
 
@@ -275,7 +275,8 @@ def analytics_rows(db_path: Path, user_id: str) -> List[dict]:
     for r in rows:
         d = dict(r)
         for key in ("pass_de", "pass_resolution", "pass_naturalness"):
-            d[key] = bool(d.get(key))
+            val = d.get(key)
+            d[key] = None if val is None else bool(val)
         out.append(d)
     return out
 
@@ -298,26 +299,45 @@ def analytics_page(db_path: Path, user_id: str, limit: int, offset: int) -> List
         d = dict(r)
         d["metrics"] = json.loads(d.get("metrics") or "{}")
         for key in ("pass_de", "pass_resolution", "pass_naturalness"):
-            d[key] = bool(d.get(key))
+            val = d.get(key)
+            d[key] = None if val is None else bool(val)
         out.append(d)
     return out
 
 
+def _parse_utc(raw: object) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def purge_expired(db_path: Path, static_dir: Path) -> None:
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(hours=24)
     with _connect(db_path) as con:
-        rows = con.execute(
-            "SELECT job_id FROM jobs WHERE expires_at <= ?",
-            (now,),
-        ).fetchall()
-        for r in rows:
-            delete_images(static_dir, f"jobs/{r['job_id']}")
-        con.execute("DELETE FROM jobs WHERE expires_at <= ?", (now,))
-        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        rows = con.execute("SELECT job_id, expires_at FROM jobs").fetchall()
+        expired_ids = [
+            r["job_id"]
+            for r in rows
+            if (exp := _parse_utc(r["expires_at"])) is not None and exp <= now
+        ]
+        for job_id in expired_ids:
+            delete_images(static_dir, f"jobs/{job_id}")
+            con.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
         runs = con.execute(
-            "SELECT run_id FROM test_runs WHERE created_at <= ? AND original_url != ''", (cutoff,),
+            "SELECT run_id, created_at FROM test_runs WHERE original_url != ''"
         ).fetchall()
         for row in runs:
-            delete_images(static_dir, f"test-runs/{row['run_id']}")
-            con.execute("UPDATE test_runs SET original_url = '', corrected_url = '' WHERE run_id = ?",
-                        (row['run_id'],))
+            created = _parse_utc(row["created_at"])
+            if created is not None and created <= cutoff:
+                delete_images(static_dir, f"test-runs/{row['run_id']}")
+                con.execute(
+                    "UPDATE test_runs SET original_url = '', corrected_url = '' WHERE run_id = ?",
+                    (row["run_id"],),
+                )
