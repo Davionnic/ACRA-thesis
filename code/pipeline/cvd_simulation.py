@@ -167,10 +167,13 @@ def simulate_cvd_brettel1997(
     np.ndarray
         Simulated linear RGB image with the same shape.
     """
+    import math
+
     if cvd_type not in BRETTEL_PARAMS:
         raise ValueError(f"cvd_type must be 'deutan' or 'protan', got: {cvd_type!r}")
 
-    severity = float(np.clip(severity, 0.0, 1.0))
+    severity = float(severity)
+    severity = 1.0 if not math.isfinite(severity) else float(np.clip(severity, 0.0, 1.0))
     if severity <= 0.0:
         return image_linear.copy().astype(np.float32)
 
@@ -294,10 +297,13 @@ def get_simulation_matrix(severity: float, cvd_type: str, model: str = "machado2
     Return the combined Linear RGB → simulated Linear RGB 3x3 matrix.
     Defaults to Machado et al. (2009) model (matching DaltonLens reference output).
     """
+    import math
+
     if cvd_type not in ("protan", "deutan"):
         raise ValueError(f"cvd_type must be 'protan' or 'deutan', got: {cvd_type!r}")
 
-    severity = float(np.clip(severity, 0.0, 1.0))
+    severity = float(severity)
+    severity = 1.0 if not math.isfinite(severity) else float(np.clip(severity, 0.0, 1.0))
 
     if model == "machado2009":
         s_lower = int(np.floor(severity * 10.0))

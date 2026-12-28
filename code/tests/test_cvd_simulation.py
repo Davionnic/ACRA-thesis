@@ -126,6 +126,16 @@ def test_severity_interpolation():
         np.testing.assert_allclose(M_brettel_half, 0.5 * np.eye(3) + 0.5 * M_brettel_full, atol=1e-6)
 
 
+def test_non_finite_severity_defaults_to_full_dichromacy():
+    """NaN/inf severities must not crash machado2009 or return NaN matrices."""
+    for model in ("machado2009", "brettel1997", "vienot1999"):
+        expected = get_simulation_matrix(1.0, "deutan", model=model)
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            np.testing.assert_allclose(
+                get_simulation_matrix(bad, "deutan", model=model), expected, atol=1e-6
+            )
+
+
 def test_simulate_cvd_output_format():
     """simulate_cvd should return sRGB values in [0, 1]."""
     test_img = np.array([[[0.5, 0.2, 0.8]]], dtype=np.float32)
