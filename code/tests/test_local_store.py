@@ -25,7 +25,7 @@ def test_save_and_delete_images_reject_paths_escaping_static_dir(tmp_path):
 
 
 def test_purge_expired_compares_timezone_offsets_and_preserves_none_flags(tmp_path):
-    from datetime import datetime, timedelta, timezone
+    from datetime import UTC, datetime, timedelta, timezone
 
     db_path = tmp_path / "jobs.db"
     static_dir = tmp_path / "static"
@@ -39,7 +39,7 @@ def test_purge_expired_compares_timezone_offsets_and_preserves_none_flags(tmp_pa
         {
             "job_id": "exp-offset",
             "user_id": "u1",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "expires_at": expired_offset,
             "cvd_type": "deutan",
             "severity": 1.0,
@@ -63,7 +63,7 @@ def test_purge_expired_compares_timezone_offsets_and_preserves_none_flags(tmp_pa
             "run_id": "run-none",
             "user_id": "u1",
             "filename": "sample.png",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "cvd_type": "deutan",
             "severity": 1.0,
             "conf_threshold": 0.5,

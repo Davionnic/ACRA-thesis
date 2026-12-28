@@ -6,7 +6,7 @@ import json
 import shutil
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -309,16 +309,16 @@ def _parse_utc(raw: object) -> datetime | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
     try:
-        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(raw.strip())
     except ValueError:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def purge_expired(db_path: Path, static_dir: Path) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff = now - timedelta(hours=24)
     with _connect(db_path) as con:
         rows = con.execute("SELECT job_id, expires_at FROM jobs").fetchall()
