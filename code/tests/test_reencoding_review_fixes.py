@@ -111,6 +111,29 @@ def test_r10_dark_red_green_recognized():
     assert _is_green(dark_green), "reencoding._is_green must recognize dark green"
 
 
+def test_detect_conflicts_slices_orig_chroma_on_max_clusters_subsample():
+    """Subsampling via max_clusters must slice orig_chroma to match keep indices."""
+    centers_orig = np.array([
+        [20.0, 0.0, 0.0],     # 0: dark neutral gray (rank 0 -> kept at subsampled 0)
+        [30.0, 0.0, 0.0],     # 1: neutral gray (rank 1 -> dropped; old bug read its chroma for subsampled 1!)
+        [40.0, 50.0, 20.0],   # 2: vivid red (rank 2 -> kept at subsampled 1)
+        [41.0, -45.0, 20.0],  # 3: vivid green (rank 3 -> kept at subsampled 2)
+        [80.0, 0.0, 0.0],     # 4: light gray (rank 4 -> dropped)
+        [90.0, 0.0, 0.0],     # 5: light gray (rank 5 -> kept at subsampled 3)
+    ], dtype=np.float64)
+    centers_sim = np.array([
+        [20.0, 0.0, 0.0],
+        [30.0, 0.0, 0.0],
+        [40.5, 2.0, 20.0],    # collapses with cluster 3 under deutan sim
+        [40.8, 2.5, 20.0],
+        [80.0, 0.0, 0.0],
+        [90.0, 0.0, 0.0],
+    ], dtype=np.float64)
+    pairs = detect_conflicts(centers_orig, centers_sim, "deutan", max_clusters=4)
+    normalized = {tuple(sorted(p)) for p in pairs}
+    assert (2, 3) in normalized, f"Expected (2, 3) to be detected, got {pairs}"
+
+
 def test_r11_polarity_preservation_from_original_centers():
     """R11: Polarity in enforce_rg_separation must be dictated by original centers."""
     # Orig: red is darker (35) than green (45)

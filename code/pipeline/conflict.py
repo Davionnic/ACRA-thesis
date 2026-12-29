@@ -174,6 +174,7 @@ def detect_conflicts(
             keep = np.unique(order[keep_idx])
             centers_orig = centers_orig[keep]
             centers_sim = centers_sim[keep]
+            orig_chroma = orig_chroma[keep]
             cluster_weights = cluster_weights[keep]
             index_map = index_map[keep]
             if cluster_labels is not None and len(cluster_labels) == n_total:
