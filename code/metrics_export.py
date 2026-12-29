@@ -84,11 +84,18 @@ def _pair_text(pairs: List[List[int]]) -> str:
 
 
 def _flag(metrics: dict, metrics_key: str, row: dict, row_key: str) -> bool:
-    if metrics_key in metrics:
+    if metrics.get(metrics_key) is not None:
         return metrics.get(metrics_key) is True
     if row_key in row and row.get(row_key) is not None:
         return row.get(row_key) is True
     return False
+
+
+def _first_not_none(*values: Any) -> Any:
+    for v in values:
+        if v is not None:
+            return v
+    return None
 
 
 def metric_row(source: str, row: dict) -> dict:
@@ -98,9 +105,11 @@ def metric_row(source: str, row: dict) -> dict:
     if not isinstance(diag, dict):
         diag = {}
 
-    found = metrics.get("conflicts_found")
-    if found is None:
-        found = metrics.get("n_conflicts_total")
+    found = _first_not_none(
+        metrics.get("conflicts_found"),
+        metrics.get("n_conflicts_total"),
+        row.get("conflicts_found"),
+    )
     found_n = _int(found, 0)
 
     resolved = metrics.get("n_conflicts_resolved")
@@ -125,16 +134,30 @@ def metric_row(source: str, row: dict) -> dict:
         "de_before": _num(metrics.get("de_before_mean")),
         "de_after": _num(metrics.get("de_after_mean")),
         "de_improvement": _num(
-            metrics.get("delta_e_improvement", metrics.get("de_improvement"))
+            _first_not_none(
+                metrics.get("delta_e_improvement"),
+                metrics.get("de_improvement"),
+                row.get("de_improvement"),
+            )
         ),
         "conflicts_found": found_n,
         "conflicts_resolved": resolved_n,
-        "conflict_resolution_rate": _num(metrics.get("conflict_resolution_rate")),
+        "conflict_resolution_rate": _num(
+            _first_not_none(
+                metrics.get("conflict_resolution_rate"),
+                row.get("conflict_resolution"),
+            )
+        ),
         "new_conflicts": len(new_pairs),
         "unresolved_conflicts": len(unresolved_pairs),
         "new_conflict_pairs": _pair_text(new_pairs),
         "unresolved_pairs": _pair_text(unresolved_pairs),
-        "naturalness": _num(metrics.get("naturalness_preservation")),
+        "naturalness": _num(
+            _first_not_none(
+                metrics.get("naturalness_preservation"),
+                row.get("naturalness"),
+            )
+        ),
         "no_conflict": no_conflict,
         "pass_de": _flag(metrics, "pass_de_improvement", row, "pass_de"),
         "pass_resolution": _flag(metrics, "pass_resolution_rate", row, "pass_resolution"),

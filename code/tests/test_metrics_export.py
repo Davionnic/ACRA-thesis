@@ -188,6 +188,46 @@ def test_pass_flags_require_strict_boolean_true():
     assert row["pass_naturalness"] is True
 
 
+def test_metric_row_falls_back_when_metrics_keys_are_none_or_omitted():
+    null_metrics_row = metric_row(
+        "test_run",
+        {
+            "run_id": "r-null",
+            "pass_de": True,
+            "metrics": {
+                "delta_e_improvement": None,
+                "de_improvement": 16.2,
+                "pass_de_improvement": None,
+            },
+        },
+    )
+    assert null_metrics_row["de_improvement"] == 16.2
+    assert null_metrics_row["pass_de"] is True
+
+    top_level_row = metric_row(
+        "test_run",
+        {
+            "run_id": "r-top",
+            "de_improvement": 18.0,
+            "conflicts_found": 3,
+            "conflict_resolution": 0.9,
+            "naturalness": 3.2,
+            "pass_de": True,
+            "pass_resolution": False,
+            "pass_naturalness": True,
+            "metrics": {},
+        },
+    )
+    assert top_level_row["de_improvement"] == 18.0
+    assert top_level_row["conflicts_found"] == 3
+    assert top_level_row["conflict_resolution_rate"] == 0.9
+    assert top_level_row["naturalness"] == 3.2
+    assert top_level_row["no_conflict"] is False
+    assert top_level_row["pass_de"] is True
+    assert top_level_row["pass_resolution"] is False
+    assert top_level_row["pass_naturalness"] is True
+
+
 def test_export_routes_auth_ownership_expiry_and_all_verdicts(monkeypatch, tmp_path, request):
     import main
     import local_store
