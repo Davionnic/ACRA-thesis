@@ -90,3 +90,63 @@ def test_purge_expired_compares_timezone_offsets_and_preserves_none_flags(tmp_pa
     assert stored["pass_de"] is None
     assert stored["pass_resolution"] is True
     assert stored["pass_naturalness"] is False
+
+    old_created = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat()
+    future_exp = (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat()
+    local_store.save_image(static_dir, "jobs/cap-job/orig.png", b"img")
+    local_store.insert_job(
+        db_path,
+        {
+            "job_id": "cap-job",
+            "user_id": "u1",
+            "created_at": old_created,
+            "expires_at": future_exp,
+            "cvd_type": "deutan",
+            "severity": 1.0,
+            "conf_threshold": 0.5,
+            "use_segmentation": True,
+            "seg_soft": 3.5,
+            "n_clusters": None,
+            "seg_clusters_per_roi": 4,
+            "original_url": "/static/jobs/cap-job/orig.png",
+            "corrected_url": "",
+            "metrics": {},
+            "boxes": [],
+        },
+    )
+    local_store.save_image(static_dir, "test-runs/corr-only/corr.png", b"img")
+    local_store.insert_test_run(
+        db_path,
+        {
+            "run_id": "corr-only",
+            "user_id": "u1",
+            "filename": "c.png",
+            "created_at": old_created,
+            "cvd_type": "deutan",
+            "severity": 1.0,
+            "conf_threshold": 0.5,
+            "use_segmentation": True,
+            "seg_soft": 3.5,
+            "n_clusters": None,
+            "seg_clusters_per_roi": 4,
+            "original_url": "",
+            "corrected_url": "/static/test-runs/corr-only/corr.png",
+            "metrics": {},
+            "boxes": [],
+            "de_improvement": None,
+            "conflict_resolution": None,
+            "naturalness": None,
+            "conflicts_found": 0,
+            "boxes_detected": 0,
+            "inference_ms": 5.0,
+            "pass_de": None,
+            "pass_resolution": None,
+            "pass_naturalness": None,
+        },
+    )
+    local_store.purge_expired(db_path, static_dir)
+    assert local_store.get_job(db_path, "cap-job", "u1") is None
+    assert not (static_dir / "jobs/cap-job").exists()
+    cleared_run = local_store.get_test_run(db_path, "corr-only", "u1")
+    assert cleared_run["corrected_url"] == ""
+    assert not (static_dir / "test-runs/corr-only").exists()

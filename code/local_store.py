@@ -321,17 +321,18 @@ def purge_expired(db_path: Path, static_dir: Path) -> None:
     now = datetime.now(UTC)
     cutoff = now - timedelta(hours=24)
     with _connect(db_path) as con:
-        rows = con.execute("SELECT job_id, expires_at FROM jobs").fetchall()
+        rows = con.execute("SELECT job_id, created_at, expires_at FROM jobs").fetchall()
         expired_ids = [
             r["job_id"]
             for r in rows
-            if (exp := _parse_utc(r["expires_at"])) is not None and exp <= now
+            if ((exp := _parse_utc(r["expires_at"])) is not None and exp <= now)
+            or ((created := _parse_utc(r["created_at"])) is not None and created <= cutoff)
         ]
         for job_id in expired_ids:
             delete_images(static_dir, f"jobs/{job_id}")
             con.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
         runs = con.execute(
-            "SELECT run_id, created_at FROM test_runs WHERE original_url != ''"
+            "SELECT run_id, created_at FROM test_runs WHERE original_url != '' OR corrected_url != ''"
         ).fetchall()
         for row in runs:
             created = _parse_utc(row["created_at"])
