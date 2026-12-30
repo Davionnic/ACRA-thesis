@@ -65,6 +65,18 @@ def test_mild_safety_net_caps_gap():
     assert abs(out[1, 0] - orig[1, 0]) <= MILD_MAX_DELTA_L + 1e-6
 
 
+def test_mild_safety_net_reallocates_shortfall_when_green_at_cap():
+    orig = np.array([[50.0, 30.0, 15.0], [50.0, -30.0, 15.0]], dtype=np.float64)
+    mod = np.array([[45.0, 30.0, 15.0], [55.0, -30.0, 15.0]], dtype=np.float64)
+    out = enforce_rg_separation_mild(
+        mod,
+        target_gap=22.0,
+        conflict_pairs=[(0, 1)],
+        original_centers=orig,
+    )
+    assert (out[1, 0] - out[0, 0]) >= 22.0 - 1e-6
+
+
 def test_detect_conflicts_after_reencode_finds_new_pair():
     """Original L* skip hides pink-brown; after_reencode=True must surface it."""
     # 0: light pink, 1: green (near-equal L*), 2: darker warm/brown

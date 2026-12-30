@@ -445,19 +445,35 @@ def enforce_rg_separation_mild(
             out[i, 0] = new_l
         return spent
 
-    # Split the shortfall across whichever sides are free to move.
+    # Split the shortfall across whichever sides are free to move, and
+    # reallocate any unspent amount if one side hits its cap or L* bounds.
     if red_free and green_free:
         if red_down:
             green_cap = min(cap, MILD_GREEN_UP_CAP)
             red_cap = min(22.0 if max_delta_l is None else float(max_delta_l), MILD_RED_DOWN_CAP)
+            g_before = float(np.median(out[green_free, 0]))
+            r_before = float(np.median(out[red_free, 0]))
             g_move = min(shortfall / 2.0, green_cap)
-            r_move = shortfall - g_move
             _shift_group(green_free, g_move, down=False, current_cap=green_cap)
+            g_actual = float(np.median(out[green_free, 0])) - g_before
+            r_move = max(0.0, shortfall - g_actual)
             _shift_group(red_free, r_move, down=True, current_cap=red_cap)
+            r_actual = r_before - float(np.median(out[red_free, 0]))
+            rem = shortfall - g_actual - r_actual
+            if rem > 1e-6:
+                _shift_group(green_free, rem, down=False, current_cap=green_cap)
         else:
+            r_before = float(np.median(out[red_free, 0]))
+            g_before = float(np.median(out[green_free, 0]))
             half = shortfall / 2.0
             _shift_group(red_free, half, down=False, current_cap=cap)
-            _shift_group(green_free, half, down=True, current_cap=cap)
+            r_actual = float(np.median(out[red_free, 0])) - r_before
+            g_move = max(0.0, shortfall - r_actual)
+            _shift_group(green_free, g_move, down=True, current_cap=cap)
+            g_actual = g_before - float(np.median(out[green_free, 0]))
+            rem = shortfall - r_actual - g_actual
+            if rem > 1e-6:
+                _shift_group(red_free, rem, down=False, current_cap=cap)
     elif red_free:
         single_cap = 22.0 if max_delta_l is None else min(float(max_delta_l), 22.0)
         _shift_group(red_free, shortfall, down=red_down, current_cap=single_cap)
@@ -530,6 +546,12 @@ def rescan_and_reencode_mild(
             original_centers=original_centers,
             **reencode_kwargs,
         )
+        raw_max_dl = reencode_kwargs.get("max_delta_l")
+        rescan_cap = (
+            min(float(raw_max_dl), MILD_MAX_DELTA_L)
+            if raw_max_dl is not None
+            else MILD_MAX_DELTA_L
+        )
         modified_centers = enforce_rg_separation_mild(
             modified_centers,
             conflict_pairs=found,
@@ -538,7 +560,7 @@ def rescan_and_reencode_mild(
             original_centers=original_centers,
             severity=severity,
             cvd_type=cvd_type,
-            max_delta_l=reencode_kwargs.get("max_delta_l"),
+            max_delta_l=rescan_cap,
         )
 
     return modified_centers, found_all
