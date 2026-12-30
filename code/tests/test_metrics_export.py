@@ -409,15 +409,16 @@ def test_remote_clear_and_analytics_paginate_past_1000_rows(monkeypatch):
 
 
 def test_image_deadline_normalizes_naive_and_aware_timestamps():
-    from datetime import datetime, timedelta, timezone
+    from datetime import UTC, datetime, timedelta
+
     import main
 
     deadline = main._image_deadline(
         {"created_at": "2026-01-01T00:00:00", "expires_at": "2026-01-01T12:00:00+00:00"}
     )
-    assert deadline == datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    assert deadline == datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
-    naive_now = (datetime.now(timezone.utc) - timedelta(minutes=5)).replace(tzinfo=None).isoformat()
+    naive_now = (datetime.now(UTC) - timedelta(minutes=5)).replace(tzinfo=None).isoformat()
     assert main._image_url({"run_id": "r1", "created_at": naive_now}, "test-runs", "original.jpg") == (
         "/images/test-runs/r1/original.jpg"
     )

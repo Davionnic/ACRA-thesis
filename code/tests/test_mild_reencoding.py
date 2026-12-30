@@ -137,8 +137,8 @@ def test_resolution_rate_is_honest_when_pair_still_flagged():
 
 def test_post_reencoding_conflict_detection_uses_after_reencode_flag():
     """Post-reencoding L* >= 15 must not hide an unresolved simulated RG clash."""
-    from pipeline.metrics import compute_metrics
     from pipeline.cvd_simulation import get_simulation_matrix
+    from pipeline.metrics import compute_metrics
     from pipeline.reencoding import _simulate_lab_center
 
     orig = np.array([[50.0, 45.0, 20.0], [51.0, -42.0, 20.0]], dtype=np.float64)
