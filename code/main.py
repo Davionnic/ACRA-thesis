@@ -698,10 +698,15 @@ async def _validate_upload(
 
 
 # ── Response serializers ───────────────────────────────────────────────────────
+def _parse_utc(value: str) -> datetime:
+    dt = datetime.fromisoformat(value)
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
 def _image_deadline(row: dict) -> datetime:
-    deadline = datetime.fromisoformat(row["created_at"]) + timedelta(hours=24)
+    deadline = _parse_utc(row["created_at"]) + timedelta(hours=24)
     if row.get("expires_at"):
-        deadline = min(deadline, datetime.fromisoformat(row["expires_at"]))
+        deadline = min(deadline, _parse_utc(row["expires_at"]))
     return deadline
 
 
