@@ -123,6 +123,28 @@ def test_resolution_rate_is_honest_when_pair_still_flagged():
     assert m["conflict_diagnostics"]["unresolved_pairs"] == [[0, 1]]
 
 
+def test_post_reencoding_conflict_detection_uses_after_reencode_flag():
+    """Post-reencoding L* >= 15 must not hide an unresolved simulated RG clash."""
+    from pipeline.metrics import compute_metrics
+    from pipeline.cvd_simulation import get_simulation_matrix
+    from pipeline.reencoding import _simulate_lab_center
+
+    orig = np.array([[50.0, 45.0, 20.0], [51.0, -42.0, 20.0]], dtype=np.float64)
+    corr = np.array([[42.0, 45.0, 20.0], [58.0, -42.0, 20.0]], dtype=np.float64)
+    sim = _simulate_lab_center(orig, get_simulation_matrix(1.0, "deutan"))
+    img = np.zeros((40, 40, 3), dtype=np.float64)
+    img[..., :] = orig[0]
+
+    m = compute_metrics(
+        img, img, 1.0, "deutan",
+        centers_orig=orig, centers_sim=sim,
+        centers_corr=corr,
+        cluster_weights=np.array([0.5, 0.5]),
+    )
+    assert m["conflict_resolution_rate"] == 0.0
+    assert m["conflict_diagnostics"]["unresolved_pairs"] == [[0, 1]]
+
+
 def test_rescan_and_reencode_mild_runs_second_pass():
     """After fixing only pink-green, rescan should handle leftovers without exploding L*."""
     orig = np.array([

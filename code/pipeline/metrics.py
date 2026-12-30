@@ -138,7 +138,7 @@ def compute_metrics(
                         if delta_e_fn(ref_centers[i], ref_centers[j]) >= 1.0]
         return filtered
 
-    def _detect_meaningful_pairs(ref_centers, sim_centers):
+    def _detect_meaningful_pairs(ref_centers, sim_centers, *, after_reencode=False):
         return _meaningful(
             detect_conflicts(
                 ref_centers,
@@ -149,6 +149,7 @@ def compute_metrics(
                 max_conflicts=None,
                 cluster_labels=cluster_labels,
                 pinned_indices=pinned_indices,
+                after_reencode=after_reencode,
             ),
             ref_centers,
         )
@@ -185,7 +186,7 @@ def compute_metrics(
     pairs_before_set = set(conflict_pairs)
     n_total = len(pairs_before_set)
     if n_total > 0:
-        pairs_after = _detect_meaningful_pairs(centers_corr, centers_corr_sim)
+        pairs_after = _detect_meaningful_pairs(centers_corr, centers_corr_sim, after_reencode=True)
         pairs_after_set = set(pairs_after)
         
         resolved_pairs = []
