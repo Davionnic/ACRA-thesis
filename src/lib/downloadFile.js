@@ -17,7 +17,11 @@ export async function downloadFile(url, filename) {
   try {
     const a = document.createElement('a')
     a.href = objectUrl
-    a.download = filename
+    // Backend images are JPEG; device results are PNG. Keep the actual bytes
+    // intact and name them for their real MIME type rather than the UI's
+    // historical .jpg filename.
+    const extension = { 'image/png': 'png', 'image/jpeg': 'jpg' }[blob.type]
+    a.download = extension ? filename.replace(/\.(?:png|jpe?g)$/i, `.${extension}`) : filename
     a.rel = 'noopener'
     document.body.appendChild(a)
     a.click()

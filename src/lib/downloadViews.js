@@ -54,3 +54,16 @@ export async function saveView(view, { originalUrl, correctedUrl, cvdType = 'deu
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
 }
+
+/** Download a stored job using the same CVD settings shown on its results page. */
+export async function saveHistoryView(view, job) {
+  const id = String(job.job_id)
+  const short = id.startsWith('device-') ? `device-${id.slice(7, 15)}` : id.slice(0, 8)
+  return saveView(view, {
+    originalUrl: job.original_url,
+    correctedUrl: job.corrected_url,
+    cvdType: job.cvd_type ?? 'deutan',
+    severity: job.severity ?? 1.0,
+    prefix: `acra-${job.cvd_type ?? 'deutan'}-${short}`,
+  })
+}

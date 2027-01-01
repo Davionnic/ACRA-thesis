@@ -8,7 +8,7 @@ import { Modal } from '../components/ui/Modal'
 import { JobCard } from '../components/history/JobCard'
 import { useToast } from '../components/ui/Toast'
 import { getJobs, deleteJob, downloadMetricsExport } from '../lib/api'
-import { VIEWS, viewByKey, saveView } from '../lib/downloadViews'
+import { VIEWS, viewByKey, saveHistoryView } from '../lib/downloadViews'
 import { cvdSubtypeOf } from '../lib/processDefaults'
 import { isExpired } from '../components/ui/ExpiryCountdown'
 import { ViewPicker } from '../components/ui/ViewPicker'
@@ -111,14 +111,8 @@ export default function HistoryPage() {
     setDownloading(ready.length)
     let failed = 0
     for (const job of ready) {
-      const short = String(job.job_id).slice(0, 8)
       try {
-        await saveView(view, {
-          originalUrl:  job.original_url,
-          correctedUrl: job.corrected_url,
-          cvdType:      job.cvd_type,
-          prefix:       `acra-${job.cvd_type}-${short}`,
-        })
+        await saveHistoryView(view, job)
       } catch {
         failed++
       }
