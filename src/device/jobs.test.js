@@ -71,6 +71,52 @@ describe('device jobs through the shared interface', () => {
     await retry
   })
 
+  it('removes a result cancelled while storage is committing and allows retry', async () => {
+    const jobs = await import('./jobs')
+    const controller = new AbortController()
+    let finishSave
+    storage.saveResult.mockImplementationOnce(() => new Promise(resolve => { finishSave = resolve }))
+    const result = jobs.processDeviceImage(args(), { signal: controller.signal })
+    const rejected = expect(result).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    await vi.waitFor(() => expect(workers).toHaveLength(1))
+    workers[0].onmessage({ data: { type: 'result', record } })
+    await vi.waitFor(() => expect(storage.saveResult).toHaveBeenCalledOnce())
+    controller.abort()
+    finishSave(record)
+    await rejected
+
+    expect(storage.deleteResult).toHaveBeenCalledTimes(1)
+    expect(storage.deleteResult).toHaveBeenCalledWith(record.id)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+    expect(workers[0].terminate).not.toHaveBeenCalled()
+
+    const retry = jobs.processDeviceImage(args())
+    await vi.waitFor(() => expect(workers[0].postMessage).toHaveBeenCalledTimes(2))
+    workers[0].onmessage({ data: { type: 'result', record } })
+    await expect(retry).resolves.toMatchObject({ job_id: 'device-saved-id' })
+  })
+
+  it('reports failure to remove a cancelled saved result instead of silently succeeding', async () => {
+    const jobs = await import('./jobs')
+    const controller = new AbortController()
+    let finishSave
+    storage.saveResult.mockImplementationOnce(() => new Promise(resolve => { finishSave = resolve }))
+    storage.deleteResult.mockRejectedValueOnce(new Error('disk access failed'))
+    const result = jobs.processDeviceImage(args(), { signal: controller.signal })
+    const rejected = expect(result).rejects.toMatchObject({
+      code: 'ERR_DEVICE', message: expect.stringContaining('Delete it from History'),
+    })
+    await vi.waitFor(() => expect(workers).toHaveLength(1))
+    workers[0].onmessage({ data: { type: 'result', record } })
+    await vi.waitFor(() => expect(storage.saveResult).toHaveBeenCalledOnce())
+    controller.abort()
+    finishSave(record)
+    await rejected
+    expect(storage.deleteResult).toHaveBeenCalledTimes(1)
+    expect(storage.deleteResult).toHaveBeenCalledWith(record.id)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
   it('rejects overlapping runs and engine removal while processing', async () => {
     const jobs = await import('./jobs')
     const result = jobs.processDeviceImage(args())

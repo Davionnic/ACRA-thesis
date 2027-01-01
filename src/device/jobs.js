@@ -100,10 +100,25 @@ export async function processDeviceImage(args, { signal, onDeviceProgress } = {}
     })
     if (signal?.aborted) throw cancelled()
     try {
-      return asJob(await saveResult({ ...record, name: args.file.name, model: 'v124',
+      const saved = await saveResult({ ...record, name: args.file.name, model: 'v124',
         cvd_type: args.cvd_type, severity: args.severity,
-        conf_threshold: args.conf_threshold, seg_soft: args.seg_soft }))
-    } catch (error) { throw deviceError(error.message) }
+        conf_threshold: args.conf_threshold, seg_soft: args.seg_soft })
+      // The worker has finished, but IndexedDB can still be committing.
+      // A pause/cancel during that window must not leave a completed job behind.
+      if (signal?.aborted) {
+        try {
+          await deleteResult(saved.id)
+          releaseUrls(saved.id)
+        } catch {
+          throw deviceError('Could not remove the cancelled result from device storage. Delete it from History before retrying.')
+        }
+        throw cancelled()
+      }
+      return asJob(saved)
+    } catch (error) {
+      if (error.code) throw error
+      throw deviceError(error.message)
+    }
   } catch (error) {
     if (error.code) throw error
     throw deviceError(error.message || 'Device processing failed. Try again.')
