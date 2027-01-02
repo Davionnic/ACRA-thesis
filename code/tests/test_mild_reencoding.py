@@ -49,6 +49,15 @@ def test_near_equal_warm_green_not_crushed():
     assert (pink[0] - out[0, 0]) < 20.0
 
 
+def test_reencode_mild_allows_low_b_green_without_blocking_all_candidates():
+    centers = np.array([[54.0, 42.0, 18.0], [55.0, -35.0, 4.0]], dtype=np.float64)
+    out = reencode_mild(centers, [(0, 1)], 0.8, "deutan", allow_chroma_shift=False)
+    assert abs(out[1, 0] - out[0, 0]) > 1.0
+    assert out[1, 2] >= 3.5
+    for i in range(2):
+        assert abs(out[i, 0] - centers[i, 0]) <= MILD_MAX_DELTA_L + 1e-6
+
+
 def test_mild_safety_net_caps_gap():
     orig = np.array([
         [62.0, 38.0, 8.0],

@@ -280,9 +280,17 @@ def reencode_mild(
                                     continue
 
                                 # Normal-vision naturalness: green must NEVER be pushed down b* into blue/cyan.
-                                if _is_any_green(original_centers[dark_idx]) and (cand_dark[2] < original_centers[dark_idx][2] - 0.5 or cand_dark[2] < 6.0):
+                                orig_dark_b = float(original_centers[dark_idx][2])
+                                orig_light_b = float(original_centers[light_idx][2])
+                                if _is_any_green(original_centers[dark_idx]) and (
+                                    cand_dark[2] < orig_dark_b - 0.5
+                                    or (orig_dark_b >= 6.0 and cand_dark[2] < 6.0)
+                                ):
                                     continue
-                                if _is_any_green(original_centers[light_idx]) and (cand_light[2] < original_centers[light_idx][2] - 0.5 or cand_light[2] < 6.0):
+                                if _is_any_green(original_centers[light_idx]) and (
+                                    cand_light[2] < orig_light_b - 0.5
+                                    or (orig_light_b >= 6.0 and cand_light[2] < 6.0)
+                                ):
                                     continue
 
                                 # Judge candidates at DELIVERED strength (chroma
