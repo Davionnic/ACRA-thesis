@@ -304,7 +304,7 @@ def detect_conflicts(
 
             if not use_fast:
                 de_orig_76 = delta_e_cie76(ci_orig, cj_orig)
-                if de_orig_76 < 12.0:
+                if de_orig_76 < 8.0:
                     continue
                 de_orig = delta_e_ciede2000(ci_orig, cj_orig)
             else:

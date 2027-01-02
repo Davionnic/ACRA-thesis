@@ -107,3 +107,10 @@ def test_metrics_retains_dark_rg_pair_when_high_chroma_pair_present():
     assert [0, 1] in m["conflict_diagnostics"]["after_pairs"]
     assert m["conflict_resolution_rate"] == 0.0
 
+
+def test_detect_conflicts_does_not_prune_near_neutral_ciede2000_pair():
+    centers = np.array([[20.0, 5.5, 2.0], [20.0, -5.5, 2.0]], dtype=np.float64)
+    sim = _simulate_lab_center(centers, get_simulation_matrix(1.0, "deutan"))
+    conflicts = detect_conflicts(centers, sim, "deutan", use_fast=False)
+    assert (0, 1) in conflicts or (1, 0) in conflicts
+
