@@ -16,7 +16,14 @@ import numpy as np
 from typing import Dict, List, Tuple, Optional
 import csv
 
-from .conflict import delta_e_ciede2000, detect_conflicts, delta_e_cie76, _rg_chroma_min, _rg_a_min
+from .conflict import (
+    _achromatic_threshold,
+    _rg_a_min,
+    _rg_chroma_min,
+    delta_e_cie76,
+    delta_e_ciede2000,
+    detect_conflicts,
+)
 from .cvd_simulation import get_simulation_matrix
 from .reencoding import _simulate_lab_center
 
@@ -130,7 +137,10 @@ def compute_metrics(
             else:
                 de = delta_e_cie76(c1, c2)
 
-            if de >= 8.0 and not (_chroma(c1) < 14 and _chroma(c2) < 14):
+            if de >= 8.0 and not (
+                _chroma(c1) < _achromatic_threshold(float(c1[0]))
+                and _chroma(c2) < _achromatic_threshold(float(c2[0]))
+            ):
                 filtered.append((i, j))
 
         if not filtered:

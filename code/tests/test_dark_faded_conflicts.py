@@ -80,3 +80,30 @@ def test_faded_pastel_pink_mint_detected_and_resolved(cvd_type):
     de_sim_after = delta_e_ciede2000(sim_reenc[0], sim_reenc[1])
     assert de_sim_after > 15.0, f"Simulated difference after re-encoding must exceed 15.0, got {de_sim_after}"
 
+
+def test_metrics_retains_dark_rg_pair_when_high_chroma_pair_present():
+    """Low-chroma dark RG conflict must stay in after_pairs even if another pair is bright."""
+    from pipeline.metrics import compute_metrics
+
+    sim_m = get_simulation_matrix(1.0, "deutan")
+    dark_red = _srgb_to_lab([25, 8, 8])
+    dark_green = _srgb_to_lab([8, 25, 8])
+    bright_a_orig = np.array([60.0, 45.0, 20.0], dtype=np.float64)
+    bright_b_orig = np.array([85.0, -40.0, 20.0], dtype=np.float64)
+    bright_a_corr = np.array([60.0, 45.0, 20.0], dtype=np.float64)
+    bright_b_corr = np.array([60.0, -40.0, 20.0], dtype=np.float64)
+
+    centers_orig = np.array([dark_red, dark_green, bright_a_orig, bright_b_orig], dtype=np.float64)
+    centers_corr = np.array([dark_red, dark_green, bright_a_corr, bright_b_corr], dtype=np.float64)
+    sim_orig = _simulate_lab_center(centers_orig, sim_m)
+    img = np.zeros((20, 20, 3), dtype=np.float64)
+    m = compute_metrics(
+        img, img, 1.0, "deutan",
+        centers_orig=centers_orig,
+        centers_sim=sim_orig,
+        centers_corr=centers_corr,
+        cluster_weights=np.array([0.25, 0.25, 0.25, 0.25]),
+    )
+    assert [0, 1] in m["conflict_diagnostics"]["after_pairs"]
+    assert m["conflict_resolution_rate"] == 0.0
+
